@@ -50,6 +50,7 @@ public sealed class GameServices : IDisposable
 
     public static GameServices CreateDesktop()
     {
+        PackagedGameResources.RequireSounds(Path.Combine(AppContext.BaseDirectory,"Sounds"));
         var storage = new DesktopStorageClient(failOnReadError: true);
         var catalog = GameDataCatalog.Open(storage.AppDataPath, Path.Combine(AppContext.BaseDirectory, "Data"));
         return new GameServices(new LocalCharacterStore(storage), new LocalItemStore(storage),
