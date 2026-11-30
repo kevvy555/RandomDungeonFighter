@@ -18,13 +18,14 @@ public sealed class PhysicalRigSnapshot
     public Vector3 CenterOffset {get;}
     public bool IsDead {get;}
     public float Scale {get;}
+    public int? KickSide {get;}
 
     private PhysicalRigSnapshot(CreatureRigLayout layout,IReadOnlyList<PhysicalRigJoint> joints,
-        Vector3 center,bool dead,float scale)
-    { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale; }
+        Vector3 center,bool dead,float scale,int? kickSide)
+    { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale;KickSide=dead?null:kickSide; }
 
     public static PhysicalRigSnapshot Create(CreatureEntity creature,CreatureRigLayout layout,
-        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null)
+        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null)
     {
         var dead=creature.IsDead;
         var constraints=ResolveConstraints(species);
@@ -68,7 +69,7 @@ public sealed class PhysicalRigSnapshot
                 {MeshTransform=joints[i].MeshTransform*Matrix4x4.CreateTranslation(offset)};
         }
         var radius=creature.CollisionRadius>0?Math.Clamp(creature.CollisionRadius,.01f,.49f):.35f;
-        return new(layout,joints,center,dead,layout.LargestExtent>0?2*radius/layout.LargestExtent:1);
+        return new(layout,joints,center,dead,layout.LargestExtent>0?2*radius/layout.LargestExtent:1,kickSide);
     }
 
     public static bool IsRounded(BodyPartType type)=>type is BodyPartType.Head or BodyPartType.Eye or BodyPartType.Shoulder;
