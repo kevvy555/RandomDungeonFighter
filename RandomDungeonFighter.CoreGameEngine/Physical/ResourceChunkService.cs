@@ -20,7 +20,7 @@ public static class ResourceChunkService
     /// </summary>
     public static bool CanMerge(ResourceChunkEntity a, ResourceChunkEntity b)
     {
-        if (a.MaterialId != b.MaterialId)
+        if (a.MaterialId != b.MaterialId || a.ProcessingState != b.ProcessingState || !a.IsActive || !b.IsActive)
             return false;
 
         return Math.Abs(a.Purity - b.Purity) <= PurityMergeTolerance;
