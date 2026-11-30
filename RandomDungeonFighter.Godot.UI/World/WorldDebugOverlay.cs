@@ -61,7 +61,7 @@ public sealed class WorldDebugOverlay
     {
         if(!Root.Visible)return;
         var p=view.Position;var v=view.SpaceVelocityTilesPerSecond;
-        _status.Text=FormattableString.Invariant(
+        _status.Text=(
             $"{view.Context} | Body {view.BodyId?.ToString()??"None"}\nSegment {p.Segment}\nLocal ({p.Local.X:F2}, {p.Local.Y:F2}, {p.Local.Z:F2})\n"+
             $"Heading {view.FacingAngle:F2} | FOV {fov:F0} | Grounded {grounded}\nSpeed {speed:F2} | Velocity ({v.X:F2}, {v.Y:F2}, {v.Z:F2})\nResident volumes {stream.ResidentCount}\nF12 diagnostics; U/J/N/K look; Y/G zoom; R reset");
         _elapsed+=seconds;
