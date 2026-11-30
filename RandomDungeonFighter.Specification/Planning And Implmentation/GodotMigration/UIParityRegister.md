@@ -68,3 +68,7 @@ S45 and S50 implementation complete pending validation. Canonical location HUD, 
 
 ## Generation entry parity repair (2026-11-30)
 Baseline two actions (Start Game and Explore Planet) now both appear in native generation. Direct game start is initial placement in an actual supported room of the same connected celestial world, not a separate planar game; both buttons disabled during generation, clear failure surfaced. Native sizing, focus, direct entry and LAN startup require validation. Legacy AABB topology distinction tracked under S12/S59. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/0c3c9439400fc14b67791aca5e609bdf6e2fb629...8c6b9239f3908aa3f88fdc2f8d9e0209e0d6b0b0).
+
+
+## Terminal screen and floor blood parity repair (2026-11-30)
+GameOverScreen is native UI only; application observes real terminal save progress and errors, retry enabled after failure, menu/keyboard return and normal window close gated until success. Earlier saved world is preserved but cannot revive dead/deleted profile. Blood/floor visibility controls now affect world-floor deposits as well as existing creature/corpse visuals. Native focus, retry, close, layout and blood visibility checks deferred. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/9c047687fbb6918c5b60983211a4f980ead4da05...d0d7da179bfe92e4849e8097df5002731fa7c8f2).
