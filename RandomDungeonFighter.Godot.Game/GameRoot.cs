@@ -53,6 +53,7 @@ public partial class GameRoot : Node
     private WorldDebugOverlay? _worldDiagnostics;
     private LimbInspectionPreview? _limbPreview;
     private PhysicalSoundPlayer? _sound;
+    private FloatingCombatFeedback? _feedback;
     private readonly System.Collections.Concurrent.ConcurrentQueue<GameFlowState> _pendingFlow = new();
 
     public ScreenRoutes<Control> Routes { get; } = new();
@@ -188,6 +189,7 @@ public partial class GameRoot : Node
                     foreach(var cue in soundFrame.DrainSoundCues())
                         sound.Play(cue,_physicalPresentation.Root,physical.Origin.Mapper,physical.Player.Position);
                 }
+                if(Services.PhysicalFrame is { } feedbackFrame)RefreshFeedback(feedbackFrame,physical,(float)Math.Clamp(delta,0,.1));
                 if(_worldDiagnostics?.LimbPreviewActive==true)_limbPreview?.Refresh((float)Math.Clamp(delta,0,.1));
                 var diagnosticCharacter=Services.Characters.CurrentCharacter;
                 _worldDiagnostics?.Update(physical.Player,physical.Stream,_physicalPresentation.CameraControls.FieldOfView,
@@ -652,6 +654,7 @@ public partial class GameRoot : Node
             foreach(var cue in run.Frame.DrainSoundCues())
                 sound.Play(cue,presentation.Root,physical.Origin.Mapper,physical.Player.Position);
         }
+        RefreshFeedback(run.Frame,physical,seconds);
         if(_worldDiagnostics?.LimbPreviewActive==true)_limbPreview?.Refresh(seconds);
         _worldDiagnostics?.Update(physical.Player,physical.Stream,_physicalPresentation!.CameraControls.FieldOfView,
             run.Frame.GetPose(run.Player.Id),controller.IsPhysicalGrounded,controller.EffectiveSpeedTilesPerSecond,delta);
@@ -731,9 +734,18 @@ public partial class GameRoot : Node
         _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
     }
 
+    private void RefreshFeedback(PhysicalSessionFrame frame,PhysicalWorldBinding world,float seconds)
+    {
+        if(_feedback is not { } feedback||_physicalPresentation is not { } presentation)return;
+        feedback.Show(frame.DrainFeedback());
+        feedback.Advance(seconds,p=>presentation.ProjectFeedback(p,world.Origin.Mapper));
+    }
+
     private void MountDiagnostics(RandomDungeonFighter.CoreGameEngine.Models.Character? current,
         Func<EntityId,ItemInstance?> items,MaterialColorLookup? colors)
     {
+        _feedback=new FloatingCombatFeedback();
+        GetNode<CanvasLayer>("Interface").AddChild(_feedback.Root);
         Control? inspector=null;
         if(current is not null&&Services.Catalog is { } inspectorCatalog)
         {
@@ -756,6 +768,8 @@ public partial class GameRoot : Node
     private void UnmountPhysicalWorld()
     {
         _sound?.StopAll();
+        if(_feedback is { } feedback){feedback.Root.GetParent()?.RemoveChild(feedback.Root);feedback.Root.QueueFree();_feedback=null;}
+        _services?.PhysicalFrame?.DrainFeedback();
         _arena?.Dispose();_arena=null;_arenaScreen=null;
         _limbPreview=null;
         _services?.PhysicalFrame?.DrainSoundCues();
