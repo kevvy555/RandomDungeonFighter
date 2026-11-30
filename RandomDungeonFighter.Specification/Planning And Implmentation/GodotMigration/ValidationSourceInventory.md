@@ -198,3 +198,7 @@ Six implementation commits through 6ddf97e add ten authored cases and strengthen
 ## Physical frame lifecycle audit delta (2026-11-30)
 
 Through 9e67a8d42ff8cc22565e2c9b88987570583ed8ea: one new authored case in existing Core integration source Gameplay/PhysicalSessionFrameTest.cs (`FailedRuntimeAttachmentCanBeRetriedWithoutCapturingPartialState`); no new project/source files, no change to prior source-file inventory counts. Static review only; no test discovery/execution, build, runtime, export or CI. Final inventory and gate remain S60.
+
+
+## Unified entry source delta (2026-11-30)
+Through 8c6b9239f3908aa3f88fdc2f8d9e0209e0d6b0b0: new Core integration Gameplay/PhysicalDungeonStartTest.cs (two cases); existing Gameplay/SessionConfigTest.cs extended with two JSON cases; Godot Application/SessionBindingTest.cs extended with one case. Core test source count +1 relative to previous inventory; no executed tests or discovered counts. Add manual comparison of Start Game vs Explore Planet and host/join entry choice to final validation matrix. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/0c3c9439400fc14b67791aca5e609bdf6e2fb629...8c6b9239f3908aa3f88fdc2f8d9e0209e0d6b0b0).
