@@ -14,6 +14,7 @@ public sealed class DungeonHud
     private readonly Label _action = GameControls.Text("Left click: swing | Right click: interact", 14, GameTheme.Muted);
     private readonly Label _identity = GameControls.Text("", 20, GameTheme.Gold);
     private readonly Label _context = GameControls.Text("", 14, GameTheme.Muted);
+    private readonly Label _completion=GameControls.Text("",32,GameTheme.Green);
     private readonly Label _objective = GameControls.Text("", 15, GameTheme.Gold);
     private readonly Label _navigation = GameControls.Text("", 14, GameTheme.Muted);
     private readonly Label _health = GameControls.Text("");
@@ -62,6 +63,14 @@ public sealed class DungeonHud
 
         stack.AddChild(_weapon.Root);
 
+        var completionCenter=new CenterContainer { MouseFilter=Control.MouseFilterEnum.Ignore };
+        Root.AddChild(completionCenter);
+        completionCenter.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        completionCenter.MouseFilter=Control.MouseFilterEnum.Ignore;
+        _completion.MouseFilter=Control.MouseFilterEnum.Ignore;
+        _completion.Visible=false;
+        completionCenter.AddChild(_completion);
+
         var actions = new HBoxContainer();
         Root.AddChild(actions);
         actions.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
@@ -95,6 +104,12 @@ public sealed class DungeonHud
         WarnLow(_lifeforce, _lifeforceBar, character?.LifeforceCurrent, character?.LifeforceMax);
         _attributes.Text = WeaponConditionSnapshot.Attributes(character, speed);
         _weapon.Refresh(WeaponConditionSnapshot.Create(character, weapon, _definitions));
+    }
+
+    public void ShowDungeonCompletion(string message)
+    {
+        _completion.Text=message;
+        _completion.Visible=message.Length>0;
     }
 
     public void RefreshDungeons(string objective,string navigation)
