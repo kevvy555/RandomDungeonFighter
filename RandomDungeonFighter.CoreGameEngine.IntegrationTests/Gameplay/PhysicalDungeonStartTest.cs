@@ -28,6 +28,7 @@ public sealed class PhysicalDungeonStartTest
 
         var initial = dungeon.LastControllerSnapshot!.Physical!;
         Assert.That(initial.BodyId, Is.EqualTo(dungeonBody));
+        Assert.That(dungeon.World.Player.Position, Is.EqualTo(initial.Position));
         Assert.That(initial.Context, Is.EqualTo(PhysicalMovementContext.Underground));
         var queries = new WorldVolumeQueries(size, dungeon.CreateVolume);
         var voxel = VoxelAddress.FromPosition(initial.Position, size);
