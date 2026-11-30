@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
@@ -23,13 +24,19 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private readonly PhysicalMonsterLifecycle? _lifecycle=definitions is not null ? new(definitions) : null;
     private Random _rewards = new(0);
     private PhysicalMonsterSimulation _monsters=new();
+    private readonly List<PhysicalSoundCue> _soundCues=new();
+    private readonly PhysicalFootstepCadence _playerSteps=new();
+    public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
+    {
+        var result=_soundCues.ToArray();_soundCues.Clear();return result;
+    }
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
     { _interactionMessage=null;combat?.RequestPlayerAttack(direction); }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
     private readonly PhysicalWorldInteraction _interaction=new(characters);
     private string? _interactionMessage;
     public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
-        =>_interactionMessage=_interaction.Interact(controller,direction);
+        =>_interactionMessage=_interaction.Interact(controller,direction,_soundCues.Add);
     public string LastAction=>_interactionMessage??combat?.LastAction??string.Empty;
 
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
@@ -50,6 +57,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             _session = controller.Session;
             _maintenance = new DungeonFrameMaintenance();
             _monsters=new();combat?.Reset(controller.Session.Config.Seed);_interactionMessage=null;
+            _playerSteps.Reset();_soundCues.Clear();
             if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
             _rewards = new Random(controller.Session.Config.Seed);
             if(_lifecycle is not null)
@@ -62,7 +70,13 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             CharacterCarryState.Refresh(character, characters.GetItem, derived, definitions);
 
         clock.Update(seconds);
+        var before=controller.GetPhysicalPlayerView();
         controller.UpdatePhysical(input, verticalDirection, seconds);
+        var after=controller.GetPhysicalPlayerView();
+        var travel=PhysicalSight.Difference(after.Position,before.Position,controller.Session.Config.SegmentSizeTiles).Length();
+        if(_playerSteps.Advance(travel,controller.IsPhysicalGrounded&&before.BodyId==after.BodyId&&
+            before.Context==PhysicalMovementContext.Underground&&after.Context==before.Context))
+            _soundCues.Add(new(GameSoundId.PlayerFootstep));
         // Legacy scene ran this separate between-swing regeneration after the
         // movement controller's idle regeneration. Retain that ordering/rate.
         _maintenance.RegenerateAfterSwing(character, combat?.PlayerCooldown??swingCooldownSeconds, seconds);
@@ -75,6 +89,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         _lifecycle?.TickBleeding(body,character,seconds);
         var attackers=character is not null&&combat is not null?_monsters.Advance(controller,character,seconds):Array.Empty<MonsterInstance>();
         combat?.Advance(controller,character,attackers,seconds,clock.TotalGameSeconds);
+        if(combat is not null)_soundCues.AddRange(combat.DrainSoundCues());
+        _soundCues.AddRange(_monsters.DrainSoundCues());
         var living = new List<CreatureEntity>();
         if (character is not null && !character.IsDead) living.Add(character);
         if (body is not null)
