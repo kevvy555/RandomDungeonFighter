@@ -1,4 +1,5 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.Items;
