@@ -220,7 +220,7 @@ public sealed class CharacterService
     {
         ArgumentNullException.ThrowIfNull(item);
         var character = _currentCharacter;
-        if (character is null)
+        if (character is null || character.IsDead)
             return false;
 
         if(!_containers.TryGetItemTree(item,out var tree))return false;
@@ -260,10 +260,11 @@ public sealed class CharacterService
         _itemStorage.StoreItems(tree);
     }
 
-    /// <summary>Release an ordinary owned item for physical placement without destroying its stored instance.</summary>
+    /// <summary>Get root volume and total loaded weight for physical placement.</summary>
     public bool TryGetItemLoad(ItemInstance item,out double volume,out double weight) =>
         _containers.TryGetItemLoad(item,out volume,out weight);
 
+    /// <summary>Release an ordinary owned item for physical placement without destroying its stored instance.</summary>
     public bool TryReleaseItemForDrop(EntityId id)
     {
         var character=_currentCharacter;
