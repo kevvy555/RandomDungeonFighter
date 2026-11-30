@@ -16,7 +16,25 @@ public sealed class PhysicalMonsterSimulation
     public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
     {if(_soundCues.Count==0)return Array.Empty<PhysicalSoundCue>();var result=_soundCues.ToArray();_soundCues.Clear();return result;}
     private float _accumulator;
-    private Random _rng=new(0);
+    private PhysicalRandom _rng=new(0);
+
+    public PhysicalAiSave? Capture(GameSession session)
+    {
+        if(_body is null)return null;
+        var id=session.SphereDigStates.FirstOrDefault(p=>ReferenceEquals(p.Value,_body)).Key;
+        if(id==Guid.Empty)return null;
+        var live=_body.Monsters.Where(m=>m.IsActive&&!m.IsDead).Select(m=>m.Id).ToHashSet();
+        return new PhysicalAiSave{BodyId=id,RandomState=_rng.State,Accumulator=_accumulator,
+            Brains=_brains.Where(p=>live.Contains(p.Key)).Select(p=>p.Value.Capture(p.Key.Value)).ToList()};
+    }
+
+    public void Restore(PhysicalAiSave state,GameSession session)
+    {
+        _body=session.SphereDigStates[state.BodyId];
+        _rng=new(state.RandomState);_accumulator=state.Accumulator;
+        _brains.Clear();_steps.Clear();_soundCues.Clear();
+        foreach(var brain in state.Brains)_brains.Add(new EntityId(brain.ActorId),PhysicalMonsterBrain.Restore(brain));
+    }
 
     public IReadOnlyList<MonsterInstance> Advance(GameSessionController controller,Character player,float seconds)
     {
@@ -24,7 +42,7 @@ public sealed class PhysicalMonsterSimulation
         var view=controller.GetPhysicalPlayerView();
         if(!ReferenceEquals(_body,body))
         {
-            _body=body;_brains.Clear();_steps.Clear();_soundCues.Clear();_accumulator=0;_rng=new Random(controller.Session.Config.Seed);
+            _body=body;_brains.Clear();_steps.Clear();_soundCues.Clear();_accumulator=0;_rng=new PhysicalRandom(unchecked((ulong)controller.Session.Config.Seed));
         }
         if(body is null||player.IsDead||view.Context!=PhysicalMovementContext.Underground)return [];
         var size=controller.Session.Config.SegmentSizeTiles;
