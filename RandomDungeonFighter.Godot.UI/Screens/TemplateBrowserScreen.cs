@@ -39,7 +39,7 @@ public sealed class TemplateBrowserScreen
         right.AddChild(_load);right.AddChild(_remove);stack.AddChild(_status);
         stack.AddChild(GameControls.ActionButton("Back to workshop",back));Root.AddChild(_confirm);
         _confirm.Confirmed+=()=>Try(()=>{if(_selected is { } row){_delete(row.Name);Reload();}});
-        _list.ItemSelected+=i=>{if(i>=0&&i<_entries.Count)Select(_entries[(int)i]);};
+        _list.ItemSelected+=i=>Try(()=>{if(i>=0&&i<_entries.Count)Select(_entries[(int)i]);});
         Try(Reload);
     }
 
