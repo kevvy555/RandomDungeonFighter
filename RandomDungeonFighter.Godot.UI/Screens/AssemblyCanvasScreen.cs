@@ -56,7 +56,7 @@ public sealed class AssemblyCanvasScreen
         var leftForm=GameControls.Stack(6);left.AddChild(GameControls.Scroll(leftForm));
         BuildPicker(leftForm);
         var middle=GameControls.Card(columns);middle.AddChild(preview);
-        middle.AddChild(GameControls.Text("Left drag: orbit | Middle drag: pan | Wheel: zoom\nRight click: select physical part",14,GameTheme.Muted));
+        middle.AddChild(GameControls.Text("Left drag: orbit | Middle drag: pan | Wheel: zoom\nRight click: select physical part | Delete: remove | R/T: rotate Z",14,GameTheme.Muted));
         middle.AddChild(_anchors);_anchors.Toggled+=_=>Render();
         middle.AddChild(_parts);
         var right=GameControls.Card(columns);right.CustomMinimumSize=new Vector2(320,0);
@@ -108,7 +108,7 @@ public sealed class AssemblyCanvasScreen
         form.AddChild(_snapOptions);
         form.AddChild(GameControls.ActionButton("Snap and attach",()=>Try(Attach)));
         form.AddChild(GameControls.ActionButton("Detach selected part",()=>Try(()=>{_draft.Detach(Selected());Refresh();})));
-        form.AddChild(GameControls.ActionButton("Remove selected part",()=>Try(()=>{_draft.Remove(Selected());_selected=null;Refresh();})));
+        form.AddChild(GameControls.ActionButton("Remove selected part",()=>Try(RemoveSelected)));
         form.AddChild(GameControls.Text("Item summary",20,GameTheme.Gold));
         _summary.AutowrapMode=TextServer.AutowrapMode.WordSmart;form.AddChild(_summary);
     }
@@ -158,6 +158,31 @@ public sealed class AssemblyCanvasScreen
             RotationXDeg=Number("Rotate X"),RotationYDeg=Number("Rotate Y"),RotationDeg=Number("Rotate Z")});
         Refresh();
     }
+    private void RemoveSelected()
+    {
+        _draft.Remove(Selected());
+        _selected = null;
+        Refresh();
+    }
+
+    public bool ApplyShortcut(Key key, bool repeat)
+    {
+        if (key is not (Key.Delete or Key.R or Key.T)) return false;
+        if (_selected is null || _saving || _draft.Completed) return true;
+        if (key == Key.Delete)
+        {
+            if (!repeat) Try(RemoveSelected);
+        }
+        else Try(() =>
+        {
+            var id = Selected();
+            var old = _draft.Item.Parts[id].Transform;
+            _draft.Move(id, old with { RotationDeg = (old.RotationDeg + (key == Key.R ? -1 : 1)) % 360 });
+            Refresh();
+        });
+        return true;
+    }
+
     private void Attach()
     {
         if(_snapOptions.Selected<0||_snapOptions.Selected>=_candidates.Count)throw new InvalidOperationException("No compatible anchor in range.");
