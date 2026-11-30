@@ -85,4 +85,22 @@ public sealed class GripAssessmentServiceTest
         a.HeldItemId=null;b.IsSevered=true;
         Assert.That(GripAssessmentService.Matches(before,service.AssessUnarmed(character)),Is.False);
     }
+    [Test]
+    public void MultiArmGripTracksActualHoldingComponentsAndChangesWhenOneIsLost()
+    {
+        var character=new Character{Strength=10};
+        var hands=new[]{Hand(0),Hand(1),Hand(2)};
+        character.SetBodyParts(hands);
+        var weapons=new[]{Weapon(2),Weapon(2),Weapon(2)};
+        for(var i=0;i<hands.Length;i++)hands[i].HeldItemId=weapons[i].ItemId;
+        var service=new GripAssessmentService();
+        ItemInstance? Resolve(EntityId id)=>weapons.FirstOrDefault(w=>w.ItemId==id);
+        var before=service.AssessEquipped(character,Resolve);
+        Assert.That(before!.Style,Is.EqualTo(GripStyle.TripleWield));
+        Assert.That(before.ParticipatingHandIds,Is.EquivalentTo(hands.Select(h=>h.ComponentId)));
+        hands[2].IsSevered=true;
+        var after=service.AssessEquipped(character,Resolve);
+        Assert.That(after!.Style,Is.EqualTo(GripStyle.DualWield));
+        Assert.That(GripAssessmentService.Matches(before,after),Is.False);
+    }
 }
