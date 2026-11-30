@@ -99,4 +99,12 @@ public sealed class PartAuthoringEditorTest
         Assert.That(library.GetPartById(draft.Id.Value),Is.Null);
         Assert.That(events,Is.Zero);
     }
+
+    [Test]
+    public void MalformedExistingLibraryIsNotTreatedAsEmptyOrOverwritten()
+    {
+        File.WriteAllText(PathName,"{}");
+        Assert.Throws<InvalidDataException>(()=>Open());
+        Assert.That(File.ReadAllText(PathName),Is.EqualTo("{}"));
+    }
 }
