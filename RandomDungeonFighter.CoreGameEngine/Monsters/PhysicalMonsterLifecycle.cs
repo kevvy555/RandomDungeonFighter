@@ -139,7 +139,11 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
             foreach(var child in tree.Skip(1))descendants.Add(child.ItemId);
         }
         var roots=ids.Where(id=>!descendants.Contains(id)).OrderBy(id=>id.Value).ToArray();
-        if(roots.Any(id=>body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id)))return false;
+        var unique=new HashSet<EntityId>();
+        foreach(var id in roots)
+            if(!PhysicalEquipmentDrops.TryGetDropTree(body,corpse,id,items,out var tree)||
+                tree.Any(e=>!unique.Add(e.ItemId)))return false;
+        if(ids.Any(id=>!unique.Contains(id)))return false;
         foreach(var id in roots)
             if(!PhysicalEquipmentDrops.DropItemTree(body,corpse,id,corpse.Position,size,items))return false;
         foreach(var id in corpse.HeldBodyParts.Keys.ToArray())
