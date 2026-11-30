@@ -53,7 +53,7 @@ public sealed class PartLibraryScreen
         });
         right.AddChild(_assemble);
         if(assembly is null)
-            right.AddChild(GameControls.Text("Assembly editing is still being migrated.",14,GameTheme.Muted));
+            right.AddChild(GameControls.Text("Select a living character to use parts in assembly.",14,GameTheme.Muted));
         if(authoring is not null)stack.AddChild(GameControls.ActionButton("Edit part definitions",authoring));
         stack.AddChild(GameControls.ActionButton("Back to workshop",back));
         _category.ItemSelected+=_=>Rebuild();
