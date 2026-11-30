@@ -48,9 +48,9 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         _interactionMessage=_interaction.Interact(controller,direction,_soundCues.Add);
         if(!string.IsNullOrWhiteSpace(_interactionMessage))_feedback.Add(new(_interactionMessage,PhysicalFeedbackKind.Information));
     }
-    public (bool Success,string Message) DropHeldBodyPart(GameSessionController controller,Items.Common.EntityId id)
+    public (bool Success,string Message) DropInventoryObject(GameSessionController controller,Items.Common.EntityId id)
     {
-        var result=_interaction.DropHeldBodyPart(controller,id);
+        var result=_interaction.DropInventoryObject(controller,id,clock.TotalGameSeconds);
         if(result.Success&&characters.GetCurrentCharacter() is { } character)
             CharacterCarryState.Refresh(character,characters.GetItem,derived,definitions);
         _interactionMessage=result.Message;
