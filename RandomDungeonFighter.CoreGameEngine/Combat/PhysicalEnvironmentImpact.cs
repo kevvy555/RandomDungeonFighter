@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
@@ -18,8 +19,9 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
     private readonly MiningYieldService _yield=new(definitions);
 
     public string Resolve(GameSessionController controller,CelestialBodyState body,WorldVolumeQueries world,
-        Character player,ItemInstance weapon,SpatialCoordinate origin,Vector3 direction,float reach,long tick,double gameSeconds)
+        Character player,ItemInstance weapon,SpatialCoordinate origin,Vector3 direction,float reach,long tick,double gameSeconds,out GameSoundId? sound)
     {
+        sound=null;
         var voxel=VoxelRaycast.FirstSolid(world,origin,direction,reach);
         var door=PhysicalSight.FirstDoor(world,body.Doors,origin,direction,reach);
         var hitDoor=door is { } d&&(voxel is null||d.Distance<voxel.Value.Distance);
@@ -28,12 +30,14 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             var cost=SwingStaminaCost.Compute(player,derived.ComputeItem(weapon,player,definitions),derived,definitions,CombatTuning.Default);
             if(player.StaminaCurrent<cost)return "Not enough stamina.";
             player.StaminaCurrent-=cost;
+            sound=GameSoundId.WeaponMiss;
             return "Miss";
         }
         var material=hitDoor?door!.Value.Door.MaterialId:world.GetSolidMaterial(voxel!.Value.Cell);
         if(material is not { } materialId)return "Unknown target material";
         var result=_mining.ExecuteSwing(new(player,weapon,materialId,_damage.GetOreHardness(materialId),tick));
         if(!result.Succeeded)return result.BlockReason.ToString();
+        sound=GameSoundId.WeaponHit;
         items.StoreItem(result.UpdatedWeapon);
         PhysicalCombatDrops.PlaceDetachedParts(body,origin,result,items,gameSeconds);
         if(hitDoor)
