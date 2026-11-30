@@ -18,7 +18,7 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
     private readonly Dictionary<Key, PrimitiveItemMesh> _meshes = new();
     private readonly Dictionary<Key,MeshInstance3D> _limbs=new();
 
-    public void Refresh(IEnumerable<(RigPart Layout, Node3D Node)> joints)
+    public void Refresh(IEnumerable<(RigPart Layout, Node3D Node)> joints,int? kickSide=null)
     {
         var active = new HashSet<Key>();
         var activeLimbs=new HashSet<Key>();
@@ -27,7 +27,8 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
         {
             if (!joint.Visible) continue;
             var part = layout.Part;
-            if(firstPerson&&part.PartType is not (BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger))continue;
+            if(firstPerson&&part.PartType is not (BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger)&&
+                !(kickSide==layout.PoseIndex&&part.PartType is BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot))continue;
             if(part.HeldItemId is { } held&&heldIds.Add(held))
             {
                 if(resolveItem(held) is {LifecycleState:not ItemLifecycleState.Broken,PhysicalLifecycleState:not RandomDungeonFighter.CoreGameEngine.Items.LifecycleState.Destroyed} item)
