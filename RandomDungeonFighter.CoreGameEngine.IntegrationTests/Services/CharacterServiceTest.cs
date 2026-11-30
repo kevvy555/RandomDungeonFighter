@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Services;
 
@@ -160,6 +161,22 @@ public sealed class CharacterServiceTest
         Assert.That(character.MainHandItemId,Is.Null);
         Assert.That(character.OwnedItemIds,Is.Empty);
         Assert.That(service.TryDeleteInventoryObject(bag.ItemId),Is.False);
+    }
+
+    [Test]
+    public void MaterialDeletionAffectsOnlySelectedGroupAndNotRepeatedly()
+    {
+        var (service,character,_,_)=Setup();
+        var iron=new DefinitionId("mat_iron");
+        var copper=new DefinitionId("mat_copper");
+        var a=new ResourceChunkEntity(iron,1,1,1,1,1,_=>1);
+        var b=new ResourceChunkEntity(iron,1,1,1,.5,1,_=>1);
+        var other=new ResourceChunkEntity(copper,1,1,1,1,1,_=>1);
+        character.AddResourceChunk(a);character.AddResourceChunk(b);character.AddResourceChunk(other);
+        Assert.That(service.TryDeleteMaterial(iron),Is.True);
+        Assert.That(character.ResourceChunks.Keys,Is.EquivalentTo(new[]{other.Id}));
+        Assert.That(character.OwnedItemIds,Is.EquivalentTo(new[]{other.Id}));
+        Assert.That(service.TryDeleteMaterial(iron),Is.False);
     }
 
     private sealed class SelectionStore : ICharacterStore
