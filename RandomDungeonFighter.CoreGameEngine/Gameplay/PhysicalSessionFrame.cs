@@ -85,7 +85,12 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             _rewards = new Random(controller.Session.Config.Seed);
             if(_lifecycle is not null)
                 foreach(var state in controller.Session.SphereDigStates.Values)
+                {
                     _lifecycle.BindRestoredResources(state);
+                    // A restored timer is not a live accepted action. Until S56
+                    // restores full actions, discard orphaned animation timers, never replay damage.
+                    foreach(var actor in state.Monsters.Concat(state.DeadMonsters))actor.SwingTimer=0;
+                }
         }
 
         var character = characters.GetCurrentCharacter();
