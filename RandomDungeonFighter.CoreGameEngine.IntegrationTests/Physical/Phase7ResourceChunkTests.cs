@@ -331,9 +331,9 @@ public class MiningYieldIntegrationTests
     public void Mine_Tile_Produces_Chunk_With_Correct_Material()
     {
         var defs = new Phase7DefinitionStore();
-        var service = new Services.MiningYieldService(defs);
+        var service = new global::RandomDungeonFighter.CoreGameEngine.Services.MiningYieldService(defs);
 
-        var result = new Gameplay.MineVoxelResult(
+        var result = new global::RandomDungeonFighter.CoreGameEngine.Gameplay.MineVoxelResult(
             Success: true,
             MaterialId: new DefinitionId("mat_iron"),
             AbsX: 10, AbsY: 20, AbsZ: 5,
@@ -355,9 +355,9 @@ public class MiningYieldIntegrationTests
     public void Mine_Failed_Result_Returns_Null()
     {
         var defs = new Phase7DefinitionStore();
-        var service = new Services.MiningYieldService(defs);
+        var service = new global::RandomDungeonFighter.CoreGameEngine.Services.MiningYieldService(defs);
 
-        var result = new Gameplay.MineVoxelResult(Success: false, MaterialId: default,
+        var result = new global::RandomDungeonFighter.CoreGameEngine.Gameplay.MineVoxelResult(Success: false, MaterialId: default,
             AbsX: 0, AbsY: 0, AbsZ: 0);
 
         var chunk = service.CreateChunkYield(result);
@@ -373,8 +373,8 @@ public class CraftConsumeChunkIntegrationTests
     public void Craft_Consumes_Chunk_Mass_And_Produces_Part()
     {
         var defs = new Phase7DefinitionStore();
-        var validation = new Items.Validation.ValidationService();
-        var fabrication = new Items.Crafting.PartFabricationService(validation);
+        var validation = new global::RandomDungeonFighter.CoreGameEngine.Items.Validation.ValidationService();
+        var fabrication = new global::RandomDungeonFighter.CoreGameEngine.Items.Crafting.PartFabricationService(validation);
 
         // Create a chunk with plenty of mass (iron, 0.2m cube)
         var ironId = new DefinitionId("mat_iron");
@@ -382,7 +382,7 @@ public class CraftConsumeChunkIntegrationTests
             purity: 0.8, yield: 0.9, densityResolver: _ => 7800.0);
         var originalMass = chunk.Mass;
 
-        var request = new Items.Crafting.CraftPartRequest(
+        var request = new global::RandomDungeonFighter.CoreGameEngine.Items.Crafting.CraftPartRequest(
             CrafterId: EntityId.New(),
             PartDefId: new DefinitionId("struct_handle"),
             PrimaryMaterialId: ironId,
@@ -390,9 +390,9 @@ public class CraftConsumeChunkIntegrationTests
             AdditionalChunkIds: new List<EntityId> { chunk.Id },
             StationItemId: null,
             OptionalMagicInfusionAmount: 0,
-            BuildParameters: new Items.Crafting.PartBuildParameters(
+            BuildParameters: new global::RandomDungeonFighter.CoreGameEngine.Items.Crafting.PartBuildParameters(
                 new global::RandomDungeonFighter.CoreGameEngine.Items.Common.Transform2D(0, 0, 0, 1, 1),
-                Array.Empty<Items.Crafting.AnchorDefOverride>()));
+                Array.Empty<global::RandomDungeonFighter.CoreGameEngine.Items.Crafting.AnchorDefOverride>()));
 
         var result = fabrication.Craft(request, defs, chunkId => chunkId == chunk.Id ? chunk : null);
 
@@ -409,7 +409,7 @@ public class SaveLoadResourceChunkIntegrationTests
     public void SaveLoad_Preserves_ResourceChunks_In_CelestialBodyState()
     {
         // Arrange: populate a CelestialBodyState with resource chunks
-        var state = new Spatial.CelestialBodyState();
+        var state = new global::RandomDungeonFighter.CoreGameEngine.Spatial.CelestialBodyState();
         var chunk1 = new ResourceChunkEntity(
             new DefinitionId("mat_iron"), 0.1, 0.1, 0.1,
             purity: 0.75, yield: 0.85, densityResolver: _ => 7800.0)
@@ -423,10 +423,10 @@ public class SaveLoadResourceChunkIntegrationTests
         state.ResourceChunks.Add(chunk2);
 
         // Act: serialize then deserialize using reflection to access private methods
-        var serializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var serializeMethod = typeof(global::RandomDungeonFighter.CoreGameEngine.Gameplay.SaveGameSerializer)
             .GetMethod("SerializeCelestialBodyState",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        var deserializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var deserializeMethod = typeof(global::RandomDungeonFighter.CoreGameEngine.Gameplay.SaveGameSerializer)
             .GetMethod("DeserializeCelestialBodyState",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
@@ -434,7 +434,7 @@ public class SaveLoadResourceChunkIntegrationTests
         Assert.That(deserializeMethod, Is.Not.Null, "DeserializeCelestialBodyState should exist");
 
         var dto = (Models.CelestialBodyStateDto)serializeMethod!.Invoke(null, new object[] { state })!;
-        var restored = (Spatial.CelestialBodyState)deserializeMethod!.Invoke(null, new object[] { dto })!;
+        var restored = (global::RandomDungeonFighter.CoreGameEngine.Spatial.CelestialBodyState)deserializeMethod!.Invoke(null, new object[] { dto })!;
 
         // Assert
         Assert.That(restored.ResourceChunks.Count, Is.EqualTo(2));
