@@ -24,6 +24,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Records
     /// A material instance is the unit that moves through processing and crafting (Stage 1 spec).
     /// This is the processing/crafting primitive, distinct from MaterialStack (inventory primitive).
     /// </summary>
+    public sealed record MaterialProcessingState(MaterialState State,int ProcessedTier,ProcessingTag Tags,
+        ProcessedMaterialProps EffectiveProps,double? WarpedSeverity = null);
+
     public sealed record MaterialInstance(
         DefinitionId MaterialId,
         MaterialState State,
