@@ -11,7 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 public static class PhysicalCombatDrops
 {
     public static void PlaceSeverance(CelestialBodyState body,PhysicalMeleeContact hit,
-        SeveranceReport report,int size,double gameSeconds,ItemStorageService items)
+        SeveranceReport report,int size,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density=null)
     {
         if(report.CreatedPlacedObject is not { } limb || body.PlacedObjects.Any(o=>o.ObjectId==limb.ObjectId))return;
         var part=report.SeveredPart;
@@ -25,7 +25,7 @@ public static class PhysicalCombatDrops
         var layout=CreatureRigLayout.Build(hit.Creature.BodyParts);
         var detached=layout.GetDetachedPartIds();
 
-        PhysicalEquipmentDrops.PlaceSeveredEquipment(body,hit,report,detached,size,gameSeconds,items);
+        PhysicalEquipmentDrops.PlaceSeveredEquipment(body,hit,report,detached,size,gameSeconds,items,density);
         var released=new HashSet<EntityId>();
         foreach(var joint in layout.Parts)
         {
@@ -44,18 +44,7 @@ public static class PhysicalCombatDrops
                     body.PlacedObjects.Add(carriedLimb.ToPlaced(hit.Position));
                 continue;
             }
-            hit.Creature.RemoveOwnedItem(held);
-            if(items.GetItem(held) is { } item)
-            {
-                item.OwnerCharacterId=null;
-                item.WorldPresence=null;
-                items.StoreItem(item);
-            }
-            if(body.DroppedItems.Any(d=>d.ItemId==held))continue;
-            var drop=new DroppedItemEntity{ItemId=held,SourceSpeciesId=hit.Creature.SpeciesId};
-            var m=hit.Creature as MonsterInstance;
-            drop.SetPhysicalLocation(hit.Position,m?.DepthLevel??0,m?.DungeonIndex??0,size);
-            body.DroppedItems.Add(drop);
+            PhysicalEquipmentDrops.DropItemTree(body,hit.Creature,held,hit.Position,size,items);
         }
     }
 
