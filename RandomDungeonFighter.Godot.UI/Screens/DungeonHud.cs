@@ -14,6 +14,8 @@ public sealed class DungeonHud
     private readonly Label _action = GameControls.Text("Left click: swing | Right click: interact", 14, GameTheme.Muted);
     private readonly Label _identity = GameControls.Text("", 20, GameTheme.Gold);
     private readonly Label _context = GameControls.Text("", 14, GameTheme.Muted);
+    private readonly Label _objective = GameControls.Text("", 15, GameTheme.Gold);
+    private readonly Label _navigation = GameControls.Text("", 14, GameTheme.Muted);
     private readonly Label _health = GameControls.Text("");
     private readonly Label _stamina = GameControls.Text("");
     private readonly Label _blood = GameControls.Text("");
@@ -30,7 +32,7 @@ public sealed class DungeonHud
     private readonly ProgressBar _staminaBar = GameControls.StatusBar(GameTheme.Gold);
     private readonly ProgressBar _bloodBar = GameControls.StatusBar(GameTheme.Red);
 
-    public DungeonHud(Action pause, Action crafting, Action anatomy, Action inventory, IDefinitionStore? definitions = null)
+    public DungeonHud(Action pause, Action crafting, Action anatomy, Action inventory, IDefinitionStore? definitions = null, Action? browser = null)
     {
         _definitions = definitions;
         Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -52,7 +54,7 @@ public sealed class DungeonHud
         panel.AddChild(scroll);
         foreach (var control in new Control[] { _identity, _context, _health, _healthBar, _stamina,
                      _staminaBar, _blood, _bloodBar, _lifeforce, _lifeforceBar, _essence, _essenceBar,
-                     _carry, _carryBar, _attributes, _action })
+                     _carry, _carryBar, _attributes, _objective, _navigation, _action })
         {
             control.MouseFilter = Control.MouseFilterEnum.Ignore;
             stack.AddChild(control);
@@ -68,6 +70,7 @@ public sealed class DungeonHud
         actions.OffsetRight = -16;
         actions.OffsetBottom = -16;
         actions.MouseFilter = Control.MouseFilterEnum.Ignore;
+        if (browser is not null) actions.AddChild(GameControls.ActionButton("Dungeons", browser));
         actions.AddChild(GameControls.ActionButton("Inventory (I)", inventory));
         actions.AddChild(GameControls.ActionButton("Body & injuries", anatomy));
         actions.AddChild(GameControls.ActionButton("Crafting (O)", crafting));
@@ -92,6 +95,14 @@ public sealed class DungeonHud
         WarnLow(_lifeforce, _lifeforceBar, character?.LifeforceCurrent, character?.LifeforceMax);
         _attributes.Text = WeaponConditionSnapshot.Attributes(character, speed);
         _weapon.Refresh(WeaponConditionSnapshot.Create(character, weapon, _definitions));
+    }
+
+    public void RefreshDungeons(string objective,string navigation)
+    {
+        _objective.Text=objective;
+        _objective.Visible=objective.Length>0;
+        _navigation.Text=navigation;
+        _navigation.Visible=navigation.Length>0;
     }
 
     private static void WarnLow(Label label, ProgressBar bar, double? current, double? maximum)
