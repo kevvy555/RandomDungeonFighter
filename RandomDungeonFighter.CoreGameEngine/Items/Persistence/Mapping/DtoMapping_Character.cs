@@ -320,8 +320,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             foreach (var limbDto in dto.Inventory?.HeldBodyParts ?? new())
             {
                 var limb = HeldBodyPart.FromPlaced(PlacedObjectMapper.Deserialize(limbDto));
-                if (limb is null || !character.BodyParts.Any(p => p.PartType == BodyPartType.Hand && p.HeldItemId == limb.ObjectId) ||
-                    !character.TryHoldBodyPart(limb))
+                if (limb is null || !character.TryRestoreHeldBodyPart(limb))
                     throw new InvalidOperationException("Invalid held anatomical object in character inventory.");
             }
 
