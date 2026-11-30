@@ -18,14 +18,17 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
     private readonly BleedService _bleed = new();
     public void TickBleeding(CelestialBodyState? body, Character? player, float seconds)
     {
-        if (player is { IsDead:false } && player.BodyParts.Count>0)
-            _bleed.Update(player,seconds);
+        if (player is { IsDead:false } && player.BodyParts.Count>0 && _bleed.Update(player,seconds).DeathOccurred)
+            RecordBleedDeath(player);
         if (body is null) return;
         foreach(var monster in body.Monsters)
         {
             if (!monster.UsesPhysicalPosition || monster.IsDead || monster.State!=MonsterState.Alive) continue;
             if (monster.BodyParts.Count>0 && _bleed.Update(monster,seconds).DeathOccurred)
+            {
+                RecordBleedDeath(monster);
                 monster.State=MonsterState.Dead;
+            }
             if (monster.SwingTimer>0) monster.SwingTimer=Math.Max(0,monster.SwingTimer-seconds);
         }
     }
@@ -94,13 +97,8 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
         monster.State=MonsterState.Dead;
         monster.Behavior=AiBehavior.Dead;
         monster.Tier=SimulationTier.Dormant;
-        monster.DeathState ??= new DeathState();
-        monster.DeathState.IsDead=true;
-        monster.DeathState.DeathGameTime=gameSeconds;
-        monster.DeathState.FacingAngleAtDeath=monster.FacingAngle;
-        monster.DeathState.BloodColorPacked=monster.Blood.BloodColorPacked;
-        monster.DeathState.StackHeight=height+1;
-        monster.DeathState.ActiveTimers.Clear();
+        StampDeath(monster,gameSeconds,monster.FacingAngle);
+        monster.DeathState!.StackHeight=height+1;
         monster.SwingTimer=0;
         foreach(var held in monster.BodyParts.Select(p=>p.HeldItemId).OfType<EntityId>().Distinct().ToArray())
         {
@@ -120,6 +118,24 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
                 Drop(body,monster,held,world.SegmentSize);
             }
         }
+    }
+
+    private static void RecordBleedDeath(CreatureEntity creature)
+    {
+        var death=creature.DeathState??=new DeathState();
+        death.IsDead=true;
+        death.CauseOfDeath??="Blood loss";
+    }
+
+    /// <summary>Called at the single living-to-dead transition, not when loading an existing corpse.</summary>
+    public static void StampDeath(CreatureEntity creature,double gameSeconds,float facing)
+    {
+        var death=creature.DeathState??=new DeathState();
+        death.IsDead=true;
+        death.DeathGameTime=gameSeconds;
+        death.FacingAngleAtDeath=facing;
+        death.BloodColorPacked=creature.Blood.BloodColorPacked;
+        death.ActiveTimers.Clear();
     }
 
     private bool SpillCorpseItems(CelestialBodyState body,MonsterInstance corpse,int size)
@@ -151,7 +167,7 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
         foreach(var id in roots)
             if(!PhysicalEquipmentDrops.DropItemTree(body,corpse,id,corpse.Position,size,items))return false;
         foreach(var id in corpse.HeldBodyParts.Keys.ToArray())
-            if(corpse.TryTakeHeldBodyPart(id,out var limb)&&limb is not null&&!body.PlacedObjects.Any(o=>o.ObjectId==id.Value))
+            if(!body.PlacedObjects.Any(o=>o.ObjectId==id.Value)&&corpse.TryTakeHeldBodyPart(id,out var limb)&&limb is not null)
                 body.PlacedObjects.Add(limb.ToPlaced(corpse.Position));
         return true;
     }
