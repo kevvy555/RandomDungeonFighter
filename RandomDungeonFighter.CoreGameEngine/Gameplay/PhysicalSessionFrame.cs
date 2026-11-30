@@ -21,7 +21,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private readonly ScrapCleanupService _scrap = new(clock, settings);
     private DungeonFrameMaintenance _maintenance = new();
     private GameSession? _session;
-    private readonly PhysicalMonsterLifecycle? _lifecycle=definitions is not null ? new(definitions) : null;
+    private readonly PhysicalMonsterLifecycle? _lifecycle=definitions is not null ? new(definitions,characters.ItemStorage) : null;
     private Random _rewards = new(0);
     private PhysicalMonsterSimulation _monsters=new();
     private readonly List<PhysicalSoundCue> _soundCues=new();
