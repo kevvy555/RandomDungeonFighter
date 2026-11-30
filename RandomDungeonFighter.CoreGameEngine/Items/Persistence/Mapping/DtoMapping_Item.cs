@@ -22,6 +22,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 Name = item.Name,
                 RootPartId = item.RootPartId.Value.ToString("D"),
                 LifecycleState = item.LifecycleState.ToString(),
+                Stress=new ItemStressDto{CurrentStress=item.StressState.CurrentStress,MaxTolerance=item.StressState.MaxTolerance,
+                    ConnectionStress=new(item.StressState.ConnectionStress)},
+                Magic=new ItemMagicDto{CurrentEnergy=item.MagicState.CurrentEnergy,MaxEnergy=item.MagicState.MaxEnergy,
+                    InstabilityLevel=item.MagicState.InstabilityLevel,MagicDependentJoints=item.MagicState.MagicDependentJoints.OrderBy(x=>x,StringComparer.Ordinal).ToList(),
+                    IsMagicDependent=item.MagicState.IsMagicDependent,PassiveDrainPerMinuteEstimate=item.MagicState.PassiveDrainPerMinuteEstimate},
                 OwnerCharacterId = item.OwnerCharacterId?.Value.ToString("D"),
                 IsPlaceable = item.IsPlaceable,
                 IsWearable = item.IsWearable,
@@ -104,6 +109,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 IsScrap = dto.IsScrap,
                 PhysicalLifecycleState = (LifecycleState)dto.PhysicalLifecycleState
             };
+            if(dto.Stress is { } stress)
+            {
+                item.StressState.CurrentStress=stress.CurrentStress;item.StressState.MaxTolerance=stress.MaxTolerance;
+                foreach(var pair in stress.ConnectionStress)item.StressState.ConnectionStress.Add(pair.Key,pair.Value);
+            }
+            if(dto.Magic is { } magic)
+            {
+                item.MagicState.CurrentEnergy=magic.CurrentEnergy;item.MagicState.MaxEnergy=magic.MaxEnergy;
+                item.MagicState.InstabilityLevel=magic.InstabilityLevel;item.MagicState.IsMagicDependent=magic.IsMagicDependent;
+                item.MagicState.PassiveDrainPerMinuteEstimate=magic.PassiveDrainPerMinuteEstimate;
+                item.MagicState.MagicDependentJoints.UnionWith(magic.MagicDependentJoints);
+            }
             if (Enum.TryParse<EquipMode>(dto.EquipMode, out var equipMode)) item.EquipMode = equipMode;
             item.ArmourCoverage = dto.ArmourCoverage?.Select(ac => new ArmourPartCoverage
             {
