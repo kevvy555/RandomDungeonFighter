@@ -60,8 +60,10 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
                 var grounded = queries.HasSupport(foot, 0, 0, -1, .025);
                 float? swing = monster.SwingTimer > 0 && monster.SwingDuration > 0
                     ? Math.Clamp(1 - monster.SwingTimer / monster.SwingDuration, 0, 1) : null;
-                Add(monster, mapper.ToRender(monster.Position), Vector3.Up,
-                    new Vector3(MathF.Sin(monster.FacingAngle), 0, MathF.Cos(monster.FacingAngle)),
+                var anchor=monster.IsDead?PhysicalCorpseStacks.PosePosition(state,monster,mapper.SegmentSize):monster.Position;
+                var facing=monster.IsDead?monster.DeathState?.FacingAngleAtDeath??monster.FacingAngle:monster.FacingAngle;
+                Add(monster, mapper.ToRender(anchor), Vector3.Up,
+                    new Vector3(MathF.Sin(facing), 0, MathF.Cos(facing)),
                     mapper.UnitsPerTile, visible, new CreatureMotionFrame(frame.Seconds, speed, grounded, SwingProgress: swing));
                 _previousPositions[monster.Id] = monster.Position;
             }
