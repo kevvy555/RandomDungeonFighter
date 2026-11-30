@@ -42,10 +42,24 @@ public sealed class MaterialChunkPreview
         var def=_definitions.GetAllMaterials().FirstOrDefault(m=>m.Id==material);
         if(def is null||!double.IsFinite(def.BaseProps.Density)||def.BaseProps.Density<=0)return;
         var side=Math.Cbrt(mass/def.BaseProps.Density);
+        _mesh.Mesh=new BoxMesh{Size=Vector3.One};
         _material.AlbedoColor=_palette.GetColor(material);
         _dimensions.Text=$"Equivalent cube: {side:G4} m per side (view normalized)";
         _mesh.Visible=true;
     }
+    /// <summary>Display an actual carried object's proportions with normalized framing.</summary>
+    public void ShowPhysical(DefinitionId material,double width,double height,double depth)
+    {
+        _mesh.Visible=false;_dimensions.Text="";
+        if(!double.IsFinite(width)||!double.IsFinite(height)||!double.IsFinite(depth)||
+            width<=0||height<=0||depth<=0)return;
+        var scale=1/Math.Max(width,Math.Max(height,depth));
+        _mesh.Mesh=new BoxMesh{Size=new Vector3((float)(width*scale),(float)(height*scale),(float)(depth*scale))};
+        _material.AlbedoColor=_palette.GetColor(material);
+        _dimensions.Text=$"{width:G3} x {height:G3} x {depth:G3} m (view normalized)";
+        _mesh.Visible=true;
+    }
+
     private void Input(InputEvent input)
     {
         if(input is InputEventMouseMotion motion&&(motion.ButtonMask&MouseButtonMask.Left)!=0)
