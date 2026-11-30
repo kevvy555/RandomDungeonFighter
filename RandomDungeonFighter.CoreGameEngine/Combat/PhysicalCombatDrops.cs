@@ -1,6 +1,8 @@
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -55,11 +57,15 @@ public static class PhysicalCombatDrops
         }
     }
 
-    public static void PlaceDetachedParts(CelestialBodyState body,SpatialCoordinate origin,
-        MiningSwingResult result,ItemStorageService items,double gameSeconds)
+    public static int PlaceDetachedParts(CelestialBodyState body,SpatialCoordinate origin,
+        MiningSwingResult result,ItemStorageService items,double gameSeconds,Func<DefinitionId,double>? density=null,
+        PlacedLocationContext location=PlacedLocationContext.Dungeon)
     {
-        if(!origin.IsValid||!result.Succeeded||result.PhysicalDropsApplied)return;
+        if(!origin.IsValid||!result.Succeeded||result.PhysicalDropsApplied)return 0;
         result.PhysicalDropsApplied=true;
+        var retained=0;
+        var owner=result.UpdatedWielder as CreatureEntity;
+        var containers=new ContainerService(items,density);
         foreach(var snapshot in result.DetachedPartSnapshots.DistinctBy(s=>s.PartId))
         {
             if(result.UpdatedWeapon.Parts.ContainsKey(snapshot.PartId))continue;
@@ -67,11 +73,31 @@ public static class PhysicalCombatDrops
             var item=new ItemInstance(result.UpdatedWeapon.SchemaVersion,result.UpdatedWeapon.DefinitionVersion,
                 EntityId.New(),snapshot.PartId){Name="Detached weapon part",LifecycleState=ItemLifecycleState.Finalized};
             item.Parts.Add(snapshot.PartId,part);
-            items.StoreItem(item);
+            if(!containers.TryGetIndependentTree(item,out var tree)||!containers.TryGetItemLoad(item,out _,out var mass)||
+                tree.Any(e=>e.OwnerCharacterId.HasValue&&e.OwnerCharacterId!=owner?.Id)||
+                tree.Any(e=>body.DroppedItems.Any(d=>d.ItemId==e.ItemId)||body.PlacedObjects.Any(o=>o.LinkedItemId==e.ItemId)))
+            {
+                // Preserve a malformed detached component and its links for recovery, rather than losing its payload.
+                item.OwnerCharacterId=owner?.Id;
+                owner?.AddOwnedItem(item.ItemId);
+                items.StoreItem(item);retained++;continue;
+            }
+            foreach(var entry in tree)
+            {
+                owner?.RemoveOwnedItem(entry.ItemId);
+                if(owner is not null)
+                {
+                    while(owner.TryReleaseItem(entry.ItemId)) { }
+                    foreach(var bp in owner.BodyParts)bp.WornItems.RemoveAll(w=>w.ItemId==entry.ItemId);
+                }
+                entry.OwnerCharacterId=null;entry.WorldPresence=null;
+            }
+            items.StoreItems(tree);
             body.PlacedObjects.Add(new PlacedObject{ObjectId=item.ItemId.Value,Category=PlacedObjectCategory.Item,
-                Location=PlacedLocationContext.Dungeon,PhysicalPosition=origin,LinkedItemId=item.ItemId,
-                DisplayName=item.Name,Mass=(float)part.Mass,MaterialId=part.MaterialId,
+                Location=location,PhysicalPosition=origin,LinkedItemId=item.ItemId,
+                DisplayName=item.Name,Mass=(float)mass,MaterialId=part.MaterialId,
                 PhysicalWidth=part.Width,PhysicalHeight=part.Height,PhysicalDepth=part.Depth,GameSecondsCreated=gameSeconds});
         }
+        return retained;
     }
 }
