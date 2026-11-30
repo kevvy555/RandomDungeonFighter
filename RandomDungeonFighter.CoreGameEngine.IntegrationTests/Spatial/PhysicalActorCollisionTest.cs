@@ -141,4 +141,35 @@ public sealed class PhysicalActorCollisionTest
     [TestCase(.2f,.2f)]
     public void PhysicalRadiusHasSingleFiniteClearancePolicy(float value,float expected)
         =>Assert.That(PhysicalActorCollision.Radius(value),Is.EqualTo(expected));
+    [Test]
+    public void PlayerCanLeaveStackCreatedUnderfootButCannotEnterItAgain()
+    {
+        var body=new CelestialBodyState();
+        body.DeadMonsters.Add(Monster(2.5f,2.5f,2.5f));
+        body.DeadMonsters.Add(Monster(2.5f,2.5f,2.5f));
+        var collision=Create(body);
+        var start=At(2.5f,2.5f,2.5f);
+        var escaped=collision.MovePlayer(start,new Vector3(2,0,0),.35f,10);
+        Assert.That(collision.IsBlocked(escaped,.35f),Is.False);
+        var returned=collision.MovePlayer(escaped,new Vector3(-3,0,0),.35f,10);
+        Assert.That(collision.IsBlocked(returned,.35f),Is.False);
+        Assert.That(returned.Local.X,Is.GreaterThanOrEqualTo(3.35f-.001f));
+    }
+
+    [Test]
+    public void MonsterPushCannotRemoveGroundSupportAtOpenShaft()
+    {
+        var body=new CelestialBodyState();
+        for(var x=1;x<=5;x++)body.SetRoom(x,2,2);
+        for(var x=3;x<=5;x++)body.SetRoom(x,2,1);
+        var world=new WorldVolumeQueries(8,a=>new CelestialSegmentVolume(a,8,new SphereRegionShape(0,0,0,10),body));
+        var terrain=new TerrainMotionSolver(world);
+        var collision=new PhysicalActorCollision(terrain,()=>body);
+        var a=Monster(1.5f,2.5f,2.3501f);var b=Monster(2.5f,2.5f,2.3501f);
+        body.Monsters.AddRange(new[]{a,b});
+        a.Position=collision.MoveMonster(a,new Vector3(3,0,0),At(6,6,2),.35f);
+        Assert.That(terrain.CanOccupy(b.Position,.35f),Is.True);
+        Assert.That(terrain.CanOccupy(SpatialCoordinateMath.Translate(b.Position,8,0,0,-.025),.35f),Is.False);
+        Assert.That(b.Position.Local.X,Is.LessThanOrEqualTo(3.35f));
+    }
 }
