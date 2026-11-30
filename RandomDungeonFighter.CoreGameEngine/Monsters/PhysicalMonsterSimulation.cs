@@ -69,7 +69,7 @@ public sealed class PhysicalMonsterSimulation
                 ?SimulationTier.Full:distance<=MonsterService.ReducedTierRange*MonsterService.ReducedTierRange
                     ?SimulationTier.Reduced:SimulationTier.Dormant;
             if(m.Tier==SimulationTier.Dormant)continue;
-            nav.RecoverOverlap(m,view.Position,radius,player.Strength*player.BloodStrengthMultiplier*controller.GetInjuryModifiers(player).StrengthMultiplier);
+            nav.RecoverOverlap(m,view.Position,radius,controller.GetPlayerEffectiveStrength());
             if(!_brains.TryGetValue(m.Id,out var brain))_brains[m.Id]=brain=new();
             if(decide)brain.Decide(m,nav,view.Position,decisionSeconds,_rng);
             var before=m.Position;
