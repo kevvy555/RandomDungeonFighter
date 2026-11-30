@@ -19,6 +19,7 @@ public static class PhysicalDungeonStart
         var terrain = new TerrainMotionSolver(world,
             (position, radius) => PhysicalDoorCollision.IsBlocked(body.Doors, position, radius, size));
         var navigation = new PhysicalPathfinder(world, terrain);
+        var radius = PhysicalActorCollision.Radius(session.World.Player.CollisionRadius);
 
         foreach (var level in layout.Levels.OrderBy(l => l.DungeonIndex).ThenBy(l => l.Index))
         {
@@ -29,7 +30,7 @@ public static class PhysicalDungeonStart
                 var cell = VoxelAddress.FromAbsolute(room.CenterAbsX, room.CenterAbsY, level.AbsZ, size);
                 if (PhysicalDungeonLevel.Resolve(body, cell, size) != level ||
                     world.IsVerticalConnector(cell) || !world.IsSolid(cell.Offset(0, 0, -1, size)) ||
-                    !navigation.TryGetWaypoint(cell, .49f, out var position))
+                    !navigation.TryGetWaypoint(cell, radius, out var position))
                     continue;
 
                 return new ControllerSnapshot
