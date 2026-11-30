@@ -59,6 +59,7 @@ public sealed class PhysicalPlayerMotion
         var position=SpatialCoordinateMath.Normalize(restored?.Position??initial.Position,Size);
         _velocity=restored is null?initial.SpaceVelocityTilesPerSecond:(restored.VelocityX,restored.VelocityY,restored.VelocityZ);
         _grace=restored?.ReentryGraceSeconds??0;
+        _gravity.Restore(restored?.FallSpeed??0);
         BodyId=restored?.BodyId??(Context==PhysicalMovementContext.Space?null:FindClosest(position)?.Region.Id);
         if(Context!=PhysicalMovementContext.Space && CurrentSphere is null)
             throw new InvalidOperationException("Physical ground movement requires a celestial body.");
@@ -82,7 +83,7 @@ public sealed class PhysicalPlayerMotion
     public (double X,double Y,double Z) Velocity=>_velocity;
     public PhysicalPlayerView View(float facing)=>new(Position,Context,facing,_velocity,BodyId);
     public PhysicalMovementSnapshot Capture(float facing)=>new(Position,Context,BodyId,
-        _velocity.X,_velocity.Y,_velocity.Z,facing,_grace);
+        _velocity.X,_velocity.Y,_velocity.Z,facing,_grace){FallSpeed=_gravity.Speed};
 
     /// <summary>Preserve the legacy, explicit same-body surface fast-travel
     /// action. The destination is exterior clearance on the same canonical
