@@ -29,6 +29,10 @@ public sealed class PlacedObject
     /// Position within the current segment (tile-space X/Y; Z ignored for 2-D dungeon floors).
     /// </summary>
     public LocalPosition Position { get; set; }
+    public SpatialCoordinate? PhysicalPosition { get; set; }
+    public double PhysicalWidth { get; set; }
+    public double PhysicalHeight { get; set; }
+    public double PhysicalDepth { get; set; }
 
     /// <summary>Vertical depth layer within a dungeon floor (0 = ground level).</summary>
     public int DepthLevel { get; set; }

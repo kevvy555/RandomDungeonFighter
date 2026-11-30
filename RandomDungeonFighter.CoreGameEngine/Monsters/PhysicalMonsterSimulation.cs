@@ -24,7 +24,7 @@ public sealed class PhysicalMonsterSimulation
         if(body is null||player.IsDead||view.Context!=PhysicalMovementContext.Underground)return [];
         var size=controller.Session.Config.SegmentSizeTiles;
         var level=PhysicalDungeonLevel.Resolve(body,VoxelAddress.FromPosition(view.Position,size),size);
-        if(level is null)return [];
+        var playerCell=VoxelAddress.FromPosition(view.Position,size);
         var world=new WorldVolumeQueries(size,controller.Session.CreateVolume);
         var nav=new PhysicalMonsterNavigation(world,body);
         var active=body.Monsters.Where(m=>m.UsesPhysicalPosition&&m.IsActive&&!m.IsDead&&m.State==MonsterState.Alive).ToArray();
@@ -38,7 +38,9 @@ public sealed class PhysicalMonsterSimulation
         var radius=player.CollisionRadius>0?Math.Min(.49f,player.CollisionRadius):.35f;
         foreach(var m in active)
         {
-            if(m.DungeonIndex!=level.Value.DungeonIndex||m.DepthLevel!=level.Value.Index)
+            if(level is { } known?(m.DungeonIndex!=known.DungeonIndex||m.DepthLevel!=known.Index):
+                VoxelAddress.FromPosition(m.Position,size).Center.Segment.SegZ!=playerCell.Center.Segment.SegZ||
+                Math.Abs(PhysicalSight.Difference(m.Position,view.Position,size).Z)>1)
             { m.Tier=SimulationTier.Dormant;continue; }
             var distance=nav.Difference(m.Position,view.Position).LengthSquared();
             m.Tier=m.EverActivated||distance<=MonsterService.FullTierRange*MonsterService.FullTierRange

@@ -29,7 +29,7 @@ public static class PhysicalMeleeTargeting
             if(relative.LengthSquared()>(reach+2)*(reach+2))continue;
             var localOrigin=ToRig(relative,candidate.Facing)/candidate.Rig.Scale;
             var localDirection=ToRig(direction,candidate.Facing)/candidate.Rig.Scale;
-            foreach(var joint in candidate.Rig.Joints.Where(j=>j.Visible).OrderBy(j=>j.Layout.Part.ComponentId.Value))
+            foreach(var joint in candidate.Rig.Joints.Where(j=>j.Visible&&!j.Layout.Part.IsSevered).OrderBy(j=>j.Layout.Part.ComponentId.Value))
             {
                 if(!Matrix4x4.Invert(joint.MeshTransform,out var inverse))continue;
                 var o=Vector3.Transform(localOrigin,inverse);

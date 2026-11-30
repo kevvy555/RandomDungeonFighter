@@ -270,8 +270,12 @@ public partial class GameRoot : Node
 
     public override void _UnhandledInput(InputEvent inputEvent)
     {
-        if (_mountedScreen == GameFlowScreen.Dungeon && inputEvent is InputEventMouseButton { Pressed: true })
+        if (_mountedScreen == GameFlowScreen.Dungeon && inputEvent is InputEventMouseButton { Pressed: true } mouse)
+        {
             GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
+            if(!WorldInputBlocked&&mouse.ButtonIndex==MouseButton.Left&&_physicalPresentation is { } presentation)
+                _services?.PhysicalFrame?.RequestPlayerAttack(presentation.AimDirection(mouse.Position));
+        }
     }
 
     private Control CreateDungeonGenerationScreen(GameFlowState state)
@@ -392,7 +396,7 @@ public partial class GameRoot : Node
         var physical = Services.Session.PhysicalWorld
             ?? throw new InvalidOperationException("Session has no physical world.");
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
-        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem);
+        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
         ShowWorld(_physicalPresentation.Root);
         _worldDiagnostics = new WorldDebugOverlay();
         GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);

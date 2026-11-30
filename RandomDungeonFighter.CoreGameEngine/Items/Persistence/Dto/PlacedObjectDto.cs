@@ -24,6 +24,15 @@ public sealed class PlacedObjectDto
 
     /// <summary>Tile-space Y position within the segment.</summary>
     public float PositionY { get; set; }
+    public long? SegmentX { get; set; }
+    public long? SegmentY { get; set; }
+    public long? SegmentZ { get; set; }
+    public float LocalX { get; set; }
+    public float LocalY { get; set; }
+    public float LocalZ { get; set; }
+    public double PhysicalWidth { get; set; }
+    public double PhysicalHeight { get; set; }
+    public double PhysicalDepth { get; set; }
 
     /// <summary>Vertical depth layer within a dungeon floor.</summary>
     public int DepthLevel { get; set; }

@@ -13,7 +13,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// <summary>Core frame owner for the continuous physical session. The host submits intent
 /// once; presentation never advances the clock or maintenance independently.</summary>
 public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings settings,
-    CharacterService characters, IDerivedStatsService derived, IDefinitionStore? definitions, PhysicalDungeonPopulation? population = null)
+    CharacterService characters, IDerivedStatsService derived, IDefinitionStore? definitions, PhysicalDungeonPopulation? population = null, PhysicalCombatSession? combat = null)
 {
     private readonly DeathTimerService _deathTimers = new();
     private readonly CorpseDecayService _decay = new(clock, settings);
@@ -22,6 +22,10 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private GameSession? _session;
     private readonly PhysicalMonsterLifecycle? _lifecycle=definitions is not null ? new(definitions) : null;
     private Random _rewards = new(0);
+    private PhysicalMonsterSimulation _monsters=new();
+    public void RequestPlayerAttack(System.Numerics.Vector3 direction)=>combat?.RequestPlayerAttack(direction);
+    public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
+    public string LastAction=>combat?.LastAction??string.Empty;
 
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
         float seconds, float swingCooldownSeconds = 0)
@@ -40,6 +44,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         {
             _session = controller.Session;
             _maintenance = new DungeonFrameMaintenance();
+            _monsters=new();combat?.Reset(controller.Session.Config.Seed);
+            if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
             _rewards = new Random(controller.Session.Config.Seed);
             if(_lifecycle is not null)
                 foreach(var state in controller.Session.SphereDigStates.Values)
@@ -54,7 +60,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         controller.UpdatePhysical(input, verticalDirection, seconds);
         // Legacy scene ran this separate between-swing regeneration after the
         // movement controller's idle regeneration. Retain that ordering/rate.
-        _maintenance.RegenerateAfterSwing(character, swingCooldownSeconds, seconds);
+        _maintenance.RegenerateAfterSwing(character, combat?.PlayerCooldown??swingCooldownSeconds, seconds);
 
         // Process the active physical body's existing entities, not legacy
         // projection-only actor coordinates. Population/AI and terminal death
@@ -62,6 +68,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         population?.EnsureCurrentLevel(controller);
         var body = controller.CurrentDigState;
         _lifecycle?.TickBleeding(body,character,seconds);
+        var attackers=character is not null&&combat is not null?_monsters.Advance(controller,character,seconds):Array.Empty<MonsterInstance>();
+        combat?.Advance(controller,character,attackers,seconds,clock.TotalGameSeconds);
         var living = new List<CreatureEntity>();
         if (character is not null && !character.IsDead) living.Add(character);
         if (body is not null)

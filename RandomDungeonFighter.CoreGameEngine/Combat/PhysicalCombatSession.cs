@@ -1,0 +1,159 @@
+using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
+namespace RandomDungeonFighter.CoreGameEngine.Combat;
+
+/// <summary>Owns accepted actions and their single impact in the physical session.</summary>
+public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedStatsService derived,
+    ISpeciesDefinitionService species,ItemStorageService items,CombatService combat)
+{
+    private sealed record Swing(CreatureEntity Attacker,Guid BodyId,EntityId? WeaponId,
+        Vector3 Direction,PhysicalSwingTimeline Timeline);
+    private readonly Dictionary<EntityId,Swing> _swings=new();
+    private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem);
+    private readonly CombatAttackBuilder _builder=new(new CombatContactPartSelector(),derived);
+    private readonly MiningDamageService _damage=new(definitions,derived);
+    private readonly PhysicalEnvironmentImpact _environment=new(definitions,derived,items);
+    private Random _random=new(0);
+    private Vector3? _request;
+    private float _playerCooldown;
+    public float PlayerCooldown=>_playerCooldown;
+    public string LastAction {get;private set;}=string.Empty;
+    public PhysicalRigSnapshot? GetPose(EntityId id)=>_poses.Get(id);
+
+    public void Reset(int seed)
+    {
+        _swings.Clear();_poses.Clear();_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
+    }
+
+    public void RequestPlayerAttack(Vector3 direction)
+    {
+        if(float.IsFinite(direction.LengthSquared())&&direction.LengthSquared()>.00001f)
+            _request=Vector3.Normalize(direction);
+    }
+
+    public void Advance(GameSessionController controller,Character? player,
+        IReadOnlyList<MonsterInstance> attackers,float seconds,double gameSeconds)
+    {
+        var view=controller.GetPhysicalPlayerView();
+        var body=controller.CurrentDigState;
+        _playerCooldown=Math.Max(0,_playerCooldown-seconds);
+        foreach(var pair in _swings.ToArray())
+            if(pair.Value.BodyId!=view.BodyId||pair.Value.Attacker.IsDead||!pair.Value.Attacker.IsActive)
+                _swings.Remove(pair.Key);
+        if(player is {IsDead:false}&&body is not null&&view.BodyId is { } bodyId)
+        {
+            if(_request is { } aim&&_playerCooldown<=0&&!_swings.ContainsKey(player.Id))
+                BeginPlayer(player,bodyId,aim);
+            foreach(var monster in attackers)
+                if(!_swings.ContainsKey(monster.Id)&&!monster.IsDead)
+                    BeginMonster(monster,bodyId,view.Position,controller.Session.Config.SegmentSizeTiles);
+        }
+        _request=null;
+        var impacts=new List<Swing>();
+        foreach(var swing in _swings.Values.OrderBy(s=>s.Attacker.Id.Value))
+        {
+            if(swing.Timeline.Advance(seconds))impacts.Add(swing);
+            if(swing.Attacker is MonsterInstance m)m.SwingTimer=Math.Max(0,swing.Timeline.Duration-swing.Timeline.Elapsed);
+        }
+        var progress=player is not null&&_swings.TryGetValue(player.Id,out var action)?action.Timeline.Progress:(float?)null;
+        _poses.Advance(controller,player,seconds,progress);
+        if(body is not null&&player is not null)
+        {
+            var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
+            foreach(var swing in impacts)
+                if(!swing.Attacker.IsDead&&swing.Attacker.IsActive)
+                    Resolve(controller,player,body,world,view,swing,gameSeconds);
+        }
+        foreach(var id in _swings.Where(p=>p.Value.Timeline.IsComplete).Select(p=>p.Key).ToArray())
+            _swings.Remove(id);
+    }
+
+    private void BeginPlayer(Character player,Guid bodyId,Vector3 aim)
+    {
+        var weapon=player.MainHandItemId is { } id?items.GetItem(id):null;
+        if(weapon is null){LastAction="Equip a weapon first.";return;}
+        if(weapon.LifecycleState==ItemLifecycleState.Broken){LastAction="Weapon is broken.";return;}
+        var stats=derived.ComputeItem(weapon,player,definitions);
+        if(player.Strength/Math.Max(1e-9,stats.HandlingDemand)<definitions.Limits.MinHandlingRatioToInitiateAttack)
+        {LastAction="Weapon is too heavy to handle.";return;}
+        if(player.StaminaCurrent<SwingStaminaCost.Compute(player,stats,derived,definitions,CombatTuning.Default))
+        {LastAction="Not enough stamina.";return;}
+        _playerCooldown=_damage.ComputeSwingInterval(weapon,player);
+        _swings[player.Id]=new(player,bodyId,weapon.ItemId,aim,new(Math.Min(.25f,_playerCooldown)));
+        LastAction="Swing";
+    }
+
+    private void BeginMonster(MonsterInstance m,Guid bodyId,SpatialCoordinate target,int size)
+    {
+        var delta=PhysicalSight.Difference(target,m.Position,size);
+        if(delta.LengthSquared()<.00001f||m.StaminaCurrent<MonsterAI.AttackStaminaCost)return;
+        m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
+        m.AttackCooldownRemaining=m.AttackCooldownDuration;
+        m.SwingDuration=m.SwingTimer=.25f;
+        var weapon=m.MainHandItemId is { } id?items.GetItem(id):null;
+        _swings[m.Id]=new(m,bodyId,weapon?.LifecycleState==ItemLifecycleState.Broken?null:weapon?.ItemId,
+            Vector3.Normalize(delta),new(.25f));
+    }
+
+    private void Resolve(GameSessionController controller,Character player,CelestialBodyState body,
+        WorldVolumeQueries world,PhysicalPlayerView view,Swing swing,double gameSeconds)
+    {
+        var attacker=swing.Attacker;
+        var monster=attacker as MonsterInstance;
+        var origin=monster?.Position??view.Position;
+        var weapon=swing.WeaponId is { } id&&attacker.MainHandItemId==id?items.GetItem(id):null;
+        if(swing.WeaponId.HasValue&&(weapon is null||weapon.LifecycleState==ItemLifecycleState.Broken))return;
+        var built=weapon is not null?_builder.Build(weapon,attacker,definitions,_random.Next()):null;
+        var reach=(float)(built?.DerivedStats.WeaponReachTiles??monster?.AttackRange??0);
+        if(monster is not null)reach=Math.Min(reach,monster.AttackRange);
+        if(!float.IsFinite(reach)||reach<=0)return;
+        var contact=PhysicalMeleeTargeting.FirstContact(world,body,origin,swing.Direction,reach,
+            Candidates(body,player,view,attacker));
+        if(contact is null&&monster is null&&weapon is not null)
+        {
+            LastAction=_environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,_random.Next(),gameSeconds);
+            return;
+        }
+        if(monster is null&&built is not null)
+        {
+            var cost=SwingStaminaCost.Compute(attacker,built.DerivedStats,derived,definitions,CombatTuning.Default);
+            if(attacker.StaminaCurrent<cost){LastAction="Not enough stamina.";return;}
+            attacker.StaminaCurrent-=cost;
+        }
+        if(contact is not { } hit||monster is not null&&hit.Creature!=player)return;
+        if(!hit.Creature.IsDead&&_random.NextDouble()>HitChanceCalculator.Compute(attacker.Strength,
+            attacker.Dexterity,hit.Creature.Dexterity,attacker.BloodStrengthMultiplier,built?.DerivedStats.HandlingDemand??0))
+        {if(monster is null)LastAction="Miss";return;}
+        var attack=built?.Attack??new AttackDefinition{RawDamage=attacker.BaseDamage*attacker.BloodStrengthMultiplier,
+            StrikeIntensity=attacker.BloodStrengthMultiplier,WeaponSurfaceHardness=attacker.SurfaceHardness,WeaponType=WeaponType.Blunt};
+        var wasCorpse=hit.Creature.IsCorpseAttackable;
+        var report=combat.ResolveCombat(new CombatTarget{Target=hit.Creature,Attack=attack,ForcedHitLocation=hit.Part},
+            CombatSource.FromCreature(attacker.Id,attacker.Name),species.GetDefinition(hit.Creature.SpeciesId),
+            built?.WeaponId,built?.ContactPartId,r=>{if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
+        if(report is not null)PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds);
+        if(hit.Creature is MonsterInstance target&&!wasCorpse){target.WasRecentlyHit=true;target.AttackCooldownRemaining=Math.Max(.15f,target.AttackCooldownRemaining);}
+        if(monster is null)LastAction=$"Hit {hit.Creature.Name}: {hit.Part.PartType}";
+    }
+
+    private IEnumerable<PhysicalMeleeCandidate> Candidates(CelestialBodyState body,Character player,
+        PhysicalPlayerView view,CreatureEntity attacker)
+    {
+        if(player!=attacker&&_poses.Get(player.Id) is { } playerRig)
+            yield return new(player,view.Position,view.FacingAngle,playerRig);
+        foreach(var m in body.Monsters.Concat(body.DeadMonsters))
+            if(m!=attacker&&m.UsesPhysicalPosition&&_poses.Get(m.Id) is { } rig)
+                yield return new(m,m.Position,m.FacingAngle,rig);
+    }
+}

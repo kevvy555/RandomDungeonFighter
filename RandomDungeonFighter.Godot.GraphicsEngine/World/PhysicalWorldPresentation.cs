@@ -68,6 +68,12 @@ public sealed class PhysicalWorldPresentation : IDisposable
             v=>_terrain.Invalidate(v,mapper.SegmentSize),_terrain.InvalidateAll);
     }
 
+    public System.Numerics.Vector3 AimDirection(Vector2 cursor)
+    {
+        var direction=RenderCoordinateMapper.DirectionToCore(_camera.ProjectRayNormal(cursor));
+        return new(direction.X,direction.Y,direction.Z);
+    }
+
     public void Refresh(PhysicalPlayerView player, RenderCoordinateMapper mapper, CreatureEntity? character = null,
         CreatureMotionFrame frame = default, IEnumerable<PlayerState>? remotePlayers = null)
     {

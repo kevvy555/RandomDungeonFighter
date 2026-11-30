@@ -1,4 +1,8 @@
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Networking;
@@ -63,7 +67,17 @@ public sealed class GameServices : IDisposable
         Clock = new GameTimeService(settings.GameTimeSettings);
         var population = Catalog is { } catalog
             ? new PhysicalDungeonPopulation(catalog.Species, catalog.Definitions, Items, new EquipService()) : null;
-        PhysicalFrame = new PhysicalSessionFrame(Clock, settings, Characters, Crafting.Derived, Catalog?.Definitions, population);
+        PhysicalCombatSession? physicalCombat=null;
+        if(Catalog is { } data)
+        {
+            var equip=new EquipService();
+            var pipeline=new DamagePipelineService(new HitLocationService(),new WoundService(),new InjuryEffectService(),
+                data.InjuryDefinitions,new CriticalInjuryService(new DeathTimerService()),data.SpeciesDefinitions,new DamageReportPool(),Items);
+            var combat=new CombatService(pipeline,new CombatOutcomeProcessor(new SeveranceService(equip),equip),
+                durabilityService:new DurabilityService(Crafting.MaterialAggregation),defs:data.Definitions,itemStorage:Items);
+            physicalCombat=new(data.Definitions,Crafting.Derived,data.SpeciesDefinitions,Items,combat);
+        }
+        PhysicalFrame = new PhysicalSessionFrame(Clock, settings, Characters, Crafting.Derived, Catalog?.Definitions, population,physicalCombat);
         SaveGame = new GameSaveService(Characters, Catalog?.Storage, Catalog?.Document,
             saveSaveGame: Storage is { } storage ? storage.SaveSaveGameAsync : null,
             gameTimeService: Clock,

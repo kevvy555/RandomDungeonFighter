@@ -1,0 +1,50 @@
+using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
+namespace RandomDungeonFighter.CoreGameEngine.Combat;
+
+/// <summary>Resolve one nearest environmental impact through the existing mining economy.</summary>
+internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDerivedStatsService derived,ItemStorageService items)
+{
+    private readonly IMiningSwingOrchestrator _mining=ItemSystemFacadeFactory.CreateMiningOrchestrator(definitions,derived);
+    private readonly MiningDamageService _damage=new(definitions,derived);
+    private readonly MiningYieldService _yield=new(definitions);
+
+    public string Resolve(GameSessionController controller,CelestialBodyState body,WorldVolumeQueries world,
+        Character player,ItemInstance weapon,SpatialCoordinate origin,Vector3 direction,float reach,long tick,double gameSeconds)
+    {
+        var voxel=VoxelRaycast.FirstSolid(world,origin,direction,reach);
+        var door=PhysicalSight.FirstDoor(world,body.Doors,origin,direction,reach);
+        var hitDoor=door is { } d&&(voxel is null||d.Distance<voxel.Value.Distance);
+        if(!hitDoor&&voxel is null)
+        {
+            var cost=SwingStaminaCost.Compute(player,derived.ComputeItem(weapon,player,definitions),derived,definitions,CombatTuning.Default);
+            if(player.StaminaCurrent<cost)return "Not enough stamina.";
+            player.StaminaCurrent-=cost;
+            return "Miss";
+        }
+        var material=hitDoor?door!.Value.Door.MaterialId:world.GetSolidMaterial(voxel!.Value.Cell);
+        var result=_mining.ExecuteSwing(new(player,weapon,material,_damage.GetOreHardness(material),tick));
+        if(!result.Succeeded)return result.BlockReason.ToString();
+        items.StoreItem(result.UpdatedWeapon);
+        PhysicalCombatDrops.PlaceDetachedParts(body,origin,result,items,gameSeconds);
+        if(hitDoor)
+        {
+            var panel=door!.Value.Door;
+            panel.ApplyDamage(result.EffectiveDamage);
+            if(!panel.IsAlive)body.Doors.DestroyDoor(panel.DoorId);
+            return panel.IsAlive?"Door damaged":"Door destroyed";
+        }
+        var mined=controller.HitPhysicalVoxel(voxel!.Value.Cell,result.EffectiveDamage,_damage.ComputeOreResistance(material));
+        if(_yield.CreateChunkYield(mined) is { } chunk)
+        {chunk.Position=origin;chunk.IsActive=true;body.ResourceChunks.Add(chunk);}
+        return mined.Success?"Terrain struck":"No terrain impact";
+    }
+}

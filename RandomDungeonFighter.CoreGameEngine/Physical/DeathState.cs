@@ -55,4 +55,6 @@ public sealed class DeathState
     /// Used to modulate blood splatter intensity in rendering.
     /// </summary>
     public int HitCount { get; set; }
+
+    public double CorpseIntegrity { get; set; } = 50;
 }

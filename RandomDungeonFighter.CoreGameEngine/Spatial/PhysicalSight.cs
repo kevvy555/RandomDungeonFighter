@@ -20,9 +20,17 @@ public static class PhysicalSight
         if(length<.0001f)return true;
         if(!float.IsFinite(length)||length>10000)return false;
         if(VoxelRaycast.FirstSolid(world,from,delta,length) is not null)return false;
+        return FirstDoor(world,doors,from,delta,length,ignoredDoor) is null;
+    }
+
+    public static (DoorInstance Door,float Distance)? FirstDoor(WorldVolumeQueries world,DoorManager doors,
+        SpatialCoordinate from,Vector3 direction,float reach,DoorInstance? ignoredDoor=null)
+    {
+        var delta=Vector3.Normalize(direction)*reach;
+        (DoorInstance Door,float Distance)? best=null;
         foreach(var door in doors.AllDoors)
         {
-            if(!door.IsAlive || door==ignoredDoor)continue;
+            if(!door.IsAlive||door==ignoredDoor)continue;
             var panel=PhysicalDoorPanel.FromDoor(door,world.SegmentSize);
             var (x,y,z)=SpatialCoordinateMath.RelativeTo(from,panel.Hinge,world.SegmentSize);
             var ox=x*panel.DirectionX+y*panel.DirectionY;
@@ -31,15 +39,24 @@ public static class PhysicalSight
             var dy=-delta.X*panel.DirectionY+delta.Y*panel.DirectionX;
             if(IntersectsBox(new((float)ox,(float)oy,(float)z),new((float)dx,(float)dy,delta.Z),
                 new(0,-(float)PhysicalDoorPanel.HalfThickness,0),
-                new(panel.Width,(float)PhysicalDoorPanel.HalfThickness,1)))return false;
+                new(panel.Width,(float)PhysicalDoorPanel.HalfThickness,1),out var fraction))
+            {
+                var distance=fraction*reach;
+                if(best is null||distance<best.Value.Distance)best=(door,distance);
+            }
         }
-        return true;
+        return best;
     }
 
     /// <summary>Segment-versus-box slab test, in a local coordinate frame.</summary>
     public static bool IntersectsBox(Vector3 origin,Vector3 delta,Vector3 min,Vector3 max)
     {
-        float enter=0,exit=1;
+        return IntersectsBox(origin,delta,min,max,out _);
+    }
+
+    private static bool IntersectsBox(Vector3 origin,Vector3 delta,Vector3 min,Vector3 max,out float enter)
+    {
+        enter=0;float exit=1;
         return Slab(origin.X,delta.X,min.X,max.X,ref enter,ref exit)
             && Slab(origin.Y,delta.Y,min.Y,max.Y,ref enter,ref exit)
             && Slab(origin.Z,delta.Z,min.Z,max.Z,ref enter,ref exit);
