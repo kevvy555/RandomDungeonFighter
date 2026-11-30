@@ -864,6 +864,16 @@ public sealed class DungeonLevelGenerator
         var rightAbsX = door.AbsX + perpX * (halfTotal - rightWidth / 2);
         var rightAbsY = door.AbsY + perpY * (halfTotal - rightWidth / 2);
 
+        if(_config.UseConnectedPhysicalStairs)
+        {
+            // Partition the registered doorway without overlap or a missing tile.
+            var first=-halfTotal;
+            leftAbsX=door.AbsX+perpX*(first+leftWidth/2);
+            leftAbsY=door.AbsY+perpY*(first+leftWidth/2);
+            rightAbsX=door.AbsX+perpX*(first+leftWidth+rightWidth/2);
+            rightAbsY=door.AbsY+perpY*(first+leftWidth+rightWidth/2);
+        }
+
         // Analyse surrounding tiles for max swing angle
         var analysis = DoorSwingCalculator.AnalyseSwingSpace(
             door.AbsX, door.AbsY, _level.AbsZ,
@@ -879,8 +889,8 @@ public sealed class DungeonLevelGenerator
             Position = new SpatialCoordinate(new SegmentAddress(leftAbsX, leftAbsY, _level.AbsZ), LocalPosition.Zero),
             Width = leftWidth,
             FaceDirection = door.FaceDirection,
-            HingeSide = _doorLevelConfig.HingeSide,
-            SwingDirection = DoorSwingDirection.Left,
+            HingeSide = _config.UseConnectedPhysicalStairs?DoorHingeSide.Left:_doorLevelConfig.HingeSide,
+            SwingDirection = _config.UseConnectedPhysicalStairs?analysis.SwingDirection:DoorSwingDirection.Left,
             IsTwoWaySwing = _doorLevelConfig.IsTwoWaySwing,
             MaxSwingDegrees = analysis.MaxSwingDegrees,
             Durability = material.BaseDurability,
@@ -897,8 +907,8 @@ public sealed class DungeonLevelGenerator
             Position = new SpatialCoordinate(new SegmentAddress(rightAbsX, rightAbsY, _level.AbsZ), LocalPosition.Zero),
             Width = rightWidth,
             FaceDirection = door.FaceDirection,
-            HingeSide = _doorLevelConfig.HingeSide,
-            SwingDirection = DoorSwingDirection.Right,
+            HingeSide = _config.UseConnectedPhysicalStairs?DoorHingeSide.Right:_doorLevelConfig.HingeSide,
+            SwingDirection = _config.UseConnectedPhysicalStairs?analysis.SwingDirection:DoorSwingDirection.Right,
             IsTwoWaySwing = _doorLevelConfig.IsTwoWaySwing,
             MaxSwingDegrees = analysis.MaxSwingDegrees,
             Durability = material.BaseDurability,
