@@ -611,7 +611,10 @@ public sealed class GameSession
                     var scenarios = DungeonScenarioBuilder.BuildScenarios(
                         dungeonResult.Layout, body.DerivedSeed);
                     foreach (var kvp in scenarios)
-                        allScenarios[kvp.Key] = kvp.Value;
+                    {
+                        dungeonResult.DigState.DungeonScenarios.Add(kvp.Key, kvp.Value);
+                        allScenarios[kvp.Key] = kvp.Value; // Legacy flat view only.
+                    }
                 }
             }
             else

@@ -109,6 +109,9 @@ public sealed class SpatialCoordinateDto
 /// </summary>
 public sealed class CelestialBodyStateDto
 {
+    public DungeonLayoutSaveDto? DungeonLayout { get; set; }
+    public List<DungeonScenarioSaveDto>? DungeonScenarios { get; set; }
+    public List<PopulatedLevelSaveDto>? PopulatedLevels { get; set; }
     public VoxelGeometryDto Geometry { get; set; } = new();
     public VoxelStructureDto Structures { get; set; } = new();
     public VoxelMetadataDto Metadata { get; set; } = new();

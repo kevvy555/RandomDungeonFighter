@@ -306,6 +306,11 @@ public static class SaveGameSerializer
     {
         return new CelestialBodyStateDto
         {
+            DungeonLayout = DungeonMetadataSaveMapper.CaptureLayout(state.DungeonLayout),
+            DungeonScenarios = state.DungeonScenarios.Values.OrderBy(s => s.DungeonIndex)
+                .Select(DungeonMetadataSaveMapper.CaptureScenario).ToList(),
+            PopulatedLevels = state.PopulatedLevels.OrderBy(p => p.Dungeon).ThenBy(p => p.Level)
+                .Select(p => new PopulatedLevelSaveDto(p.Dungeon, p.Level)).ToList(),
             Geometry = SerializeGeometry(state.Geometry),
             Structures = SerializeStructures(state.Structures),
             Metadata = SerializeMetadata(state.Metadata),
@@ -325,6 +330,7 @@ public static class SaveGameSerializer
     private static CelestialBodyState DeserializeCelestialBodyState(CelestialBodyStateDto dto)
     {
         var state = new CelestialBodyState();
+        DungeonMetadataSaveMapper.Restore(dto, state);
 
         // Geometry
         RestoreGeometry(dto.Geometry, state.Geometry);

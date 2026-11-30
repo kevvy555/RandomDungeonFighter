@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -60,6 +61,12 @@ public sealed class CelestialBodyState
     /// Used by the monster spawner to place monsters in rooms.
     /// </summary>
     public SphereDungeonLayout? DungeonLayout { get; set; }
+
+    /// <summary>Scenario identity is scoped to this body, never to a global dungeon index.</summary>
+    public Dictionary<int, DungeonScenario> DungeonScenarios { get; } = new();
+
+    /// <summary>Physical population checkpoints, including levels that spawned no actors.</summary>
+    public HashSet<(int Dungeon, int Level)> PopulatedLevels { get; } = new();
 
     /// <summary>
     /// Transient monster list used as a bridge between <see cref="Monsters.MonsterService"/>
