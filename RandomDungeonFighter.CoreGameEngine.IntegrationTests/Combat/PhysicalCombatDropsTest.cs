@@ -68,4 +68,24 @@ public sealed class PhysicalCombatDropsTest
         Assert.That(layout.GetDetachedPartIds(),Does.Contain(hand.ComponentId));
         Assert.That(layout.GetDetachedPartIds(),Does.Not.Contain(otherHand.ComponentId));
     }
+    [Test]
+    public void ConsumedSeveranceReportCannotRespawnPickedUpLimb()
+    {
+        var source=new Character();
+        var arm=new BodyPartComponent(EntityId.New(),new("arm"),BodyPartType.UpperArm,.2,.3,.2);
+        source.SetBodyParts(new[]{arm});arm.IsSevered=true;
+        var limb=new PlacedObject{ObjectId=Guid.NewGuid(),Category=PlacedObjectCategory.BodyPart};
+        var report=new SeveranceReport{SeveredPart=arm,CreatedPlacedObject=limb};
+        var body=new CelestialBodyState();var store=new ItemStorageService();
+        var hit=new PhysicalMeleeContact(source,arm,P(-1),0);
+        PhysicalCombatDrops.PlaceSeverance(body,hit,report,Size,20,store,_=>1000);
+        Assert.That(limb.Mass,Is.EqualTo(12).Within(1e-5));
+        var receiver=new Character();
+        receiver.SetBodyParts(new[]{new BodyPartComponent(EntityId.New(),new("hand"),BodyPartType.Hand,.1,.1,.1)});
+        Assert.That(new PlacedPickupService(store).TryPickupPhysicalBodyPart(limb,receiver),Is.True);
+        body.PlacedObjects.Remove(limb);
+        PhysicalCombatDrops.PlaceSeverance(body,hit,report,Size,21,store,_=>1000);
+        Assert.That(body.PlacedObjects,Is.Empty);
+        Assert.That(receiver.HeldBodyParts.Keys,Is.EquivalentTo(new[]{new EntityId(limb.ObjectId)}));
+    }
 }
