@@ -42,11 +42,19 @@ public sealed class PhysicalAssemblySnap(IAssemblyQueryService queries)
                     .Where(a=>float.IsFinite(a.Distance)&&a.Distance<=limit)
                     .OrderBy(a=>a.Distance).FirstOrDefault();
                 if(best.Anchor is null)continue;
-                // Preserve explicit three-axis user orientation. Translate the
-                // child so its chosen actual anchor coincides with the parent.
-                var offset=Offset(child.Transform,best.Anchor.Visual);
+                // Preserve the legacy relative snap rotation in full 3D:
+                // parent orientation, authored Z snap angle, child orientation.
+                var snapRotation=Quaternion.CreateFromAxisAngle(Vector3.UnitZ,
+                    (float)((anchor.Visual?.SnapRotationDeg??0)*Math.PI/180));
+                var oriented=child.Transform.WithOrientation(parent.Transform.Orientation()*snapRotation*child.Transform.Orientation());
+                var childVisual=best.Anchor.Visual;
+                if(anchor.Visual is { } parentVisual&&(parentVisual.ChildLocalSnapX.HasValue||
+                    parentVisual.ChildLocalSnapY.HasValue||parentVisual.ChildLocalSnapZ.HasValue))
+                    childVisual=new AnchorVisualDef(parentVisual.ChildLocalSnapX??0,parentVisual.ChildLocalSnapY??0,
+                        LocalZ:parentVisual.ChildLocalSnapZ??0);
+                var offset=Offset(oriented,childVisual);
                 var target=position-offset;
-                var snapped=child.Transform with{X=target.X,Y=target.Y,Z=target.Z};
+                var snapped=oriented with{X=target.X,Y=target.Y,Z=target.Z};
                 results.Add(new(new AnchorSlotRef(parent.PartId,anchor.AnchorSlotId,kind),
                     best.Anchor.AnchorSlotId,snapped,best.Distance));
             }
