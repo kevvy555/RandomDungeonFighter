@@ -394,7 +394,7 @@ public sealed class GameSessionController
         {
             initial = GetPhysicalPlayerView();
         }
-        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState,GetPlayerStrength);
+        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState,GetPlayerEffectiveStrength);
         _restoredPhysical=null;
         _physicalExcavation=new PhysicalExcavation(queries);
     }
@@ -431,6 +431,9 @@ public sealed class GameSessionController
         var motion=_physicalMotion??throw new InvalidOperationException("Physical movement is not enabled.");
         if(_characterService?.GetCurrentCharacter() is {IsDead:true}){EffectiveSpeedTilesPerSecond=0;IsRunning=false;return;}
         UpdateFacing(input,seconds);
+        var injury=_characterService?.GetCurrentCharacter() is { } actor?GetInjuryModifiers(actor):StatModifierSet.None;
+        if(motion.Context!=PhysicalMovementContext.Space&&injury.SpecialEffects.Contains("CannotWalk"))
+        {input=InputState.None;verticalDirection=0;}
         if (verticalDirection!=0)
             motion.AdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
         if (motion.Context==PhysicalMovementContext.Space)
@@ -445,13 +448,11 @@ public sealed class GameSessionController
             return;
         }
 
-        var injury=_characterService?.GetCurrentCharacter() is { } actor?GetInjuryModifiers(actor):StatModifierSet.None;
-        if(injury.SpecialEffects.Contains("CannotWalk"))input=InputState.None;
         var isMoving=input.Up||input.Down||input.StrafeLeft||input.StrafeRight;
         IsRunning=input.Run&&isMoving&&!IsExhausted&&!IsJumping;
         if (!IsJumping&&input.Jump&&isMoving&&!IsExhausted&&motion.IsSupported)
         {
-            var strength=GetPlayerStrength();
+            var strength=GetPlayerEffectiveStrength();
             var distance=JumpBaseDistance+Math.Max(0,(float)(strength-10)*JumpStrengthScale);
             _jumpDuration=distance/Math.Max(.001f,SpeedTilesPerSecond*JumpSpeedMultiplier);
             _jumpTimer=0;
@@ -3804,10 +3805,13 @@ public sealed class GameSessionController
     /// <summary>
     /// Gets the player's Strength stat (for jump distance scaling).
     /// </summary>
+    private double GetPlayerEffectiveStrength()=>_characterService?.GetCurrentCharacter() is { } actor
+        ?actor.Strength*GetInjuryModifiers(actor).StrengthMultiplier:10.0;
+
     private double GetPlayerStrength()
     {
         var character = _characterService?.GetCurrentCharacter();
-        return character is null?10.0:character.Strength*GetInjuryModifiers(character).StrengthMultiplier;
+        return character?.Strength??10.0;
     }
 
     /// <summary>
