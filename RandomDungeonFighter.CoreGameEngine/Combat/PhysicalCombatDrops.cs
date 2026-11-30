@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -7,23 +8,47 @@ using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
-internal static class PhysicalCombatDrops
+public static class PhysicalCombatDrops
 {
     public static void PlaceSeverance(CelestialBodyState body,PhysicalMeleeContact hit,
-        SeveranceReport report,int size,double gameSeconds)
+        SeveranceReport report,int size,double gameSeconds,ItemStorageService items)
     {
-        if(report.CreatedPlacedObject is not { } limb)return;
+        if(report.CreatedPlacedObject is not { } limb || body.PlacedObjects.Any(o=>o.ObjectId==limb.ObjectId))return;
         var part=report.SeveredPart;
         limb.PhysicalPosition=hit.Position;
         limb.PhysicalWidth=part.Width;limb.PhysicalHeight=part.Height;limb.PhysicalDepth=part.Depth;
         limb.MaterialId=part.MaterialId;limb.PartType=part.PartType.ToString();
         limb.GameSecondsCreated=gameSeconds;
         body.PlacedObjects.Add(limb);
-        if(part.HeldItemId is { } held)
+        // Use the same anatomical parent mapping as physical contact and presentation.
+        // Descendants of a severed joint disappear from the rig, so they cannot retain a grip.
+        var detached=new HashSet<EntityId>{part.ComponentId};
+        var layout=CreatureRigLayout.Build(hit.Creature.BodyParts);
+        foreach(var joint in layout.Parts)
+            if(joint.ParentId is { } parent&&detached.Contains(parent))
+                detached.Add(joint.Part.ComponentId);
+
+        var released=new HashSet<EntityId>();
+        foreach(var joint in layout.Parts)
         {
-            part.HeldItemId=null;
+            if(!detached.Contains(joint.Part.ComponentId)||joint.Part.HeldItemId is not { } held)continue;
+            joint.Part.HeldItemId=null;
+            released.Add(held);
+        }
+
+        foreach(var held in released.OrderBy(id=>id.Value))
+        {
+            // A second functioning hand may still hold the same item.
+            if(hit.Creature.BodyParts.Any(p=>!p.IsSevered&&p.HeldItemId==held))continue;
             hit.Creature.RemoveOwnedItem(held);
-            var drop=new Monsters.DroppedItemEntity{ItemId=held,SourceSpeciesId=hit.Creature.SpeciesId};
+            if(items.GetItem(held) is { } item)
+            {
+                item.OwnerCharacterId=null;
+                item.WorldPresence=null;
+                items.StoreItem(item);
+            }
+            if(body.DroppedItems.Any(d=>d.ItemId==held))continue;
+            var drop=new DroppedItemEntity{ItemId=held,SourceSpeciesId=hit.Creature.SpeciesId};
             var m=hit.Creature as MonsterInstance;
             drop.SetPhysicalLocation(hit.Position,m?.DepthLevel??0,m?.DungeonIndex??0,size);
             body.DroppedItems.Add(drop);
