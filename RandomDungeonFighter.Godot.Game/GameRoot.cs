@@ -297,10 +297,10 @@ public partial class GameRoot : Node
         var catalog=Services.Catalog??throw new InvalidOperationException("Definitions unavailable.");
         var character=Services.Characters.CurrentCharacter??throw new InvalidOperationException("Select a character before processing.");
         var session=flow.IsCraftingFromDungeon?GameSessionStore.Current:null;
-        var snapshot=session?.LastControllerSnapshot?.Physical;
-        var body=snapshot?.BodyId is { } bodyId&&session?.CharacterId==character.Id?session.GetDigState(bodyId):null;
+        // Legacy in-game workshop exposes scrap across the active session's bodies;
+        // retain that scope without introducing a new pickup/reach rule.
         var work=new ProcessingWorkspace(character,catalog.Definitions,Services.Crafting.Processing,
-            ()=>body?.PlacedObjects.Where(o=>o.PhysicalPosition.HasValue).ToArray()??Array.Empty<PlacedObject>());
+            ()=>session?.CharacterId==character.Id?session.SphereDigStates.Values.SelectMany(b=>b.PlacedObjects).ToArray():Array.Empty<PlacedObject>());
         var preview=new MaterialChunkPreview(catalog.Definitions,new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
         return new ProcessingScreen(work,catalog.Definitions,preview.Root,preview.Show,async worldChanged=>
         {
