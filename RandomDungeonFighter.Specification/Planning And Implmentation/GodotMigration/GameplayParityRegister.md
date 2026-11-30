@@ -110,3 +110,7 @@ S34 implementation complete pending validation: shared grip clip event timing an
 ## Injuries, severance and corpse completion checkpoint
 
 S35 implementation complete pending validation: live stack collision/sight/pathfinding, shared corpse pose layers/facing/support, blood-colour and hit-count visuals, exact-once severance after pickup, held-limb death drop, terminal metadata, body-scoped scrap cleanup and clock-driven decay, split-save typed monster-held anatomy. Ten new regression cases, one existing case extended, zero executed. Remaining broader combat, collision, AI, drop interaction, UI/debug and save consistency in their own stories. See ImplementationCheckpoints.md (13a9f9a..cee9736).
+
+## Damage and injury orchestration checkpoint
+
+S37 implementation complete pending validation. Canonical anatomical pipeline, existing weapon impact effects/stress/wear/magic, species injury modifiers, swept knockback, exactly-once detached outcomes, partial armour condition and vital-organ countdown handling connected. Seven authored regressions, none executed. Campaign and arena share composition. Creature environmental damage is explicitly unimplemented in baseline; no new hazards/status scheduler. Pending action/RNG persistence and detached container recovery remain S56/S38. See ImplementationCheckpoints.md (063920e..b0b1fc5).
