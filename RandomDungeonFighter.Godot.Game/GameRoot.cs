@@ -375,6 +375,8 @@ public partial class GameRoot : Node
 
     private async Task SaveInventoryWorldAsync()
     {
+        if(Services.Characters.CurrentCharacter is { } character)
+            CharacterCarryState.Refresh(character,Services.Characters.GetItem,Services.Crafting.Derived,Services.Catalog?.Definitions);
         var binding=_saveBinding??throw new InvalidOperationException("Save storage unavailable.");
         var result=await binding.SaveAsync(_lifetime.Token);
         if(!result.Success)throw new InvalidOperationException(string.Join("; ",result.Errors));
