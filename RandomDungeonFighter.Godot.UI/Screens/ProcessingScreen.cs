@@ -99,11 +99,12 @@ public sealed class ProcessingScreen
     private void ShowMaterial(MaterialInstance m)
     {
         var p=m.EffectiveProps;
-        _detail.Text=$"{Name(m.MaterialId)}\nState: {m.State} | Tier: {m.ProcessedTier}\nMass: {m.Quantity:F3} kg\nPurity: {m.Purity:P1}\n"+
+        _detail.Text=$"{Name(m.MaterialId)}\nState: {m.State} | Tier: {m.ProcessedTier}\nQuantity: {m.Quantity:F3} {(m.State==MaterialState.Energy?"essence":"kg")}\nPurity: {m.Purity:P1}\n"+
             $"Yield grade: {m.EstimatedYieldGrade}\nTags: {m.Tags}\nDensity: {p.Density:F2}\nStrength: {p.StructuralStrength:F2}\n"+
             $"Durability: {p.Durability:F2}\nFlexibility: {p.Flexibility:F2}\nAffinity: {p.MagicalAffinity:F2}\n"+
             $"Conductivity: {p.MagicalConductivity:F2}\nStability: {p.Stability:F2}\nInherent essence: {p.InherentEssence:F2}\nWarped severity: {m.WarpedSeverity?.ToString("P1")??"None"}";
-        _preview(m.MaterialId,m.Quantity);
+        if(m.State==MaterialState.Energy)_preview(null,0);
+        else _preview(m.MaterialId,m.Quantity);
     }
     private void UpdateRecipes()
     {
@@ -113,16 +114,16 @@ public sealed class ProcessingScreen
         _recipeRows=input is null?[]:_work.Recipes(input);
         _recipes.Clear();foreach(var r in _recipeRows)_recipes.AddItem($"{r.ProcessType}: {r.DisplayName}");
         if(_recipeRows.Count>0)_recipes.Select(Math.Max(0,old.HasValue?_recipeRows.ToList().FindIndex(r=>r.Id==old.Value):0));
-        UpdateRecipe();
+        UpdateRecipe(old.HasValue&&SelectedRecipe()?.Id==old.Value);
     }
-    private void UpdateRecipe()
+    private void UpdateRecipe(bool preserveSettings=false)
     {
         var recipe=SelectedRecipe();
         _constraints.Text=recipe is null?"No compatible recipe for selected material state/tier.":
             $"Input: {recipe.RequiredInputState}, tier >= {recipe.MinProcessedTier}\nPrimary: {Name(recipe.PrimaryOutput.MaterialId)} ({recipe.PrimaryOutput.OutputState})"+
             (recipe.HeatWindow is { } h?$"\nHeat: {h.H_min:G} / {h.H_opt:G} / {h.H_max:G}":recipe.MechanicalForceThreshold is { } f?$"\nMinimum force: {f:G}":"");
         _setting.Editable=recipe?.ProcessType is ProcessType.Mechanical or ProcessType.Thermal or ProcessType.Purification;
-        _setting.Text=(recipe?.HeatWindow?.H_opt??recipe?.MechanicalForceThreshold??0).ToString("G",CultureInfo.InvariantCulture);
+        if(!preserveSettings)_setting.Text=(recipe?.HeatWindow?.H_opt??recipe?.MechanicalForceThreshold??0).ToString("G",CultureInfo.InvariantCulture);
         _magic.Editable=recipe is not null&&recipe.ProcessType!=ProcessType.Extraction;
         if(!_magic.Editable)_magic.Text="0";
         UpdateButtons();
