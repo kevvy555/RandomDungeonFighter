@@ -105,7 +105,7 @@ public sealed class PartAuthoringScreen
     private static void AddOptions<T>(VBoxContainer form,string label,OptionButton options,T[] values)
     {
         form.AddChild(GameControls.Text(label,14));
-        foreach(var value in values)options.AddItem(value?.ToString()??"");
+        foreach(var value in values)options.AddItem(value is null?"":value.ToString()??"");
         form.AddChild(options);
     }
 
