@@ -18,7 +18,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         DefinitionId TargetMaterialId,
         double TargetHardness,
         long Tick,
-        MeleeImpactContext? Melee = null);
+        MeleeImpactContext? Melee = null,
+        double InjuryStrengthMultiplier = 1.0);
 
     /// <summary>Already accepted and stamina-charged creature contact, with the actual
     /// selected striking component and anatomical damage packet inputs.</summary>
