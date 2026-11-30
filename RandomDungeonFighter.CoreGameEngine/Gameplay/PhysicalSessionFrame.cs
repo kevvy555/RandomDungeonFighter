@@ -26,6 +26,12 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private PhysicalMonsterSimulation _monsters=new();
     private readonly List<PhysicalSoundCue> _soundCues=new();
     private readonly PhysicalFootstepCadence _playerSteps=new();
+    private readonly List<PhysicalCombatFeedback> _feedback=new();
+    public IReadOnlyList<PhysicalCombatFeedback> DrainFeedback()
+    {
+        if(_feedback.Count==0)return Array.Empty<PhysicalCombatFeedback>();
+        var result=_feedback.ToArray();_feedback.Clear();return result;
+    }
     public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
     {
         if(_soundCues.Count==0)return Array.Empty<PhysicalSoundCue>();
@@ -37,7 +43,10 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private readonly PhysicalWorldInteraction _interaction=new(characters);
     private string? _interactionMessage;
     public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
-        =>_interactionMessage=_interaction.Interact(controller,direction,_soundCues.Add);
+    {
+        _interactionMessage=_interaction.Interact(controller,direction,_soundCues.Add);
+        if(!string.IsNullOrWhiteSpace(_interactionMessage))_feedback.Add(new(_interactionMessage,PhysicalFeedbackKind.Information));
+    }
     public string LastAction=>_interactionMessage??combat?.LastAction??string.Empty;
 
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
@@ -58,7 +67,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             _session = controller.Session;
             _maintenance = new DungeonFrameMaintenance();
             _monsters=new();combat?.Reset(controller.Session.Config.Seed);_interactionMessage=null;
-            _playerSteps.Reset();_soundCues.Clear();
+            _playerSteps.Reset();_soundCues.Clear();_feedback.Clear();
             if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
             _rewards = new Random(controller.Session.Config.Seed);
             if(_lifecycle is not null)
@@ -90,7 +99,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         _lifecycle?.TickBleeding(body,character,seconds);
         var attackers=character is not null&&combat is not null?_monsters.Advance(controller,character,seconds):Array.Empty<MonsterInstance>();
         combat?.Advance(controller,character,attackers,seconds,clock.TotalGameSeconds);
-        if(combat is not null)_soundCues.AddRange(combat.DrainSoundCues());
+        if(combat is not null){_soundCues.AddRange(combat.DrainSoundCues());_feedback.AddRange(combat.DrainFeedback());}
         _soundCues.AddRange(_monsters.DrainSoundCues());
         var living = new List<CreatureEntity>();
         if (character is not null && !character.IsDead) living.Add(character);
