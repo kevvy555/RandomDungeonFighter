@@ -23,18 +23,20 @@ public sealed class PrimitiveCreatureRig
     private readonly CreatureEquipmentVisuals? _equipment;
     private readonly Func<EntityId, ItemInstance?>? _resolveItem;
     private readonly GripAssessmentService _grips = new();
+    private readonly bool _firstPerson;
     public Node3D Root { get; } = new();
     public CreatureEntity Creature { get; }
 
     public PrimitiveCreatureRig(CreatureEntity creature, TerrainMaterialPalette palette, SpeciesDefinition? species,
-        Func<EntityId, ItemInstance?>? resolveItem = null)
+        Func<EntityId, ItemInstance?>? resolveItem = null,bool firstPerson=false)
     {
+        _firstPerson=firstPerson;
         Creature = creature;
         _resolveItem = resolveItem;
         _palette = palette;
         _layout = CreatureRigLayout.Build(creature.BodyParts);
         _posePlayer = new CreaturePosePlayer(_layout);
-        if (resolveItem is not null) _equipment = new CreatureEquipmentVisuals(palette, resolveItem);
+        if (resolveItem is not null) _equipment = new CreatureEquipmentVisuals(palette, resolveItem,creature,firstPerson);
         _species = species;
         Root.AddChild(_center);
         _center.Position = -Convert(_layout.BoundsCenter);
@@ -80,11 +82,12 @@ public sealed class PrimitiveCreatureRig
     {
         _center.Rotation=snapshot.IsDead?new Vector3(MathF.PI/2,0,0):Vector3.Zero;
         _center.Position=Convert(snapshot.CenterOffset);
+        var detached=_layout.GetDetachedPartIds();
         foreach(var sample in snapshot.Joints)
         {
             var part=sample.Layout.Part;
             if(!_joints.TryGetValue(part.ComponentId,out var joint))continue;
-            joint.Node.Visible=sample.Visible;
+            joint.Node.Visible=sample.Visible&&!detached.Contains(part.ComponentId);
             joint.Node.Position=Convert(joint.Layout.Pivot+sample.Local.Translation);
             joint.Node.Rotation=Convert(sample.Local.Rotation);
             var color = _palette.GetColor(part.MaterialId);
@@ -121,7 +124,8 @@ public sealed class PrimitiveCreatureRig
             ? new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 8, Rings = 4 }
             : new BoxMesh { Size = Vector3.One };
         var instance = new MeshInstance3D { Mesh = mesh, Position = Convert(part.MeshCenter),
-            Scale = size, MaterialOverride = material };
+            Scale = size, MaterialOverride = material,
+            Visible = !_firstPerson || part.Part.PartType is BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger };
         node.AddChild(instance);
         _joints.Add(part.Part.ComponentId, new Joint(part, node, instance, material));
     }
