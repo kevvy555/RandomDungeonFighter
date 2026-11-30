@@ -64,3 +64,7 @@ S45: context-sensitive help/coordinates, +/X speed, R/G surface-entry cycling, w
 
 ## HUD and diagnostic completion checkpoint (2026-11-30)
 S45 and S50 implementation complete pending validation. Canonical location HUD, actual entrance prompt, camera orientation/zoom and diagnostics visibility across campaign menus; input reset/transition guard. Existing nod action, isolated nod/kick playback and resident cell details including real partial durability complement prior F1-F9/D1-D8 and walk tuning. Runtime camera state is not a disk setting; old planar stencil/distance-field views intentionally adapted to 3D. Native layout/focus/performance/runtime checks remain. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/27ab82453e763924dd88e7b58bba78270fac57b7...6ddf97e36308beb3864b0093a58bcdff01b2cb82).
+
+
+## Generation entry parity repair (2026-11-30)
+Baseline two actions (Start Game and Explore Planet) now both appear in native generation. Direct game start is initial placement in an actual supported room of the same connected celestial world, not a separate planar game; both buttons disabled during generation, clear failure surfaced. Native sizing, focus, direct entry and LAN startup require validation. Legacy AABB topology distinction tracked under S12/S59. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/0c3c9439400fc14b67791aca5e609bdf6e2fb629...8c6b9239f3908aa3f88fdc2f8d9e0209e0d6b0b0).
