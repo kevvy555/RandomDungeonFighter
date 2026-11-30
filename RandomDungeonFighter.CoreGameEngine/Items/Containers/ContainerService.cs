@@ -188,12 +188,12 @@ public sealed class ContainerService
 
     /// <summary>Resolve a transferable root: no external parent may reference any member.
     /// This catches duplicated world proxies and shared children across independent trees.</summary>
-    public bool TryGetIndependentTree(ItemInstance item,out IReadOnlyList<ItemInstance> tree)
+    public bool TryGetIndependentTree(ItemInstance item,out IReadOnlyList<ItemInstance> tree,Compartment? releasingFrom=null)
     {
         if(!TryGetItemTree(item,out tree))return false;
         var ids=tree.Select(i=>i.ItemId).ToHashSet();
         if(_itemStorage.GetAll().Any(parent=>!ids.Contains(parent.ItemId)&&
-            parent.Parts.Values.Any(p=>p.Compartment?.Contents.Any(ids.Contains)==true)))
+            parent.Parts.Values.Any(p=>p.Compartment is { } compartment&&compartment!=releasingFrom&&compartment.Contents.Any(ids.Contains))))
         {tree=Array.Empty<ItemInstance>();return false;}
         return true;
     }
