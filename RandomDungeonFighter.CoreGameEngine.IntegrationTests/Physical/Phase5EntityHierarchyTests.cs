@@ -257,10 +257,10 @@ public class MonsterPersistenceRoundTripTests
         monster.Blood.CurrentVolume = monster.Blood.TotalVolume * 0.7;
 
         // Act: serialize via reflection (private static methods)
-        var serializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var serializeMethod = typeof(global::RandomDungeonFighter.CoreGameEngine.Gameplay.SaveGameSerializer)
             .GetMethod("SerializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        var deserializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var deserializeMethod = typeof(global::RandomDungeonFighter.CoreGameEngine.Gameplay.SaveGameSerializer)
             .GetMethod("DeserializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
@@ -304,10 +304,10 @@ public class MonsterPersistenceRoundTripTests
             MaxHealth = 100f,
         };
 
-        var serializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var serializeMethod = typeof(global::RandomDungeonFighter.CoreGameEngine.Gameplay.SaveGameSerializer)
             .GetMethod("SerializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        var deserializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var deserializeMethod = typeof(global::RandomDungeonFighter.CoreGameEngine.Gameplay.SaveGameSerializer)
             .GetMethod("DeserializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
