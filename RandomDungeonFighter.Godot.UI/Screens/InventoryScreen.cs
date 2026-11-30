@@ -22,7 +22,7 @@ public sealed class InventoryScreen
     private readonly VBoxContainer _details = GameControls.Stack(8);
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
     private readonly Button _equip, _release, _drop, _back;
-    private readonly Func<EntityId,(bool Success,string Message)>? _dropLimb;
+    private readonly Func<EntityId,(bool Success,string Message)>? _dropObject;
     private readonly Func<Task>? _saveWorld;
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly List<EntityId> _itemIds = new(), _chunkIds = new();
@@ -31,10 +31,10 @@ public sealed class InventoryScreen
     public Control Root { get; }
 
     public InventoryScreen(CharacterService characters, IDefinitionStore? definitions, Action back,
-        Func<EntityId,(bool Success,string Message)>? dropLimb=null, Func<Task>? saveWorld=null)
+        Func<EntityId,(bool Success,string Message)>? dropObject=null, Func<Task>? saveWorld=null)
     {
         _characters = characters;
-        _dropLimb = dropLimb;
+        _dropObject = dropObject;
         _saveWorld = saveWorld;
         _definitions = definitions;
         _character = characters.CurrentCharacter ?? throw new InvalidOperationException("No current character.");
@@ -143,7 +143,7 @@ public sealed class InventoryScreen
             _details.AddChild(GameControls.Text("Select a recorded inventory item or resource chunk.", 16, GameTheme.Muted));
         _equip.Disabled = _saving is not null || item is null || _character.MainHandItemId == item.ItemId;
         _release.Disabled = _saving is not null || !_character.MainHandItemId.HasValue;
-        _drop.Disabled = _saving is not null || limb is null || _dropLimb is null || _saveWorld is null;
+        _drop.Disabled = _saving is not null || (limb is null && item is null && chunk is null) || _dropObject is null || _saveWorld is null;
         _back.Disabled = _saving is not null;
     }
 
@@ -173,13 +173,14 @@ public sealed class InventoryScreen
 
     private void Drop()
     {
-        if (_saving is not null || _selectedItem is not { } id ||
-            !_character.HeldBodyParts.ContainsKey(id) || _dropLimb is null || _saveWorld is null) return;
+        var selected = _tabs.CurrentTab == 0 ? _selectedItem : _selectedChunk;
+        if (_saving is not null || selected is not { } id ||
+            !_character.OwnsItem(id) || _dropObject is null || _saveWorld is null) return;
         try
         {
             if (!ReferenceEquals(_characters.CurrentCharacter,_character))
                 throw new InvalidOperationException("Current character changed.");
-            var result=_dropLimb(id);
+            var result=_dropObject(id);
             _status.Text=result.Message;
             if (!result.Success) return;
             _saving=_saveWorld();
