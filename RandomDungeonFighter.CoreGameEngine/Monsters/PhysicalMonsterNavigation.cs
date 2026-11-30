@@ -13,7 +13,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
 {
     private int Size=>world.SegmentSize;
     internal Combat.Injuries.StatModifierSet Injury(MonsterInstance m)=>injuries?.Invoke(m)??Combat.Injuries.StatModifierSet.None;
-    internal static float Radius(MonsterInstance m)=>m.CollisionRadius>0?Math.Min(.49f,m.CollisionRadius):.35f;
+    internal static float Radius(MonsterInstance m)=>PhysicalActorCollision.Radius(m.CollisionRadius);
     internal VoxelAddress Cell(SpatialCoordinate p)=>VoxelAddress.FromPosition(p,Size);
     internal Vector3 Difference(SpatialCoordinate a,SpatialCoordinate b)=>PhysicalSight.Difference(a,b,Size);
     internal bool Visible(SpatialCoordinate from,SpatialCoordinate to)=>PhysicalSight.IsClear(world,body.Doors,from,to)&&!PhysicalCorpseStacks.BlocksRay(body,from,to,Size);
@@ -48,12 +48,9 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         var injury=Injury(m);
         if(injury.SpecialEffects.Contains("CannotWalk"))return false;
         var speed=m.SpeedTilesPerSecond*(float)(m.BloodSpeedMultiplier*injury.SpeedMultiplier)*(m.Tier==SimulationTier.Reduced?.5f:1);
-        var collision=new PhysicalActorCollision(terrain,()=>body);
-        speed*=collision.CorpseSpeed(m.Position,radius);
-        var sweep=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||
-            collision.IsBlocked(p,r,m)||Difference(p,player).LengthSquared()<(r+playerRadius)*(r+playerRadius));
+        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged);
         var before=m.Position;
-        m.Position=sweep.Sweep(before,delta/length*Math.Min(length,speed*seconds),radius,false);
+        m.Position=collision.MoveMonster(m,delta/length*Math.Min(length,speed*seconds),player,playerRadius);
         if(before.Segment!=m.Position.Segment)segmentChanged?.Invoke(before.Segment,m.Position.Segment);
         var travelled=Difference(m.Position,before).Length();
         if(travelled>.00001f)
