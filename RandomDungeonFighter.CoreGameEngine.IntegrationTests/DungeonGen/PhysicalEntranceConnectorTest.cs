@@ -121,12 +121,28 @@ public sealed class PhysicalEntranceConnectorTest
         var exterior=VoxelAddress.FromAbsolute(entry.AbsX,entry.AbsY,entry.AbsZ,size);
         Assert.That(sphere.ContainsVoxel(exterior.Segment,size,exterior.X,exterior.Y,exterior.Z),Is.False);
         var directions=new[]{(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)};
-        Assert.That(directions.Any(d=>
+        var reached=new HashSet<VoxelAddress>{exterior};
+        var pending=new Queue<VoxelAddress>();
+        pending.Enqueue(exterior);
+        while(pending.TryDequeue(out var current))
         {
-            var cell=exterior.Offset(d.Item1,d.Item2,d.Item3,size);
-            var (x,y,z)=cell.ToAbsolute(size);
-            return sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z)&&result.DigState.IsDug(x,y,z);
-        }),Is.True);
+            foreach(var (dx,dy,dz) in directions)
+            {
+                var cell=current.Offset(dx,dy,dz,size);
+                if(!sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z))continue;
+                var (x,y,z)=cell.ToAbsolute(size);
+                if(result.DigState.IsDug(x,y,z)&&reached.Add(cell))pending.Enqueue(cell);
+            }
+        }
+        var entrance=result.DigState.GetDungeonEntrance(entry.DungeonIndex);
+        Assert.That(entrance,Is.Not.Null);
+        var (ex,ey,ez)=entrance!.Value;
+        Assert.That(reached,Does.Contain(VoxelAddress.FromAbsolute(ex,ey,ez,size)));
+        foreach(var room in result.Layout.Rooms)
+        {
+            var level=result.Layout.Levels.Single(l=>l.DungeonIndex==room.DungeonIndex&&l.Index==room.LevelIndex);
+            Assert.That(reached,Does.Contain(VoxelAddress.FromAbsolute(room.CenterAbsX,room.CenterAbsY,level.AbsZ,size)));
+        }
     }
 
     [Test]

@@ -98,10 +98,10 @@ public sealed class PhysicalPlayerMotion
             return false;
         // A new physical entrance records the real exterior cell. Preserve
         // old projected-marker behavior only for markers which are not space.
-        if(KindAt(marker)==SegmentTileKind.Space&&
-           _surfaceEntrance.FindMouth(VoxelAddress.FromPosition(marker,Size),Radial(marker,sphere)) is not null)
+        if(KindAt(marker)==SegmentTileKind.Space)
         {
-            if(!_actorClearance.CanOccupy(marker,Radius))return false;
+            if(_surfaceEntrance.FindMouth(VoxelAddress.FromPosition(marker,Size),Radial(marker,sphere)) is null||
+               !_actorClearance.CanOccupy(marker,Radius))return false;
             _gravity.Reset();
             _velocity=(0,0,0);
             Commit(marker);
