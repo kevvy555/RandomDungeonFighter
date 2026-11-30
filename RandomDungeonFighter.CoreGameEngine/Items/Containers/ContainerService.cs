@@ -186,6 +186,18 @@ public sealed class ContainerService
         return valid;
     }
 
+    /// <summary>Resolve a transferable root: no external parent may reference any member.
+    /// This catches duplicated world proxies and shared children across independent trees.</summary>
+    public bool TryGetIndependentTree(ItemInstance item,out IReadOnlyList<ItemInstance> tree)
+    {
+        if(!TryGetItemTree(item,out tree))return false;
+        var ids=tree.Select(i=>i.ItemId).ToHashSet();
+        if(_itemStorage.GetAll().Any(parent=>!ids.Contains(parent.ItemId)&&
+            parent.Parts.Values.Any(p=>p.Compartment?.Contents.Any(ids.Contains)==true)))
+        {tree=Array.Empty<ItemInstance>();return false;}
+        return true;
+    }
+
     public bool TryGetItemLoad(ItemInstance item,out double volume,out double weight) =>
         TryMeasure(item,out volume,out weight,out _);
 
