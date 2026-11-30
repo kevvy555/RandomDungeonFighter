@@ -61,8 +61,10 @@ public sealed class PhysicalPathfinderTest
         Assert.That(finder.FindPath(landing,shaft,.25f),Is.EqualTo(new[]{landing,shaft}));
         Assert.That(finder.FindPath(shaft,landing,.25f),Is.EqualTo(new[]{shaft,landing}));
         Assert.That(finder.FindPath(landing,shaft,.25f,true),Is.Null);
-        body.UndoDug(1,1,6);
+        // Excavate the supporting rock, rather than undoing an excavation.
+        body.SetDug(1,1,6);
         Assert.That(finder.IsValidLink(shaft,landing,.25f),Is.False);
+        Assert.That(finder.FindPath(shaft,landing,.25f),Is.Null);
     }
 
     [Test]
