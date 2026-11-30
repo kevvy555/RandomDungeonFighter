@@ -1,3 +1,5 @@
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
 namespace RandomDungeonFighter.CoreGameEngine.Models;
 
 public sealed class PhysicalRuntimeSave
@@ -7,6 +9,7 @@ public sealed class PhysicalRuntimeSave
     public float PlayerCooldown {get;set;}
     public List<PhysicalSwingSave> Swings {get;set;}=new();
     public PhysicalKickSave? Kick {get;set;}
+    public PhysicalAiSave? Ai {get;set;}
 }
 
 public sealed class PhysicalSwingSave
@@ -27,3 +30,22 @@ public sealed class PhysicalSwingSave
 }
 
 public sealed record PhysicalKickSave(Guid Creature,Guid Body,int Side,float Elapsed);
+
+public sealed class PhysicalAiSave
+{
+    public Guid BodyId {get;set;}
+    public ulong RandomState {get;set;}
+    public float Accumulator {get;set;}
+    public List<PhysicalBrainSave> Brains {get;set;}=new();
+}
+
+public sealed class PhysicalBrainSave
+{
+    public Guid ActorId {get;set;}
+    public SpatialCoordinate? LastKnown {get;set;}
+    public VoxelAddress[]? Path {get;set;}
+    public int Next {get;set;}
+    public float Repath {get;set;}
+    public float Wander {get;set;}
+    public float BlockedTime {get;set;}
+}
