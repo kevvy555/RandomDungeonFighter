@@ -55,8 +55,8 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
             if(leaf.State==Doors.DoorState.Open)
             {body.Doors.CloseDoor(leaf.DoorId);sound?.Invoke(new(GameSoundId.DoorClose));return "Door closing";}
             if(leaf.State!=Doors.DoorState.Opening&&leaf.IsTwoWaySwing&&leaf.CurrentAngleDegrees<.5f)
-                leaf.SwingDirection=Doors.DoorSwingCalculator.IsPlayerOnFaceSide(leaf,view.Position,world.SegmentSize)
-                    ?Doors.DoorSwingDirection.Left:Doors.DoorSwingDirection.Right;
+                body.Doors.SetPhysicalSwingSide(leaf,Doors.DoorSwingCalculator.IsPlayerOnFaceSide(leaf,view.Position,world.SegmentSize)
+                    ?Doors.DoorSwingDirection.Left:Doors.DoorSwingDirection.Right);
             body.Doors.OpenDoor(leaf.DoorId);sound?.Invoke(new(GameSoundId.DoorOpen));return "Door opening";
         }
         return "Nothing within reach";
