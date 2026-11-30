@@ -58,7 +58,7 @@ public sealed class PhysicalMonsterSimulation
         var decisionSeconds=_accumulator;
         if(decide)_accumulator=0;
         var attackers=new List<MonsterInstance>();
-        var radius=player.CollisionRadius>0?Math.Min(.49f,player.CollisionRadius):.35f;
+        var radius=controller.PhysicalCollisionRadius;
         foreach(var m in active)
         {
             if(level is { } known?(m.DungeonIndex!=known.DungeonIndex||m.DepthLevel!=known.Index):
