@@ -121,4 +121,29 @@ public sealed class PhysicalMonsterBrainTest
         Assert.That(copy.BlockedTime,Is.EqualTo(.5f));
         Assert.That(copy.LastKnown,Is.EqualTo(At(4,2)));
     }
+    [Test]
+    public void DelayedWanderActuallyChoosesReachableCorridorStep()
+    {
+        var (_,nav)=Fixture();var m=Actor(AiBehavior.Wander);m.IsCorridorSpawn=true;
+        var brain=PhysicalMonsterBrain.Restore(new PhysicalBrainSave{Wander=.5f});
+        brain.Decide(m,nav,At(0,2),.1f,new Random(1));
+        Assert.That(m.Behavior,Is.EqualTo(AiBehavior.Wander));
+        Assert.That(brain.Capture(m.Id.Value).Path,Is.Null);
+        brain.Decide(m,nav,At(0,2),.5f,new Random(1));
+        Assert.That(brain.Capture(m.Id.Value).Path,Has.Length.EqualTo(2));
+    }
+
+    [Test]
+    public void BlockedRouteIsDiscardedAfterExistingRecoveryWindow()
+    {
+        var (body,nav)=Fixture();var m=Actor(AiBehavior.Chase);
+        body.SetStairs(3,2,2);
+        var brain=PhysicalMonsterBrain.Restore(new PhysicalBrainSave{LastKnown=At(4,2),
+            Path=new[]{nav.Cell(m.Position),nav.Cell(At(3,2))},Next=1,Repath=1});
+        var start=m.Position;
+        for(var i=0;i<16;i++)brain.Move(m,nav,At(4,2),.35f,.1f);
+        Assert.That(m.Position,Is.EqualTo(start));
+        Assert.That(brain.Capture(m.Id.Value).Path,Is.Null);
+        Assert.That(brain.Capture(m.Id.Value).Repath,Is.Zero);
+    }
 }
