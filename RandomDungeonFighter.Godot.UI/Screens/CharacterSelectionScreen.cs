@@ -24,7 +24,7 @@ public sealed class CharacterSelectionScreen
     private Control? _preview;
     private bool _applyingDraft;
     private readonly Button _create, _save, _current, _delete, _back;
-    private readonly Godot.Timer _poll = new() { WaitTime = .05, Autostart = true };
+    private readonly global::Godot.Timer _poll = new() { WaitTime = .05, Autostart = true };
     private bool _loaded;
     private Task<bool>? _operation;
     private Action<bool>? _onComplete;
