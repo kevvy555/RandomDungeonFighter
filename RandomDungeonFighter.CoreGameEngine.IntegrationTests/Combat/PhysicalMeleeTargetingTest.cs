@@ -78,6 +78,34 @@ public sealed class PhysicalMeleeTargetingTest
     }
 
     [Test]
+    public void StalePoseCannotTargetDescendantAfterAncestorWasSevered()
+    {
+        BodyPartComponent Part(BodyPartType type,double height) =>
+            new(EntityId.New(),new DefinitionId(type.ToString()),type,.2,height,.2);
+        var creature=new Character{CollisionRadius=.45f};
+        var torso=Part(BodyPartType.Torso,.5);
+        var upper=Part(BodyPartType.UpperArm,.4);
+        var lower=Part(BodyPartType.LowerArm,.4);
+        var hand=Part(BodyPartType.Hand,.2);
+        creature.SetBodyParts(new[]{torso,upper,lower,hand});
+        var layout=CreatureRigLayout.Build(creature.BodyParts);
+        var rig=PhysicalRigSnapshot.Create(creature,layout,null,null);
+        var joint=rig.Joints.Single(j=>j.Layout.Part==hand);
+        Assert.That(joint.Visible,Is.True);
+        var relative=Vector3.Transform(Vector3.Zero,joint.MeshTransform)*rig.Scale;
+        var center=P(0);
+        var origin=SpatialCoordinateMath.Translate(center,Size,relative.X,-relative.Z,relative.Y);
+        var body=new CelestialBodyState();body.SetRoom(0,2,3);
+        var world=World(body);
+        var candidate=new PhysicalMeleeCandidate(creature,center,0,rig);
+        var before=PhysicalMeleeTargeting.FirstContact(world,body,origin,Vector3.UnitY,.01f,new[]{candidate});
+        Assert.That(before?.Part,Is.SameAs(hand));
+        upper.IsSevered=true;
+        var after=PhysicalMeleeTargeting.FirstContact(world,body,origin,Vector3.UnitY,.01f,new[]{candidate});
+        Assert.That(after,Is.Null);
+    }
+
+    [Test]
     public void DetachedLimbRetainsCanonicalCoordinatesAndDimensions()
     {
         var limb=new PlacedObject{ObjectId=Guid.NewGuid(),PhysicalPosition=P(-9,2,3),
