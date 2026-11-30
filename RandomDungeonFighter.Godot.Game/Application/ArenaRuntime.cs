@@ -36,12 +36,14 @@ public sealed class ArenaRuntime : IDisposable
             throw new InvalidOperationException("Selected arena weapon could not be created from registered definitions.");
         var center=ArenaSessionBuilder.GetRoomCenter(config.RoomSize);
         var opponents=factory.CreateMonsters(config,center.X,center.Y,ArenaSessionBuilder.GetRoomRadius(config.RoomSize));
+        if(config.MonsterWeaponMode==ArenaWeaponMode.Specific&&opponents.Any(m=>m.MainHandItemId is null))
+            throw new InvalidOperationException("Selected opponent weapon could not be created or equipped.");
         var session=PhysicalArenaBuilder.Build(config,Player.Id,opponents);
         Fight=new(config,Player,opponents);
         var characters=new CharacterService(new TemporaryCharacterStore(),Items);
         characters.SetCurrentCharacterLocal(Player);
         var clock=new GameTimeService(settings.GameTimeSettings);
-        var combat=PhysicalCombatComposition.Create(catalog,crafting,Items);
+        var combat=PhysicalCombatComposition.Create(catalog,crafting,Items,config.Seed);
         Frame=new PhysicalSessionFrame(clock,settings,characters,crafting.Derived,catalog.Definitions,combat:combat.Session);
         _logger=new CombatLogger(combat.Service);
         _network=new MultiplayerManager();
