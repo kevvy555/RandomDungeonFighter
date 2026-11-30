@@ -23,7 +23,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private sealed record Swing(CreatureEntity Attacker,Guid BodyId,EntityId? WeaponId,
         Vector3 Direction,PhysicalSwingTimeline Timeline,EquippedGripAssessment? Grip);
     private readonly Dictionary<EntityId,Swing> _swings=new();
-    private readonly GripAssessmentService _grips=new();
+    private readonly GripAssessmentService _grips=new(id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
     private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem);
     private readonly CombatAttackBuilder _builder=new(new CombatContactPartSelector(),derived);
     private readonly MiningDamageService _damage=new(definitions,derived);
@@ -91,13 +91,13 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var body=controller.CurrentDigState;
         _playerCooldown=Math.Max(0,_playerCooldown-seconds);
         foreach(var pair in _swings.ToArray())
-            if(pair.Value.BodyId!=view.BodyId||!IsSwingValid(pair.Value))
+            if(view.Context==PhysicalMovementContext.Space||pair.Value.BodyId!=view.BodyId||!IsSwingValid(pair.Value))
             {
                 pair.Value.Timeline.Cancel();
                 if(pair.Value.Attacker is MonsterInstance invalid)invalid.SwingTimer=0;
                 _swings.Remove(pair.Key);
             }
-        if(player is {IsDead:false}&&body is not null&&view.BodyId is { } bodyId)
+        if(player is {IsDead:false}&&body is not null&&view.BodyId is { } bodyId&&view.Context!=PhysicalMovementContext.Space)
         {
             if(_request is { } aim&&_playerCooldown<=0&&!_swings.ContainsKey(player.Id))
                 BeginPlayer(player,bodyId,aim,controller.GetPlayerInjuryAttackSpeedMultiplier());
@@ -110,7 +110,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         _request=null;_kickRequest=null;
         if(_kick is { } kick)
         {
-            if(player is null||player.IsDead||kick.Creature!=player.Id||kick.Body!=view.BodyId||
+            if(player is null||player.IsDead||view.Context==PhysicalMovementContext.Space||kick.Creature!=player.Id||kick.Body!=view.BodyId||
                 !CanKick(player,kick.Side)||kick.Elapsed+seconds>=LegKickClipFactory.DurationSeconds)
                 _kick=null;
             else _kick=(kick.Creature,kick.Body,kick.Side,kick.Elapsed+seconds);
@@ -142,7 +142,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     {
         var weapon=player.MainHandItemId is { } id?items.GetItem(id):null;
         if(weapon is null){LastAction="Equip a weapon first.";return;}
-        if(weapon.LifecycleState==ItemLifecycleState.Broken){LastAction="Weapon is broken.";return;}
+        if(weapon.LifecycleState==ItemLifecycleState.Broken||weapon.PhysicalLifecycleState==Items.LifecycleState.Destroyed){LastAction="Weapon is broken.";return;}
         var stats=derived.ComputeItem(weapon,player,definitions);
         if(player.Strength/Math.Max(1e-9,stats.HandlingDemand)<definitions.Limits.MinHandlingRatioToInitiateAttack)
         {LastAction="Weapon is too heavy to handle.";return;}
