@@ -76,6 +76,20 @@ public sealed class PhysicalEntranceConnectorTest
     }
 
     [Test]
+    public void PlannedMouthHasAnActualFaceAdjacentExteriorCell()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,2);
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(size,42,6),size,new Random(42));
+        Assert.That(PhysicalEntranceConnector.TryPlan(sphere,size,allocation,
+            VoxelAddress.FromAbsolute(7,5,3,size),VoxelAddress.FromAbsolute(12,10,4,size),
+            Math.Acos(.25),Math.Atan2(10,12),out var path,out var exterior),Is.True);
+        Assert.That(sphere.ContainsVoxel(exterior.Segment,size,exterior.X,exterior.Y,exterior.Z),Is.False);
+        var delta=SpatialCoordinateMath.RelativeTo(exterior.Center,path[^1].Center,size);
+        Assert.That(Math.Abs(delta.X)+Math.Abs(delta.Y)+Math.Abs(delta.Z),Is.EqualTo(1));
+    }
+
+    [Test]
     public void SparsePhysicalGenerationDoesNotPublishUnallocatedGeometryOrPhantomEntrance()
     {
         const int size=16;

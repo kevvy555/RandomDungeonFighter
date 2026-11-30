@@ -18,12 +18,20 @@ public static class PhysicalEntranceConnector
         if(!body.IsDug(entrance.X,entrance.Y,entrance.Z)||
            !TryPlan(sphere,size,allocation,start,surface,entry.Theta,entry.Phi,out var rockCells))
             return false;
+        Carve(body,rockCells,size);
+        return true;
+    }
+
+    // The generation pipeline publishes the exact validated mouth, so it
+    // must carve that same plan instead of recomputing a line to a new marker.
+    internal static void Carve(CelestialBodyState body,IReadOnlyList<VoxelAddress> rockCells,int size)
+    {
         foreach(var cell in rockCells)
         {
             var (x,y,z)=cell.ToAbsolute(size);
             // Existing rooms, door metadata and entrance identity are retained.
             // Shafts mark only additional passages (including their vertical transitions).
-            if(cell==start)continue;
+            if(cell==rockCells[0])continue;
             // A pre-carved surface marker may be ordinary open space with no
             // connector annotation. Classify that part of the same passage as
             // climbable while retaining existing room, corridor, door and
@@ -31,15 +39,20 @@ public static class PhysicalEntranceConnector
             if(!body.IsDug(x,y,z)||VoxelTypeClassifier.Classify(body,x,y,z)==VoxelTileType.Floor)
                 body.SetShaft(x,y,z);
         }
-        return true;
     }
 
     /// <summary>Check the same route before committing the entrance junction.
     /// No voxel or layout mutation occurs here.</summary>
     public static bool TryPlan(SphereRegionShape sphere,int size,SegmentAllocation allocation,
         VoxelAddress start,VoxelAddress surface,double theta,double phi,out IReadOnlyList<VoxelAddress> rockCells)
+        =>TryPlan(sphere,size,allocation,start,surface,theta,phi,out rockCells,out _);
+
+    public static bool TryPlan(SphereRegionShape sphere,int size,SegmentAllocation allocation,
+        VoxelAddress start,VoxelAddress surface,double theta,double phi,
+        out IReadOnlyList<VoxelAddress> rockCells,out VoxelAddress exterior)
     {
         rockCells=Array.Empty<VoxelAddress>();
+        exterior=default;
         if(!double.IsFinite(theta)||!double.IsFinite(phi)||
            !sphere.ContainsVoxel(start.Segment,size,start.X,start.Y,start.Z))return false;
         var nx=Math.Sin(theta)*Math.Cos(phi);
@@ -56,6 +69,7 @@ public static class PhysicalEntranceConnector
             if(!sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z))
             {
                 rockCells=candidate;
+                exterior=cell;
                 return candidate.Count>0;
             }
             if(!allocation.IsSegmentAllocated(cell.Segment))return false;

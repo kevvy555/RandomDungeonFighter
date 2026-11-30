@@ -163,9 +163,11 @@ public static class SphereDungeonGenerator
         {
             var surface=VoxelAddress.FromAbsolute((long)Math.Floor(surfaceWorldX*segSize),
                 (long)Math.Floor(surfaceWorldY*segSize),(long)Math.Round(surfaceWorldZ*segSize),segSize);
+            IReadOnlyList<VoxelAddress> route=Array.Empty<VoxelAddress>();
+            VoxelAddress exterior=default;
             levelGen.Generate(entranceAbsX,entranceAbsY,outwardDir,entrancePreflight:(x,y)=>
                 PhysicalEntranceConnector.TryPlan(sphere,segSize,allocation,
-                    VoxelAddress.FromAbsolute(x,y,level0AbsZ,segSize),surface,normal.Theta,normal.Phi,out _));
+                    VoxelAddress.FromAbsolute(x,y,level0AbsZ,segSize),surface,normal.Theta,normal.Phi,out route,out exterior));
             if(digState.GetDungeonEntrance(di) is null)
             {
                 layout.Levels.Remove(level0);
@@ -174,10 +176,9 @@ public static class SphereDungeonGenerator
                     RandomDungeonFighter.CoreGameEngine.Debugging.DebugLogSeverity.Warning);
                 return;
             }
-            CarveSurfaceVoxels(sphere,segSize,digState,layout,di,normal.Phi,normal.Theta,
-                normal.Nx,normal.Ny,normal.Nz,allocation);
-            if(!PhysicalEntranceConnector.TryConnect(sphere,segSize,digState,allocation,di))
-                throw new InvalidOperationException($"Preflighted physical entrance {di} could not be connected.");
+            if(route.Count==0)throw new InvalidOperationException("Missing validated physical entrance route.");
+            PhysicalEntranceConnector.Carve(digState,route,segSize);
+            PublishPhysicalEntrance(sphere,segSize,digState,layout,di,route[^1],exterior);
         }
         else levelGen.Generate(entranceAbsX, entranceAbsY, outwardDir);
 
@@ -218,11 +219,32 @@ public static class SphereDungeonGenerator
     //  Surface voxel markers
     // ──────────────────────────────────────────────────────────────
 
+    // Physical markers identify the actual exterior voxel touching the
+    // carved tunnel, rather than an approximate spherical projection.
+    private static void PublishPhysicalEntrance(SphereRegionShape sphere,int size,CelestialBodyState body,
+        SphereDungeonLayout layout,int dungeonIndex,VoxelAddress mouth,VoxelAddress exterior)
+    {
+        var center=SpatialCoordinateMath.FromSegmentUnits(sphere.CenterX,sphere.CenterY,sphere.CenterZ,size);
+        var (dx,dy,dz)=SpatialCoordinateMath.RelativeTo(exterior.Center,center,size);
+        var length=Math.Sqrt(dx*dx+dy*dy+dz*dz);
+        var theta=Math.Acos(Math.Clamp(dz/length,-1,1));
+        var phi=Math.Atan2(dy,dx);
+        var angStep=1.0/(size*sphere.Radius);
+        var gridPhi=(long)Math.Floor(phi/angStep);
+        var gridTheta=(long)Math.Floor(theta/angStep);
+        var (mx,my,mz)=mouth.ToAbsolute(size);
+        body.SetSurfaceDug(gridPhi,gridTheta,mx,my,mz);
+        body.SetSurfaceEntry(gridPhi,gridTheta);
+        var (x,y,z)=exterior.ToAbsolute(size);
+        body.AddSurfaceEntryPosition(theta,phi,x,y,z,dungeonIndex);
+        layout.SurfaceEntries.Add(new SphereDungeonLayout.EntryInfo(x,y,z,dungeonIndex));
+    }
+
     private static void CarveSurfaceVoxels(
         SphereRegionShape sphere, int segSize,
         CelestialBodyState digState, SphereDungeonLayout layout, int dungeonIndex,
         double entryPhi, double entryTheta,
-        double entryNx, double entryNy, double entryNz, SegmentAllocation? allocation = null)
+        double entryNx, double entryNy, double entryNz)
     {
         var R = sphere.Radius;
         var tileUnit = 1.0 / segSize;
@@ -261,12 +283,6 @@ public static class SphereDungeonGenerator
             var absY = segY * segSize + tileY;
             var absZ = (long)Math.Round(voxWorldZ * segSize);
 
-            if(allocation is not null)
-            {
-                var cell=VoxelAddress.FromAbsolute(absX,absY,absZ,segSize);
-                if(!allocation.IsSegmentAllocated(cell.Segment)||
-                   !sphere.ContainsVoxel(cell.Segment,segSize,cell.X,cell.Y,cell.Z))continue;
-            }
             digState.SetSurfaceDug(gPhi, gTheta, absX, absY, absZ);
             digState.SetSurfaceEntry(gPhi, gTheta);
         }
