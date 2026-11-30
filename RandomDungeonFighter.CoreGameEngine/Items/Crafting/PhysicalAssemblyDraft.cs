@@ -1,3 +1,4 @@
+using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -70,17 +71,19 @@ public sealed class PhysicalAssemblyDraft
         if(!Item.Parts.TryGetValue(id,out var part))throw new InvalidOperationException("Select a part.");
         var connected=_queries.GetConnectedParts(Item,id);
         var old=part.Transform;
-        // Translate connected groups together. Orientation edits on a connected
-        // group must first detach, so established anchors cannot silently separate.
-        if(connected.Count>1&&(target.RotationDeg!=old.RotationDeg||target.RotationXDeg!=old.RotationXDeg||
-            target.RotationYDeg!=old.RotationYDeg||target.ScaleX!=old.ScaleX||target.ScaleY!=old.ScaleY||target.ScaleZ!=old.ScaleZ))
-            throw new InvalidOperationException("Detach the part before changing its orientation or scale.");
-        var changes=connected.Select(key=>(Id:key,Transform:key==id?target:Item.Parts[key].Transform with
+        if(connected.Count>1&&(target.ScaleX!=old.ScaleX||target.ScaleY!=old.ScaleY||target.ScaleZ!=old.ScaleZ))
+            throw new InvalidOperationException("Detach the part before changing its scale.");
+        var delta=Quaternion.Normalize(target.Orientation()*Quaternion.Inverse(old.Orientation()));
+        var changes=connected.Select(key=>
         {
-            X=Item.Parts[key].Transform.X+target.X-old.X,
-            Y=Item.Parts[key].Transform.Y+target.Y-old.Y,
-            Z=Item.Parts[key].Transform.Z+target.Z-old.Z
-        })).ToArray();
+            if(key==id)return (Id:key,Transform:target);
+            var t=Item.Parts[key].Transform;
+            var relative=Vector3.Transform(new Vector3((float)(t.X-old.X),(float)(t.Y-old.Y),(float)(t.Z-old.Z)),delta);
+            return (Id:key,Transform:t.WithOrientation(delta*t.Orientation()) with
+            {
+                X=target.X+relative.X,Y=target.Y+relative.Y,Z=target.Z+relative.Z
+            });
+        }).ToArray();
         foreach(var change in changes)CheckTransform(change.Transform);
         foreach(var change in changes)Item.Parts[change.Id].Transform=change.Transform;
     }
