@@ -71,6 +71,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         var state=combat?.CaptureRuntime()??new PhysicalRuntimeSave();
         state.RewardRandomState=_rewards.State;
         state.Ai=_monsters.Capture(session);
+        state.ScrapCleanupDays=_maintenance.CaptureCleanupDays(session);
         session.SavedPhysicalRuntime=state;
     }
 
@@ -107,6 +108,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             if(controller.Session.SavedPhysicalRuntime is { } runtime)
             {
                 _rewards=new(runtime.RewardRandomState);
+                _maintenance.RestoreCleanupDays(controller.Session,runtime.ScrapCleanupDays);
                 if(runtime.Ai is { } ai)_monsters.Restore(ai,controller.Session);
                 combat?.RestoreRuntime(runtime,controller.Session,characters.GetCurrentCharacter());
             }
