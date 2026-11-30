@@ -34,7 +34,8 @@ public sealed class PhysicalSwingTimelineTest
         var timing=SwingClipFactory.Timing(grip);
         var clip=new SwingClipFactory().Create(new PortableCreatureAnimationContext
         {
-            ArmCount=2,HandCount=2,Grip=grip,ParticipatingHandSideIndexes=new[]{0,1}
+            ArmCount=2,HandCount=2,LegCount=2,HeadCount=1,TailCount=0,WingCount=0,
+            Grip=grip,ParticipatingHandSideIndexes=new[]{0,1}
         });
         var impact=clip.Events.Single(e=>e.EventId==AnimationEventId.Impact);
         Assert.That(timing.Duration,Is.EqualTo(clip.DurationSeconds));
