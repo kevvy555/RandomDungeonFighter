@@ -71,7 +71,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
                 var amount=(required-length)*share+.0001f;
                 var candidate=terrain.Sweep(start,new Vector3(direction.X,direction.Y,0)*amount,radius,false);
                 if(candidate==start||Difference(candidate,player).LengthSquared()<=difference.LengthSquared()||
-                    IsBlocked(candidate,radius,actor)||
+                    state.Monsters.Any(m=>m!=actor&&Living(m)&&Overlaps(candidate,radius,m.Position,Radius(m)))||
+                    !PhysicalCorpseStacks.AllowsMotion(state,start,candidate,radius,Size)||
                     HasGroundSupport(start,radius)&&!HasGroundSupport(candidate,radius))continue;
                 return candidate;
             }
@@ -206,7 +207,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         var initial=Difference(a0,b0);
         var final=Difference(a1,b1);
         var delta=final-initial;
-        var limit=(ar+br)*(ar+br)-1e-7f;
+        var limit=(ar+br)*(ar+br)*(1-1e-6f);
         if(initial.LengthSquared()<limit)
             return Vector3.Dot(initial,delta)<-1e-7f||final.LengthSquared()<limit;
         var length=delta.LengthSquared();
@@ -228,6 +229,6 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     {
         var (x, y, z) = SpatialCoordinateMath.RelativeTo(a, b, Size);
         var r = ar + br;
-        return x * x + y * y + z * z < r * r - 1e-7;
+        return x * x + y * y + z * z < r * r * (1-1e-6);
     }
 }
