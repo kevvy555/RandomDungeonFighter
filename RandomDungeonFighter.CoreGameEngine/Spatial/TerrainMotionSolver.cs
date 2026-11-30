@@ -20,9 +20,10 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
     {
         var length=displacement.Length();
         if (!float.IsFinite(length)) throw new ArgumentException("Movement must be finite.",nameof(displacement));
+        if(!float.IsFinite(radius)||radius<=0)throw new ArgumentOutOfRangeException(nameof(radius));
         if (length==0) return start;
         // A substep shorter than the thinnest physical voxel prevents skipping solid terrain.
-        var steps=checked((int)Math.Ceiling(length/.2f));
+        var steps=checked((int)Math.Ceiling(length/Math.Min(.2f,radius)));
         if(steps>10000)throw new ArgumentOutOfRangeException(nameof(displacement),"Movement step is too large.");
         var delta=displacement/steps;
         var current=start;
