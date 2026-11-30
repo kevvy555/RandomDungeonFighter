@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -30,5 +31,23 @@ public sealed class DtoMapping_CharacterTest
         Assert.That(restored.HeldBodyParts[limb.ObjectId].Mass,Is.EqualTo(2.25));
         Assert.That(restored.HeldBodyParts[limb.ObjectId].GameSecondsCreated,Is.EqualTo(123));
         Assert.That(restored.OwnedItemIds.Count(id=>id==limb.ObjectId),Is.EqualTo(1));
+    }
+    [Test]
+    public void ResourcesAndActiveDeathCountdownRoundTripWithoutReset()
+    {
+        var creature=new Character{StaminaCurrent=12.5,StaminaMax=90,StaminaRegenPerSecond=3,
+            LifeforceCurrent=17,LifeforceMax=80,Essence=23};
+        creature.DeathState=new DeathState{ActiveTimers=new(){new DeathTimer
+            {OrganType="Heart",Cause="Heart failure",RemainingGameSeconds=19,IsPaused=false}}};
+        var restored=creature.ToDto().ToDomain();
+        Assert.That(restored.StaminaCurrent,Is.EqualTo(12.5));
+        Assert.That(restored.StaminaMax,Is.EqualTo(90));
+        Assert.That(restored.StaminaRegenPerSecond,Is.EqualTo(3));
+        Assert.That(restored.LifeforceCurrent,Is.EqualTo(17));
+        Assert.That(restored.Essence,Is.EqualTo(23));
+        Assert.That(restored.DeathState!.ActiveTimers.Single().RemainingGameSeconds,Is.EqualTo(19));
+        new DeathTimerService().Tick(restored,20);
+        Assert.That(restored.IsDead,Is.True);
+        Assert.That(restored.DeathState.CauseOfDeath,Is.EqualTo("Heart failure"));
     }
 }
