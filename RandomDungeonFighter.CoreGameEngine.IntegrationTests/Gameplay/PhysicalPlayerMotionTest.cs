@@ -136,6 +136,35 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     [Test]
+    public void TravelAndDescentUseActualDiagonalSurfaceMouth()
+    {
+        const int size=8;
+        var shape=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,shape.BoundingBox,42,shape:shape);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=size};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
+        var body=new CelestialBodyState();
+        // (12,10,0) is exterior; (11,10,0) is inside the sphere.
+        body.SetShaft(11,10,0);body.SetRoom(10,10,0);
+        body.SetDungeonEntrance(0,10,10,0);
+        body.AddSurfaceEntryPosition(Math.PI/2,Math.Atan2(10.5,12.5),12,10,0,0);
+        var queries=new WorldVolumeQueries(size,a=>spatial.CreateVolume(a,id=>body));
+        var start=new SpatialCoordinate(2,0,0,.5f,.5f,.5f);
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),getBodyState:id=>body);
+        Assert.That(motion.TryTravelToSurfaceEntry(new(region.Id,0)),Is.True);
+        Assert.That(motion.Position,Is.EqualTo(VoxelAddress.FromAbsolute(12,10,0,size).Center));
+        motion.AdjustVertical(-2);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,size).ToAbsolute(size),Is.EqualTo((11L,10L,0L)));
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+        motion.MoveGround(InputState.None with {StrafeRight=true},0,2);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
+    }
+
+    [Test]
     public void SurfaceDescentCannotEnterUncarvedRock()
     {
         var shape=new SphereRegionShape(0,0,0,2);

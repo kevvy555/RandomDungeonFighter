@@ -17,6 +17,7 @@ public sealed class PhysicalPlayerMotion
     private readonly TerrainMotionSolver _actorClearance;
     private readonly PhysicalActorCollision _actors;
     private readonly PhysicalStairMotion _stairs;
+    private readonly PhysicalSurfaceEntranceMotion _surfaceEntrance;
     private readonly Func<Guid,CelestialBodyState?>? _getBodyState;
     private readonly Func<double> _strength;
     private readonly IReadOnlyList<(Region Region,SphereRegionShape Sphere)> _bodies;
@@ -52,6 +53,7 @@ public sealed class PhysicalPlayerMotion
             DoorBlocked(p,r)||_actors.IsBlocked(p,r));
         Navigation = new PhysicalPathfinder(queries,_actorClearance);
         _stairs=new PhysicalStairMotion(queries,_actorClearance);
+        _surfaceEntrance=new PhysicalSurfaceEntranceMotion(queries,_actorClearance);
         _bodies=spatial.FindAllSphereRegions();
         Context=restored?.Context??initial.Context;
         if(Context==PhysicalMovementContext.LegacyPlanar)
@@ -92,8 +94,19 @@ public sealed class PhysicalPlayerMotion
     {
         if(Context!=PhysicalMovementContext.Surface||BodyId!=target.BodyId||
            CurrentSphere is not { } sphere||_getBodyState?.Invoke(target.BodyId) is not { } body||
-           PhysicalDungeonBrowser.ResolveEntrance(body,target.DungeonIndex,Size) is null)
+           PhysicalDungeonBrowser.ResolveEntrance(body,target.DungeonIndex,Size) is not { } marker)
             return false;
+        // A new physical entrance records the real exterior cell. Preserve
+        // old projected-marker behavior only for markers which are not space.
+        if(KindAt(marker)==SegmentTileKind.Space&&
+           _surfaceEntrance.FindMouth(VoxelAddress.FromPosition(marker,Size),Radial(marker,sphere)) is not null)
+        {
+            if(!_actorClearance.CanOccupy(marker,Radius))return false;
+            _gravity.Reset();
+            _velocity=(0,0,0);
+            Commit(marker);
+            return true;
+        }
         var entry=body.SurfaceEntryPositions.First(e=>e.DungeonIndex==target.DungeonIndex);
         if(!double.IsFinite(entry.Theta)||!double.IsFinite(entry.Phi))return false;
         var normal=new Vector3((float)(Math.Sin(entry.Theta)*Math.Cos(entry.Phi)),
@@ -281,7 +294,10 @@ public sealed class PhysicalPlayerMotion
         var steps=(int)Math.Ceiling(Math.Abs(tiles)/.2);
         for(var i=0;i<steps;i++)
         {
-            var next=_actorClearance.Sweep(Position,Radial(Position,sphere)*(float)(tiles/steps),Radius,false);
+            var radial=Radial(Position,sphere);
+            var distance=(float)(-tiles/steps);
+            var next=_surfaceEntrance.TryDescend(Position,radial,distance,Radius,out var throughMouth)
+                ?throughMouth:_actorClearance.Sweep(Position,-radial*distance,Radius,false);
             if(next==Position)break;
             Commit(next);
             UpdateGroundContext();
