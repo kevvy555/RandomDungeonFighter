@@ -197,7 +197,8 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             var box=PhysicalObjectBox.FromPlaced(obj);
             yield return new(obj.ObjectId,box.Center,0,()=>InteractPlaced(body,obj),box);
         }
-        foreach(var corpse in body.DeadMonsters.Where(m=>m.IsActive&&m.UsesPhysicalPosition))
+        foreach(var corpse in body.DeadMonsters.Where(m=>m.IsActive&&m.IsDead&&m.UsesPhysicalPosition&&
+            (m.CarriedKeyId.HasValue||m.ResourceChunks.Count>0)))
             yield return new(corpse.Id.Value,corpse.Position,.4f,()=>Loot(corpse,player));
     }
 
@@ -243,9 +244,16 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
     private string Loot(MonsterInstance corpse,Character player)
     {
         var count=0;
-        if(corpse.CarriedKeyId is { } key&&characters.GetItem(key) is { } item&&characters.TryStorePickedUpItem(item))
+        if(!corpse.IsDead||!corpse.IsActive||player.IsDead)return "No accessible loot";
+        if(corpse.CarriedKeyId is { } key)
         {
-            corpse.CarriedKeyId=null;corpse.RemoveOwnedItem(key);count++;
+            if(characters.GetItem(key) is not { } item)return "Corpse key unavailable";
+            if(player.OwnsItem(key))return "Key already owned";
+            if(!characters.TryStorePickedUpItem(item))return "No space";
+            corpse.CarriedKeyId=null;
+            corpse.RemoveOwnedItem(key);
+            while(corpse.TryReleaseItem(key)) { }
+            count++;
         }
         foreach(var chunk in corpse.ResourceChunks.Values.ToArray())
             if(characters.AddResourceChunkToCurrentCharacter(chunk))
