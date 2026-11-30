@@ -10,12 +10,12 @@ namespace RandomDungeonFighter.Godot.UI.Screens;
 public sealed class DungeonGenerationScreen
 {
     private readonly GenerationController _generation;
-    private readonly Func<int, Task> _start;
+    private readonly Func<int, bool, Task> _start;
     private readonly Action _onStarted;
     private readonly List<Action> _refresh = new();
     private readonly LineEdit _seed = new() { Text = Environment.TickCount.ToString() };
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
-    private readonly Button _startButton, _back;
+    private readonly Button _startButton, _exploreButton, _back;
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly Godot.Timer _poll = new() { Autostart = true, WaitTime = .05 };
     private Task? _pending;
@@ -24,7 +24,7 @@ public sealed class DungeonGenerationScreen
     private DungeonPreviewPanel? _preview;
     public Control Root { get; }
 
-    public DungeonGenerationScreen(GenerationController generation, Func<int, Task> start, Action onStarted, Action back,
+    public DungeonGenerationScreen(GenerationController generation, Func<int, bool, Task> start, Action onStarted, Action back,
         Func<Task<DungeonPresetsDocument>>? loadPresets=null,Func<DungeonPresetsDocument,Task>? savePresets=null,
         Func<Func<SessionConfig>,DungeonPreviewPanel>? previewFactory=null)
     {
@@ -59,9 +59,11 @@ public sealed class DungeonGenerationScreen
         stack.AddChild(_status);
         var actions = new HBoxContainer();
         stack.AddChild(actions);
-        _startButton = GameControls.ActionButton("Start on celestial body", Start);
+        _startButton = GameControls.ActionButton("Start Game", () => Start(true));
+        _exploreButton = GameControls.ActionButton("Explore Planet", () => Start(false));
         _back = GameControls.ActionButton("Back", ()=>{if(_pending is null&&_presets?.Busy!=true&&_preview?.Busy!=true)back();});
         actions.AddChild(_back);
+        actions.AddChild(_exploreButton);
         actions.AddChild(_startButton);
         Root.AddChild(_poll);
         _poll.Timeout += Poll;
@@ -229,7 +231,7 @@ public sealed class DungeonGenerationScreen
             PhysicalMinPlanetRadius=_generation.MinPlanetSize,PhysicalMaxPlanetRadius=_generation.MaxPlanetSize }).WithPhysicalLevelSpacing();
     }
 
-    private void Start()
+    private void Start(bool startInDungeon)
     {
         if (_pending is not null||_presets?.Busy==true||_preview?.Busy==true) return;
         if (!int.TryParse(_seed.Text, out var seed))
@@ -244,11 +246,11 @@ public sealed class DungeonGenerationScreen
         }
         try
         {
-            _pending = _start(seed);
+            _pending = _start(seed, startInDungeon);
             _status.Text = "Generating world...";
             _tabs.Visible = false;
             _seed.Editable = false;
-            _startButton.Disabled = _back.Disabled = true;
+            _startButton.Disabled = _exploreButton.Disabled = _back.Disabled = true;
         }
         catch (Exception error) { GD.PushError(error.ToString()); _status.Text = "Unable to start generation."; }
     }
@@ -259,9 +261,9 @@ public sealed class DungeonGenerationScreen
         _pending = null;
         if (task.IsCompletedSuccessfully) { _onStarted(); return; }
         GD.PushError(task.Exception?.GetBaseException().ToString() ?? "Generation cancelled.");
-        _status.Text = "Generation failed. Check the configuration and try again.";
+        _status.Text = task.Exception?.GetBaseException().Message ?? "Generation cancelled. Try again.";
         _tabs.Visible = true;
         _seed.Editable = true;
-        _startButton.Disabled = _back.Disabled = false;
+        _startButton.Disabled = _exploreButton.Disabled = _back.Disabled = false;
     }
 }
