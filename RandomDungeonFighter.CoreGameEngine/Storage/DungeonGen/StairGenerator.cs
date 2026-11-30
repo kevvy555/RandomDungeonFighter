@@ -17,6 +17,48 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 public static class StairGenerator
 {
     /// <summary>
+    /// Check the full physical staircase before registering a child level.
+    /// The legacy carver skips out-of-bounds cells; a physical staircase must
+    /// instead fit its treads, bridges and both landing pads as one route.
+    /// </summary>
+    public static bool CanCarveConnectedStaircase(SphereRegionShape sphere,int size,
+        SegmentAllocation allocation,long startX,long startY,long upperZ,long lowerZ,
+        int width,CardinalDirection direction)
+    {
+        if(upperZ<=lowerZ||width<=0||size<=0)return false;
+        var (dx,dy)=RoomShapeGenerator.DirectionOffset(direction);
+        if(dx==0&&dy==0)return false;
+        var half=width/2;
+        var steps=upperZ-lowerZ;
+        bool Fits(long x,long y,long z)
+        {
+            if(!allocation.IsTileInAllocatedSegment(x,y,z,size))return false;
+            var cell=VoxelAddress.FromAbsolute(x,y,z,size);
+            if(!sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z))return false;
+            // The retained tread/pad carver uses the original Z-plane rule.
+            // Require that rule as well so the preflight cannot accept a cell
+            // that the existing carver would skip.
+            var sx=(x+.5)/size-sphere.CenterX;
+            var sy=(y+.5)/size-sphere.CenterY;
+            var sz=z/(double)size-sphere.CenterZ;
+            return sx*sx+sy*sy+sz*sz<sphere.Radius*sphere.Radius;
+        }
+        for(var y=-half;y<=half;y++)
+        for(var x=-half;x<=half;x++)
+            if(!Fits(startX+x,startY+y,upperZ)||
+               !Fits(startX+dx*steps+x,startY+dy*steps+y,lowerZ))return false;
+        for(long step=1;step<=steps;step++)
+        for(var w=-half;w<=half;w++)
+        {
+            var x=startX+dx*step+(dx==0?w:0);
+            var y=startY+dy*step+(dy==0?w:0);
+            var z=upperZ-step;
+            if(!Fits(x,y,z)||!Fits(x,y,z+1))return false;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Carves a straight staircase from <paramref name="upperAbsZ"/> down to
     /// <paramref name="lowerAbsZ"/> at the given (startX, startY) position.
     /// Each Z step gets a horizontal tread of tiles. The stair width matches
