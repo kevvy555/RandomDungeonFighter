@@ -300,7 +300,7 @@ public partial class GameRoot : Node
         var initial=_assemblyInitialPart;_assemblyInitialPart=null;
         var screen=new AssemblyCanvasScreen(draft,character,catalog.Definitions,catalog.Parts,crafting.Derived,crafting.Analysis,
             preview.Root,(item,selected,anchors,snap)=>preview.Show(item,catalog.Definitions,selected,anchors,snap),
-            StoreCraftedItem,()=>Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token),
+            StoreCraftedItem,PersistCraftedItemAsync,
             flow.BackFromAssembly,initial,Services.Storage is null?null:(name,item)=>TemplateStore().Save(name,item,replace:true));
         preview.PartPicked+=screen.SelectPart;
         return screen.Root;
@@ -343,13 +343,15 @@ public partial class GameRoot : Node
             },flow.ReturnToCraftingHub).Root;
     }
 
+    private async Task PersistCraftedItemAsync()
+    {
+        await Services.Items.FlushToDiskAsync();
+        await Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token);
+    }
+
     private bool StoreCraftedItem(ItemInstance item)
     {
-        if(Services.Characters.TryStorePickedUpItem(item))
-        {
-            Services.Items.FlushToDisk();
-            return true;
-        }
+        if(Services.Characters.TryStorePickedUpItem(item))return true;
         // Existing pickup stores an unowned record on failure. The draft
         // retains its item, so remove that provisional record before retry.
         Services.Items.RemoveItem(item.ItemId);
