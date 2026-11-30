@@ -317,11 +317,13 @@ public static class DoorSwingCalculator
     /// Returns the rotation angle in radians for rendering the door sprite.
     /// This is the total rotation from the sprite's default orientation.
     /// </summary>
-    public static float GetRenderRotationRadians(DoorInstance door)
+    public static float GetRenderRotationRadians(DoorInstance door) => GetRenderRotationRadians(door,door.CurrentAngleDegrees);
+
+    public static float GetRenderRotationRadians(DoorInstance door,float angleDegrees)
     {
         var baseAngleRad = (float)GetBaseAngleRadians(door);
         var swingSign = door.SwingDirection == DoorSwingDirection.Left ? -1f : 1f;
-        return baseAngleRad + swingSign * door.CurrentAngleDegrees * MathF.PI / 180f;
+        return baseAngleRad + swingSign * angleDegrees * MathF.PI / 180f;
     }
 
     // ──────────────────────────────────────────────────────────────
