@@ -166,6 +166,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // ── Step 7: Apply weapon durability wear ───────────────────
 
+            // If stress removed the striking component, the wear service safely returns no wear.
             var wearRequest = new DurabilityWearRequest(
                 ContactPartId: contactPartId,
                 ImpactSeverity: intensity,
