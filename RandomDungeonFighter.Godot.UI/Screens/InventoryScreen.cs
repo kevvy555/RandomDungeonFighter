@@ -222,10 +222,11 @@ public sealed class InventoryScreen
         _equip.Disabled = _saving is not null || item is null || _character.MainHandItemId == item.ItemId ||
             _character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId));
         _release.Disabled = _saving is not null || item is null || !_character.BodyParts.Any(p=>p.HeldItemId==item.ItemId);
-        _drop.Disabled = _saving is not null || (limb is null && item is null && chunk is null) || _dropObject is null || _saveWorld is null;
+        _drop.Disabled = _saving is not null || (item is not null&&_character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId))) || (limb is null && item is null && chunk is null) || _dropObject is null || _saveWorld is null;
         _delete.Disabled=_saving is not null||(item is null&&chunk is null);
         _chunkChoice.Disabled=_saving is not null||_chunkIds.Count==0;
         RefreshWearSelectors(item);
+        _items.MouseFilter=_materials.MouseFilter=_limbs.MouseFilter=_saving is not null?Control.MouseFilterEnum.Ignore:Control.MouseFilterEnum.Stop;
         _back.Disabled = _saving is not null;
     }
 
@@ -345,10 +346,10 @@ public sealed class InventoryScreen
                 _wearPartIds.Add(part.PartId);
                 _wearPart.AddItem(part.DefinitionId.Value+(_mapping.TryGetValue(part.PartId,out var mapped)&&_mappingItem==item.ItemId?" -> "+_character.BodyParts.FirstOrDefault(p=>p.ComponentId==mapped)?.PartType:""));
             }
-            foreach(var body in _character.BodyParts.Where(p=>!p.IsOrgan&&!p.IsSevered))
+            foreach(var body in _character.BodyParts.Where(p=>!p.IsOrgan&&(!p.IsSevered||item.EquipMode==EquipMode.Inseparable)))
             {
                 _wearBodyIds.Add(body.ComponentId);
-                _wearBody.AddItem($"{body.PartType} (side {body.SideIndex+1})"+(body.WornItems.Any(w=>w.ItemId==item.ItemId)?" [worn]":""));
+                _wearBody.AddItem($"{body.PartType} (side {body.SideIndex+1})"+(body.IsSevered?" [missing]":body.WornItems.Any(w=>w.ItemId==item.ItemId)?" [worn]":""));
             }
         }
         var bodyIndex=priorBody.HasValue?_wearBodyIds.IndexOf(priorBody.Value):-1;
@@ -424,12 +425,16 @@ public sealed class InventoryScreen
     private void DeleteConfirmed()
     {
         if(_saving is not null||!ReferenceEquals(_characters.CurrentCharacter,_character))return;
-        var success=_pendingDelete is { } id?_characters.TryDeleteInventoryObject(id):
-            _pendingMaterial is { } material&&_characters.TryDeleteMaterial(material);
-        _pendingDelete=null;_pendingMaterial=null;
-        if(!success){_status.Text="Cannot delete selected object. Remove worn gear or empty containers first.";return;}
-        _saving=_saveWorld?.Invoke()??SaveInventoryAsync();
-        Refresh();
+        try
+        {
+            var success=_pendingDelete is { } id?_characters.TryDeleteInventoryObject(id):
+                _pendingMaterial is { } material&&_characters.TryDeleteMaterial(material);
+            if(!success){_status.Text="Cannot delete selected object. Remove worn gear or empty containers first.";return;}
+            _saving=_saveWorld?.Invoke()??SaveInventoryAsync();
+            Refresh();
+        }
+        catch(Exception error){GD.PushError(error.ToString());_status.Text=error.Message;}
+        finally{_pendingDelete=null;_pendingMaterial=null;}
     }
 
     private void Poll()
