@@ -24,7 +24,7 @@ public sealed class PartLibraryScreen
 
     public PartLibraryScreen(StubPartDefinitionService parts,Control preview,
         Action<PartAuthoringDefinition?> updatePreview,DefinitionId? selection,
-        Action<DefinitionId?> selectionChanged,Action back,Action<DefinitionId>? assembly=null)
+        Action<DefinitionId?> selectionChanged,Action back,Action<DefinitionId>? assembly=null,Action? authoring=null)
     {
         _parts=parts;_preview=updatePreview;_selectionChanged=selectionChanged;_assembly=assembly;
         _selectedId=selection;
@@ -54,6 +54,7 @@ public sealed class PartLibraryScreen
         right.AddChild(_assemble);
         if(assembly is null)
             right.AddChild(GameControls.Text("Assembly editing is still being migrated.",14,GameTheme.Muted));
+        if(authoring is not null)stack.AddChild(GameControls.ActionButton("Edit part definitions",authoring));
         stack.AddChild(GameControls.ActionButton("Back to workshop",back));
         _category.ItemSelected+=_=>Rebuild();
         _list.ItemSelected+=i=>
@@ -97,6 +98,6 @@ public sealed class PartLibraryScreen
         _details.AddChild(GameControls.Text("Allowed materials: "+(part.AllowedMaterialCategories is {Count:>0} allowed
             ?string.Join(", ",allowed.OrderBy(x=>x)):"All")));
         foreach(var anchor in part.Anchors)
-            _details.AddChild(GameControls.Text($"{anchor.AnchorSlotId}: {anchor.Kind} ({anchor.NormalizedX:F2}, {anchor.NormalizedY:F2})"));
+            _details.AddChild(GameControls.Text($"{anchor.AnchorSlotId}: {anchor.Kind} ({anchor.NormalizedX:F2}, {anchor.NormalizedY:F2}, {anchor.NormalizedZ:F2})"));
     }
 }
