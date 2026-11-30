@@ -89,4 +89,24 @@ public sealed class PhysicalSaveMapperTest
         doc.Session.Runtime!.Ai!.Brains.Single().Next=2;
         Assert.Throws<InvalidDataException>(()=>PhysicalSaveMapper.Restore(doc));
     }
+    [TestCase(PhysicalMovementContext.Space)]
+    [TestCase(PhysicalMovementContext.Surface)]
+    public void GenerationRoundTripsOtherPhysicalContextsWithoutInventingPosition(PhysicalMovementContext context)
+    {
+        var doc=Fixture();doc.Session.Runtime=null;
+        doc.Session.PhysicalMovement!.Context=(int)context;
+        if(context==PhysicalMovementContext.Space)
+        {
+            doc.Session.PhysicalMovement.BodyId=null;
+            doc.Session.PlayerPosition.SegX=10000;doc.Session.PlayerPosition.SegY=-9000;
+            doc.Session.PhysicalMovement.VelocityX=3;
+        }
+        var restored=PhysicalSaveMapper.Restore(JsonSerializer.Deserialize<PhysicalSaveDocument>(JsonSerializer.Serialize(doc))!);
+        var state=restored.Session.LastControllerSnapshot!.Physical!;
+        Assert.That(state.Context,Is.EqualTo(context));
+        Assert.That(state.Position.Segment.SegX,Is.EqualTo(doc.Session.PlayerPosition.SegX));
+        Assert.That(state.Position.Segment.SegY,Is.EqualTo(doc.Session.PlayerPosition.SegY));
+        Assert.That(state.BodyId,Is.EqualTo(doc.Session.PhysicalMovement.BodyId));
+        Assert.That(state.VelocityX,Is.EqualTo(doc.Session.PhysicalMovement.VelocityX));
+    }
 }
