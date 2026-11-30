@@ -6,7 +6,8 @@ using RandomDungeonFighter.CoreGameEngine.Spatial;
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>Per-body navigation over actual supported voxels. Legacy monsters do not travel stairs.</summary>
-internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,CelestialBodyState body)
+internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,CelestialBodyState body,
+    Action<SegmentAddress,SegmentAddress>? segmentChanged=null)
 {
     private int Size=>world.SegmentSize;
     internal static float Radius(MonsterInstance m)=>m.CollisionRadius>0?Math.Min(.49f,m.CollisionRadius):.35f;
@@ -44,6 +45,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             collision.IsBlocked(p,r,m)||Difference(p,player).LengthSquared()<(r+playerRadius)*(r+playerRadius));
         var before=m.Position;
         m.Position=sweep.Sweep(before,delta/length*Math.Min(length,speed*seconds),radius,false);
+        if(before.Segment!=m.Position.Segment)segmentChanged?.Invoke(before.Segment,m.Position.Segment);
         var travelled=Difference(m.Position,before).Length();
         if(travelled>.00001f)
         {
