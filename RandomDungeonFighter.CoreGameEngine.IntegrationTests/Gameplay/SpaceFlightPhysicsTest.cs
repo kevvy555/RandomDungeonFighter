@@ -45,4 +45,33 @@ public sealed class SpaceFlightPhysicsTest
             InputState.None,.1,6,64,Array.Empty<(Region,SphereRegionShape)>());
         Assert.That(capped.Velocity.X,Is.EqualTo(320).Within(1e-9));
     }
+    [Test]
+    public void FastFlightCannotSkipFirstBodyWhenEndpointLiesBeyondBothBodies()
+    {
+        var near=new SphereRegionShape(2,0,0,1);
+        var far=new SphereRegionShape(6,0,0,1);
+        var a=new Region(Guid.NewGuid(),"Near",RegionType.CelestialBody,near.BoundingBox,42,shape:near);
+        var b=new Region(Guid.NewGuid(),"Far",RegionType.CelestialBody,far.BoundingBox,42,shape:far);
+        var start=SpatialCoordinateMath.FromSegmentUnits(0,0,0,64);
+        var end=SpatialCoordinateMath.FromSegmentUnits(10,0,0,64);
+        var hit=SpaceFlightPhysics.FindFirstApproach(start,end,64,new[]{(b,far),(a,near)},.3,0);
+        Assert.That(hit,Is.Not.Null);
+        Assert.That(hit!.Value.Region.Id,Is.EqualTo(a.Id));
+        Assert.That(hit.Value.Fraction,Is.EqualTo(.07).Within(1e-9));
+    }
+
+    [Test]
+    public void GraceExcludesEarlierApproachAndMissesDoNotInventArrival()
+    {
+        var sphere=new SphereRegionShape(2,0,0,1);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,sphere.BoundingBox,42,shape:sphere);
+        var start=SpatialCoordinateMath.FromSegmentUnits(0,0,0,64);
+        var end=SpatialCoordinateMath.FromSegmentUnits(10,0,0,64);
+        Assert.That(SpaceFlightPhysics.FindFirstApproach(start,end,64,new[]{(region,sphere)},.3,.4),Is.Null);
+        var hit=SpaceFlightPhysics.FindFirstApproach(start,end,64,new[]{(region,sphere)},.3,.2);
+        Assert.That(hit!.Value.Fraction,Is.EqualTo(.2));
+        var above=SpatialCoordinateMath.FromSegmentUnits(0,2,0,64);
+        var aboveEnd=SpatialCoordinateMath.FromSegmentUnits(10,2,0,64);
+        Assert.That(SpaceFlightPhysics.FindFirstApproach(above,aboveEnd,64,new[]{(region,sphere)},.3,0),Is.Null);
+    }
 }
