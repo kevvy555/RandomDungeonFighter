@@ -28,7 +28,7 @@ public sealed class SaveGameScreen
         card.AddChild(_back);
         card.AddChild(_menu);
         card.AddChild(_status);
-        var timer = new Godot.Timer { Autostart = true, WaitTime = .05 };
+        var timer = new global::Godot.Timer { Autostart = true, WaitTime = .05 };
         Root.AddChild(timer);
         timer.Timeout += Poll;
     }
