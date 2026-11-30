@@ -223,11 +223,17 @@ public sealed class CharacterService
         if (character is null)
             return false;
 
+        if(!_containers.TryGetItemTree(item,out var tree))return false;
         var priorOwner=item.OwnerCharacterId;
         var wasOwned=character.OwnsItem(item.ItemId);
+        if(tree.Skip(1).Any(child=>character.OwnsItem(child.ItemId)||
+            child.OwnerCharacterId.HasValue&&child.OwnerCharacterId!=priorOwner))return false;
         item.OwnerCharacterId = character.Id;
         if (StoreItemForCurrentCharacter(item))
+        {
+            AdoptPickedUpTree(character,tree);
             return true;
+        }
 
         if (!character.TryHoldItem(item.ItemId))
         {
@@ -239,9 +245,19 @@ public sealed class CharacterService
             return false;
         }
 
-        character.AddOwnedItem(item.ItemId);
-        _itemStorage.StoreItem(item);
+        AdoptPickedUpTree(character,tree);
         return true;
+    }
+
+    private void AdoptPickedUpTree(Character character,IReadOnlyList<ItemInstance> tree)
+    {
+        foreach(var entry in tree)
+        {
+            character.AddOwnedItem(entry.ItemId);
+            entry.OwnerCharacterId=character.Id;
+            entry.WorldPresence=null;
+        }
+        _itemStorage.StoreItems(tree);
     }
 
     /// <summary>Release an ordinary owned item for physical placement without destroying its stored instance.</summary>
@@ -250,18 +266,23 @@ public sealed class CharacterService
         var character=_currentCharacter;
         var item=_itemStorage.GetItem(id);
         if(character is null||character.IsDead||item is null||!character.OwnsItem(id)||
-            character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==id))||
-            item.Parts.Values.Any(p=>p.Compartment is { Contents.Count: > 0 }))return false;
+            !_containers.TryGetItemTree(item,out var tree))return false;
+        var ids=tree.Select(entry=>entry.ItemId).ToHashSet();
+        if(tree.Any(entry=>!character.OwnsItem(entry.ItemId)||entry.OwnerCharacterId!=character.Id)||
+            character.BodyParts.Any(p=>p.WornItems.Any(w=>ids.Contains(w.ItemId))||
+                p.HeldItemId is { } held&&held!=id&&ids.Contains(held)))return false;
 
-        // Nested contents need an explicit container transfer rather than leaving a dangling parent reference.
         var contained=character.OwnedItemIds.Select(_itemStorage.GetItem).Where(i=>i is not null)
             .Any(i=>i!.Parts.Values.Any(p=>p.Compartment?.Contents.Contains(id)==true));
         if(contained&&!_containers.TryDetachFromCarriedCompartment(character,item))return false;
         while(character.TryReleaseItem(id)) { }
-        character.RemoveOwnedItem(id);
-        item.OwnerCharacterId=null;
-        item.WorldPresence=null;
-        _itemStorage.StoreItem(item);
+        foreach(var entry in tree)
+        {
+            character.RemoveOwnedItem(entry.ItemId);
+            entry.OwnerCharacterId=null;
+            entry.WorldPresence=null;
+        }
+        _itemStorage.StoreItems(tree);
         return true;
     }
 
