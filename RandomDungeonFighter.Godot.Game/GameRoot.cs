@@ -174,7 +174,7 @@ public partial class GameRoot : Node
             (hovered==debug.Root||debug.Root.IsAncestorOf(hovered));
         if(dungeonUiFocus||diagnosticHover||hovered is BaseButton||WorldInputBlocked||
             _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight)||
-            !Godot.Input.IsMouseButtonPressed(MouseButton.Left))_attackHeld=false;
+            !global::Godot.Input.IsMouseButtonPressed(MouseButton.Left))_attackHeld=false;
         DungeonInput.BeginFrame(dungeonUiFocus || diagnosticHover || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
         AssemblyInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.AssemblyCanvas);
         ProcessingInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.Processing);
@@ -302,7 +302,7 @@ public partial class GameRoot : Node
         var flow = Services.App.Flow;
         Routes.Register(GameFlowScreen.MainMenu, _ => MainMenuScreen.Create(flow,
             Services.Characters.CurrentCharacter is { IsDead: false } selected ? selected.Name : null, _saveBinding?.HasSave == true ? BeginResume : null,
-            () => _Notification(NotificationWMCloseRequest)));
+            () => _Notification((int)NotificationWMCloseRequest)));
         Routes.Register(GameFlowScreen.CharacterSelection, _ => new CharacterSelectionScreen(
             Services.CharacterSelection ?? throw new InvalidOperationException("Character definitions are unavailable."),
             flow.GoToMainMenu, CreateCharacterPreview).Root);
