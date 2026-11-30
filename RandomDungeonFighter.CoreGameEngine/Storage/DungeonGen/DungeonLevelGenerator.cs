@@ -26,6 +26,7 @@ public sealed class DungeonLevelGenerator
     private readonly CelestialBodyState _digState;
     private readonly SphereDungeonLayout _layout;
     private readonly SegmentAllocation _allocation;
+    private readonly PhysicalDungeonIsolation? _isolation;
     private readonly PlacementGrid _grid;
     private readonly SphereDungeonLayout.LevelInfo _level;
     private readonly int _dungeonIndex;
@@ -57,7 +58,7 @@ public sealed class DungeonLevelGenerator
         Random rng, CelestialBodyState digState, SphereDungeonLayout layout,
         SegmentAllocation allocation, SphereDungeonLayout.LevelInfo level,
         int dungeonIndex, int remainingLevels, long minAbsZ, long maxAbsZ,
-        int zDirection = 0)
+        int zDirection = 0, PhysicalDungeonIsolation? isolation = null)
     {
         _sphere = sphere;
         _config = config;
@@ -66,6 +67,7 @@ public sealed class DungeonLevelGenerator
         _digState = digState;
         _layout = layout;
         _allocation = allocation;
+        _isolation = isolation;
         _level = level;
         _dungeonIndex = dungeonIndex;
         _remainingLevels = remainingLevels;
@@ -382,7 +384,7 @@ public sealed class DungeonLevelGenerator
 
         if (_config.UseConnectedPhysicalStairs &&
             !StairGenerator.CanCarveConnectedStaircase(_sphere, _segSize, _allocation,
-                upperX, upperY, upperZ, lowerZ, job.CorridorWidth, downDirection))
+                upperX, upperY, upperZ, lowerZ, job.CorridorWidth, downDirection,_isolation))
         {
             // Keep the stair opportunity open for another generation job.
             // Do not create a child level with no physically connected route.
@@ -403,7 +405,7 @@ public sealed class DungeonLevelGenerator
         var childGen = new DungeonLevelGenerator(
             _sphere, _config, _segSize, _rng, _digState, _layout,
             _allocation, next, _dungeonIndex,
-            _remainingLevels - 1, _minAbsZ, _maxAbsZ, _zDirection);
+            _remainingLevels - 1, _minAbsZ, _maxAbsZ, _zDirection,_isolation);
         childGen.Generate(bottomX, bottomY, entranceDir, isSurfaceEntrance: false);
     }
 
@@ -1152,7 +1154,8 @@ public sealed class DungeonLevelGenerator
             for (var x=minX;x<=maxX;x++)
             {
                 var voxel=VoxelAddress.FromAbsolute(x,y,_level.AbsZ,_segSize);
-                if(!_allocation.IsSegmentAllocated(voxel.Segment)||
+                if(_isolation?.IsReserved(x,y,_level.AbsZ)==true||
+                   !_allocation.IsSegmentAllocated(voxel.Segment)||
                    !_sphere.ContainsVoxel(voxel.Segment,_segSize,voxel.X,voxel.Y,voxel.Z))
                     return false;
             }

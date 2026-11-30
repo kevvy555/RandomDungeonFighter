@@ -82,15 +82,16 @@ public static class SphereDungeonGenerator
         int dungeonLevelCount, long minAbsZ, long maxAbsZ, int effectiveSeed)
     {
         var normal = ComputeSurfaceEntryNormal(di, dungeonCount, effectiveSeed);
+        var isolation=config.UseConnectedPhysicalStairs?new PhysicalDungeonIsolation(digState):null;
         if (TryGenerateDungeonAtNormal(sphere,config,segSize,rng,digState,layout,allocation,
-            di,dungeonLevelCount,minAbsZ,maxAbsZ,normal)) return;
+            di,dungeonLevelCount,minAbsZ,maxAbsZ,normal,isolation)) return;
         if (!config.UseConnectedPhysicalStairs) return;
 
         // Keep the configured allocation budget. Try nearby allocated surface
         // directions instead of silently expanding it or publishing a dead entry.
         foreach (var alternative in AlternativeSurfaceNormals(sphere,segSize,allocation,normal))
             if (TryGenerateDungeonAtNormal(sphere,config,segSize,rng,digState,layout,allocation,
-                di,dungeonLevelCount,minAbsZ,maxAbsZ,alternative)) return;
+                di,dungeonLevelCount,minAbsZ,maxAbsZ,alternative,isolation)) return;
         RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log(
             $"[GEN] No connected physical entrance {di} fits the selected allocation.",
             RandomDungeonFighter.CoreGameEngine.Debugging.DebugLogSeverity.Warning);
@@ -99,7 +100,7 @@ public static class SphereDungeonGenerator
     private static bool TryGenerateDungeonAtNormal(
         SphereRegionShape sphere,SessionConfig config,int segSize,Random rng,
         CelestialBodyState digState,SphereDungeonLayout layout,SegmentAllocation allocation,
-        int di,int dungeonLevelCount,long minAbsZ,long maxAbsZ,SurfaceEntryNormal normal)
+        int di,int dungeonLevelCount,long minAbsZ,long maxAbsZ,SurfaceEntryNormal normal,PhysicalDungeonIsolation? isolation)
     {
         // Carve surface voxel markers (the visible entry on the sphere surface)
         if (!config.UseConnectedPhysicalStairs)
@@ -176,7 +177,7 @@ public static class SphereDungeonGenerator
         var remainingLevels = Math.Max(0, dungeonLevelCount - 1);
         var levelGen = new DungeonLevelGenerator(
             sphere, config, segSize, rng, digState, layout, allocation,
-            level0, di, remainingLevels, minAbsZ, maxAbsZ, zDirection);
+            level0, di, remainingLevels, minAbsZ, maxAbsZ, zDirection,isolation);
 
         if (config.UseConnectedPhysicalStairs)
         {
@@ -195,7 +196,7 @@ public static class SphereDungeonGenerator
                 return !route.Any(cell=>
                 {
                     var (cx,cy,cz)=cell.ToAbsolute(segSize);
-                    return digState.IsDug(cx,cy,cz);
+                    return isolation?.IsReserved(cx,cy,cz)==true;
                 });
             });
             if(digState.GetDungeonEntrance(di) is null)

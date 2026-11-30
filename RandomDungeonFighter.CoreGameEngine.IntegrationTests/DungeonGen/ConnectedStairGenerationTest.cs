@@ -117,6 +117,26 @@ public sealed class ConnectedStairGenerationTest
     }
 
     [Test]
+    public void StairPreflightCannotBreakIntoAnEarlierDungeonOrItsSeparatingWall()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,4);
+        var config=new SessionConfig(size,42,6);
+        var allocation=SegmentAllocation.Compute(sphere,config,size,new Random(42));
+        var state=new CelestialBodyState();
+        state.SetRoom(2,1,1);
+        var reserved=new PhysicalDungeonIsolation(state);
+        Assert.That(StairGenerator.CanCarveConnectedStaircase(sphere,size,allocation,
+            0,0,3,0,1,CardinalDirection.East),Is.True);
+        Assert.That(StairGenerator.CanCarveConnectedStaircase(sphere,size,allocation,
+            0,0,3,0,1,CardinalDirection.East,reserved),Is.False);
+        // Subsequent cells of the same dungeon are not part of the exclusion snapshot.
+        state.SetRoom(7,7,7);
+        Assert.That(reserved.IsReserved(7,7,7),Is.False);
+        Assert.That(reserved.IsReserved(2,1,1),Is.True);
+    }
+
+    [Test]
     public void PhysicalPreflightRejectsStairsThatLeaveTheSphere()
     {
         var sphere=new SphereRegionShape(0,0,0,4);

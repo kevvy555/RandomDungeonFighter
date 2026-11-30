@@ -23,7 +23,7 @@ public static class StairGenerator
     /// </summary>
     public static bool CanCarveConnectedStaircase(SphereRegionShape sphere,int size,
         SegmentAllocation allocation,long startX,long startY,long upperZ,long lowerZ,
-        int width,CardinalDirection direction)
+        int width,CardinalDirection direction,PhysicalDungeonIsolation? isolation=null)
     {
         if(upperZ<=lowerZ||width<=0||size<=0)return false;
         var (dx,dy)=RoomShapeGenerator.DirectionOffset(direction);
@@ -32,7 +32,7 @@ public static class StairGenerator
         var steps=upperZ-lowerZ;
         bool Fits(long x,long y,long z)
         {
-            if(!allocation.IsTileInAllocatedSegment(x,y,z,size))return false;
+            if(isolation?.IsReserved(x,y,z)==true||!allocation.IsTileInAllocatedSegment(x,y,z,size))return false;
             var cell=VoxelAddress.FromAbsolute(x,y,z,size);
             if(!sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z))return false;
             // The retained tread/pad carver uses the original Z-plane rule.
