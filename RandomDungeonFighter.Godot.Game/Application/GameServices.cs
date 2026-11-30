@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -60,7 +61,9 @@ public sealed class GameServices : IDisposable
         await App.InitializeAsync(cancellationToken);
         var settings = Settings.GetCached();
         Clock = new GameTimeService(settings.GameTimeSettings);
-        PhysicalFrame = new PhysicalSessionFrame(Clock, settings, Characters, Crafting.Derived, Catalog?.Definitions);
+        var population = Catalog is { } catalog
+            ? new PhysicalDungeonPopulation(catalog.Species, catalog.Definitions, Items, new EquipService()) : null;
+        PhysicalFrame = new PhysicalSessionFrame(Clock, settings, Characters, Crafting.Derived, Catalog?.Definitions, population);
         SaveGame = new GameSaveService(Characters, Catalog?.Storage, Catalog?.Document,
             saveSaveGame: Storage is { } storage ? storage.SaveSaveGameAsync : null,
             gameTimeService: Clock,

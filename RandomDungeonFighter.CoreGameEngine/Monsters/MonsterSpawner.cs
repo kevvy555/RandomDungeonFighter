@@ -59,7 +59,7 @@ public sealed class MonsterSpawner
         IReadOnlyList<SphereDungeonLayout.CorridorInfo> corridors,
         int depthLevel,
         IReadOnlyList<MonsterInstance> existingMonsters,
-        int? excludeRoomId = null)
+        int? excludeRoomId = null, Func<MonsterInstance, bool>? acceptPlacement = null)
     {
         var spawned = new List<MonsterInstance>();
 
@@ -114,6 +114,7 @@ public sealed class MonsterSpawner
                 if (!MonsterBudget.CanAfford(budget, spent, cost))
                     break;
 
+                if (acceptPlacement is not null && !acceptPlacement(monster)) continue;
                 monster.ResolveSurfaceHardness(_defs);
                 _weaponGen?.GenerateAndEquip(monster);
                 _armourGen?.GenerateAndEquip(monster, _speciesStore.GetSpecies(speciesId));
@@ -155,6 +156,7 @@ public sealed class MonsterSpawner
                 if (!MonsterBudget.CanAfford(budget, spent, cost))
                     break;
 
+                if (acceptPlacement is not null && !acceptPlacement(monster)) continue;
                 monster.ResolveSurfaceHardness(_defs);
                 _weaponGen?.GenerateAndEquip(monster);
                 _armourGen?.GenerateAndEquip(monster, _speciesStore.GetSpecies(speciesId));
@@ -307,7 +309,7 @@ public sealed class MonsterSpawner
     public MonsterInstance SpawnBoss(
         SphereDungeonLayout.RoomInfo bossRoom,
         int depthLevel,
-        string bossName)
+        string bossName, Func<MonsterInstance, bool>? acceptPlacement = null)
     {
         const string bossSpeciesId = "orc_boss";
         var speciesDef = _speciesStore.GetSpecies(bossSpeciesId);
@@ -376,6 +378,8 @@ public sealed class MonsterSpawner
         boss.CollisionRadius = ComputeCollisionRadiusFromBody(bodyParts, spawnProfile.CollisionRadius);
 
         boss.DungeonIndex = bossRoom.DungeonIndex;
+        if (acceptPlacement is not null && !acceptPlacement(boss))
+            throw new InvalidOperationException("No clear physical boss spawn position.");
         boss.ResolveSurfaceHardness(_defs);
         _weaponGen?.GenerateAndEquip(boss);
         _armourGen?.GenerateAndEquip(boss, speciesDef);

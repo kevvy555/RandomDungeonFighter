@@ -134,9 +134,9 @@ public sealed class MonsterService
     /// <param name="excludeRoomId">Optional room ID to exclude from spawning (e.g. boss room).</param>
     public void SpawnForLevel(IReadOnlyList<SphereDungeonLayout.RoomInfo> rooms,
         IReadOnlyList<SphereDungeonLayout.CorridorInfo> corridors, int depthLevel,
-        int? excludeRoomId = null)
+        int? excludeRoomId = null, Func<MonsterInstance, bool>? acceptPlacement = null)
     {
-        var spawned = _spawner.SpawnForLevel(rooms, corridors, depthLevel, _monsters, excludeRoomId);
+        var spawned = _spawner.SpawnForLevel(rooms, corridors, depthLevel, _monsters, excludeRoomId, acceptPlacement);
         foreach (var m in spawned)
         {
             _monsters.Add(m);
@@ -162,10 +162,10 @@ public sealed class MonsterService
     public MonsterInstance SpawnBossForScenario(
         DungeonScenario scenario,
         SphereDungeonLayout.RoomInfo bossRoom,
-        int depthLevel)
+        int depthLevel, Func<MonsterInstance, bool>? acceptPlacement = null)
     {
         var bossName = OrcNameGenerator.GenerateBossName(_rng, _usedBossNames);
-        var boss = _spawner.SpawnBoss(bossRoom, depthLevel, bossName);
+        var boss = _spawner.SpawnBoss(bossRoom, depthLevel, bossName, acceptPlacement);
 
         scenario.Objective.TargetMonsterId = boss.Id;
         scenario.Objective.DisplayText = $"Kill {bossName} in {scenario.DungeonName}";

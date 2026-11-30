@@ -11,7 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// <summary>Core frame owner for the continuous physical session. The host submits intent
 /// once; presentation never advances the clock or maintenance independently.</summary>
 public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings settings,
-    CharacterService characters, IDerivedStatsService derived, IDefinitionStore? definitions)
+    CharacterService characters, IDerivedStatsService derived, IDefinitionStore? definitions, PhysicalDungeonPopulation? population = null)
 {
     private readonly DeathTimerService _deathTimers = new();
     private readonly CorpseDecayService _decay = new(clock, settings);
@@ -51,6 +51,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         // Process the active physical body's existing entities, not legacy
         // projection-only actor coordinates. Population/AI and terminal death
         // transitions are still owned by their separate migration stories.
+        population?.EnsureCurrentLevel(controller);
         var body = controller.CurrentDigState;
         var living = new List<CreatureEntity>();
         if (character is not null && !character.IsDead) living.Add(character);
