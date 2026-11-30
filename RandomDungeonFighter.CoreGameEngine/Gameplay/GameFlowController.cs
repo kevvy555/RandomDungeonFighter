@@ -18,6 +18,7 @@ public sealed class GameFlowController
 
     public GameFlowState State => _state;
     public bool IsCraftingFromDungeon => _craftingReturn.Screen == GameFlowScreen.Dungeon;
+    public bool HasCraftingCharacter => _characterService.CurrentCharacter is { IsDead: false };
 
     public event Action<GameFlowState>? StateChanged;
 
