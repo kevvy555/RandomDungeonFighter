@@ -139,7 +139,7 @@ public sealed class InventoryScreen
             _selectedChunk=_chunkIds[(int)index];ShowSelection();
         };
         _tabs.TabChanged += _ => ShowSelection();
-        var timer = new Godot.Timer { Autostart = true, WaitTime = .05 };
+        var timer = new global::Godot.Timer { Autostart = true, WaitTime = .05 };
         Root.AddChild(timer);
         timer.Timeout += Poll;
         Refresh();
