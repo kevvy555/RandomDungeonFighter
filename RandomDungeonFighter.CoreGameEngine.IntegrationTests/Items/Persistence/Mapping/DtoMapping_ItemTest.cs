@@ -32,8 +32,8 @@ public sealed class DtoMapping_ItemTest
             PhysicalLifecycleState = LifecycleState.Damaged,
             ArmourCoverage = new() { new ArmourPartCoverage
             {
-                ItemPartId = part.PartId, BodyPartId = bodyPart, CoveragePercent = 75,
-                ThicknessAtPart = .02, Durability = .4, MaxDurability = 1
+                ItemPartId = part.PartId, BodyPartId = bodyPart, CoveragePercent = .75f,
+                ThicknessAtPart = .02f, Durability = .4f, MaxDurability = 1
             } }
         };
         item.Parts.Add(part.PartId, part);
@@ -50,6 +50,6 @@ public sealed class DtoMapping_ItemTest
         Assert.That(restoredPart.Compartment.CurrentVolume, Is.EqualTo(1));
         Assert.That(restoredPart.Compartment.CurrentWeight, Is.EqualTo(.1));
         Assert.That(restored.ArmourCoverage!.Single().BodyPartId, Is.EqualTo(bodyPart));
-        Assert.That(restored.ArmourCoverage.Single().Durability, Is.EqualTo(.4));
+        Assert.That(restored.ArmourCoverage.Single().Durability, Is.EqualTo(.4f));
     }
 }
