@@ -1,4 +1,6 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -39,6 +41,79 @@ public sealed class CharacterServiceTest
         Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await service.SetCurrentCharacterAsync(new Character { Id = EntityId.New(), Name = "New" }));
         Assert.That(service.CurrentCharacter, Is.SameAs(previous));
+    }
+
+    private static ItemInstance MakeItem(bool container = false)
+    {
+        var part = new ItemPartComponent(EntityId.New(), new("part"), new("mat_iron"), 50, 50,
+            Transform3D.Identity, new DurabilityState(1), new InstabilityState(0), .1, .1, .1, _ => 100);
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1.0"), EntityId.New(), part.PartId);
+        item.Parts.Add(part.PartId, part);
+        if (container) part.Compartment = new Compartment
+        {
+            SourcePartId = part.PartId, MaxVolume = 10, MaxWeight = 10
+        };
+        return item;
+    }
+
+    private static (CharacterService Service, Character Character, ItemInstance Bag, ItemInstance Child) Setup()
+    {
+        var store = new ItemStorageService();
+        var character = new Character { Id = EntityId.New() };
+        character.SetBodyParts(new[] { new BodyPartComponent(EntityId.New(), new("Hand"), BodyPartType.Hand, .1, .1, .1) });
+        var bag = MakeItem(true);
+        var child = MakeItem();
+        var compartment = bag.Parts[bag.RootPartId].Compartment!;
+        compartment.Contents.Add(child.ItemId);
+        compartment.CurrentVolume = 1;
+        compartment.CurrentWeight = .1;
+        store.StoreItems(new[] { bag, child });
+        var service = new CharacterService(new EmptyStore(), store);
+        service.SetCurrentCharacterLocal(character);
+        return (service, character, bag, child);
+    }
+
+    [Test]
+    public void LoadedContainerPickupDropAndRepickupTransferAllOwnership()
+    {
+        var (service, character, bag, child) = Setup();
+        Assert.That(service.TryStorePickedUpItem(bag), Is.True);
+        Assert.That(character.OwnsItem(bag.ItemId), Is.True);
+        Assert.That(character.OwnsItem(child.ItemId), Is.True);
+        Assert.That(child.OwnerCharacterId, Is.EqualTo(character.Id));
+        Assert.That(service.TryReleaseItemForDrop(bag.ItemId), Is.True);
+        Assert.That(character.OwnsItem(bag.ItemId), Is.False);
+        Assert.That(character.OwnsItem(child.ItemId), Is.False);
+        Assert.That(bag.OwnerCharacterId, Is.Null);
+        Assert.That(child.OwnerCharacterId, Is.Null);
+        Assert.That(bag.Parts[bag.RootPartId].Compartment!.Contents, Does.Contain(child.ItemId));
+        Assert.That(service.GetItem(child.ItemId), Is.SameAs(child));
+        Assert.That(service.TryStorePickedUpItem(bag), Is.True);
+        Assert.That(character.OwnsItem(child.ItemId), Is.True);
+    }
+
+    [Test]
+    public void FailedPickupLeavesEntireTreeUnowned()
+    {
+        var (service, character, bag, child) = Setup();
+        Assert.That(character.TryHoldItem(EntityId.New()), Is.True);
+        Assert.That(service.TryStorePickedUpItem(bag), Is.False);
+        Assert.That(character.OwnsItem(bag.ItemId), Is.False);
+        Assert.That(character.OwnsItem(child.ItemId), Is.False);
+        Assert.That(bag.OwnerCharacterId, Is.Null);
+        Assert.That(child.OwnerCharacterId, Is.Null);
+    }
+
+    [Test]
+    public void ForeignChildOwnerRejectsPickupBeforeChangingRoot()
+    {
+        var (service, character, bag, child) = Setup();
+        var foreign = EntityId.New();
+        child.OwnerCharacterId = foreign;
+        Assert.That(service.TryStorePickedUpItem(bag), Is.False);
+        Assert.That(bag.OwnerCharacterId, Is.Null);
+        Assert.That(child.OwnerCharacterId, Is.EqualTo(foreign));
+        Assert.That(character.OwnsItem(bag.ItemId), Is.False);
     }
 
     private sealed class SelectionStore : ICharacterStore
