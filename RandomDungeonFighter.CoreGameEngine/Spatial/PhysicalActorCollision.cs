@@ -60,8 +60,11 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     {
         var length = displacement.Length();
         if (!float.IsFinite(length) || length > 2000 || !double.IsFinite(strength)) throw new ArgumentOutOfRangeException(nameof(displacement));
+        if(!float.IsFinite(radius)||radius<=0)throw new ArgumentOutOfRangeException(nameof(radius));
         if (length == 0) return start;
-        var steps = (int)Math.Ceiling(length / .2f);
+        // Substeps smaller than the moving collision envelope prevent skipping small actors.
+        var steps = checked((int)Math.Ceiling(length / Math.Min(.2f,radius)));
+        if(steps>10000)throw new ArgumentOutOfRangeException(nameof(displacement));
         var delta = displacement / steps;
         var current = start;
         for (var i = 0; i < steps; i++)
@@ -116,6 +119,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             var ratio = moving is null?Math.Clamp(CollisionService.PushRatio(Math.Max(0,strength),Math.Max(0,actor.Strength)), 0, 1):.5f;
             var push = new Vector3(normal.X, normal.Y, 0) * overlap;
             var movedActor = terrain.Sweep(actor.Position, -push * ratio, actorRadius, false);
+            // A supported actor must not be pushed into an unsupported shaft or ledge.
+            if(HasGroundSupport(actor.Position,actorRadius)&&!HasGroundSupport(movedActor,actorRadius))return false;
             var movedPlayer = terrain.Sweep(player, push * (1 - ratio), radius, false);
             if (Overlaps(movedPlayer, radius, movedActor, actorRadius) ||
                 FixedPlayerBlocked(movedActor,actorRadius)||FixedPlayerBlocked(movedPlayer,radius)||
@@ -143,6 +148,9 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         accepted = player;
         return true;
     }
+
+    private bool HasGroundSupport(SpatialCoordinate p,float radius)=>
+        !terrain.CanOccupy(SpatialCoordinateMath.Translate(p,Size,0,0,-.025),radius);
 
     private Vector3 Difference(SpatialCoordinate a, SpatialCoordinate b)
     {
