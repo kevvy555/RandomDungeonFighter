@@ -37,6 +37,12 @@ public static class PhysicalCombatDrops
         {
             // A second functioning hand may still hold the same item.
             if(hit.Creature.BodyParts.Any(p=>!p.IsSevered&&!detached.Contains(p.ComponentId)&&p.HeldItemId==held))continue;
+            if(hit.Creature.TryTakeHeldBodyPart(held,out var carriedLimb)&&carriedLimb is not null)
+            {
+                if(!body.PlacedObjects.Any(o=>o.ObjectId==held.Value))
+                    body.PlacedObjects.Add(carriedLimb.ToPlaced(hit.Position));
+                continue;
+            }
             hit.Creature.RemoveOwnedItem(held);
             if(items.GetItem(held) is { } item)
             {
