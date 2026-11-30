@@ -27,10 +27,10 @@ public sealed class MaterialChunkPreview
         var world=new Node3D();viewport.AddChild(world);
         world.AddChild(_camera);world.AddChild(_mesh);
         world.AddChild(new DirectionalLight3D{RotationDegrees=new Vector3(-30,-30,0),LightEnergy=1.3f});
-        world.AddChild(new WorldEnvironment{Environment=new Godot.Environment
+        world.AddChild(new WorldEnvironment{Environment=new global::Godot.Environment
         {
-            BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.1f,.14f),
-            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.5f
+            BackgroundMode=global::Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.1f,.14f),
+            AmbientLightSource=global::Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.5f
         }});
         _mesh.MaterialOverride=_material;_mesh.Rotation=new Vector3(-.3f,.55f,0);
         _view.GuiInput+=Input;
