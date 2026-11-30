@@ -27,10 +27,18 @@ public sealed class SwingClipFactory : IAnimationClipFactory
 
     private readonly record struct SwingProfile(float Duration, float ArcDeg, float WindupRatio);
 
+    private static SwingProfile Profile(GripStyle grip) => Profiles.TryGetValue(grip,out var profile)
+        ?profile:Profiles[GripStyle.OneHandMedium];
+
+    public static (float Duration,float ImpactFraction) Timing(GripStyle grip)
+    {
+        var profile=Profile(grip);
+        return (profile.Duration,profile.WindupRatio+.20f);
+    }
+
     public AnimationClip Create(PortableCreatureAnimationContext ctx)
     {
-        if (!Profiles.TryGetValue(ctx.Grip, out var profile))
-            profile = Profiles[GripStyle.OneHandMedium]; // Fallback
+        var profile=Profile(ctx.Grip);
 
         var clip = new AnimationClip
         {
