@@ -37,15 +37,12 @@ public sealed class InventoryCommandHandler
         if (item == null)
             return new InventoryCommandResult(false, "Item not found in storage.");
 
-        var container = _containerService.FindBestContainer(character);
-        if (container == null)
-            return new InventoryCommandResult(false, "No available container found on character.");
+        if (!_containerService.TryStoreInCarriedCompartment(character,item))
+            return new InventoryCommandResult(false, "No container has enough volume and weight capacity.");
 
-        double remaining = container.MaxVolume - container.CurrentVolume;
-        if (remaining <= 0)
-            return new InventoryCommandResult(false, "Container cannot accept the item (capacity exceeded).");
-
-        container.Contents.Add(cmd.ItemId);
+        item.OwnerCharacterId=character.Id;
+        character.AddOwnedItem(item.ItemId);
+        _itemStorage.StoreItem(item);
         return new InventoryCommandResult(true, null);
     }
 
@@ -55,76 +52,31 @@ public sealed class InventoryCommandHandler
         if (character == null)
             return new InventoryCommandResult(false, "Character not found.");
 
-        // Search all containers on the character for the item
-        foreach (var bodyPart in character.BodyParts)
-        {
-            if (TryRemoveFromHeldOrWorn(bodyPart, cmd.ItemId))
-                return new InventoryCommandResult(true, null);
-        }
+        if (_itemStorage.GetItem(cmd.ItemId) is not { } item ||
+            !_containerService.TryDetachFromCarriedCompartment(character,item))
+            return new InventoryCommandResult(false, "Item not found in any carried container.");
 
-        return new InventoryCommandResult(false, "Item not found in any container on this character.");
+        character.RemoveOwnedItem(cmd.ItemId);
+        _itemStorage.RemoveItem(cmd.ItemId);
+        return new InventoryCommandResult(true,null);
     }
 
     public StoreItemCommandResult HandleStore(StoreItemCommand cmd)
     {
-        _itemStorage.StoreItem(cmd.Item);
-
         var character = _resolveCharacter(cmd.CharacterId);
         if (character == null)
+        {
+            _itemStorage.StoreItem(cmd.Item);
             return new StoreItemCommandResult(false, "Item stored but character not found.");
+        }
 
         cmd.Item.OwnerCharacterId = character.Id;
         character.AddOwnedItem(cmd.Item.ItemId);
-
-        var container = _containerService.FindBestContainer(character);
-        if (container == null)
-            return new StoreItemCommandResult(false, "Item stored but no container available on character.");
-
-        container.Contents.Add(cmd.Item.ItemId);
-        return new StoreItemCommandResult(true, null);
+        var stored=_containerService.TryStoreInCarriedCompartment(character,cmd.Item);
+        _itemStorage.StoreItem(cmd.Item);
+        return stored?new StoreItemCommandResult(true,null):
+            new StoreItemCommandResult(false,"Item stored but no container has sufficient capacity.");
     }
 
-    /// <summary>
-    /// Searches held and worn items on a body part for containers holding the target item,
-    /// and removes it from the first matching container.
-    /// </summary>
-    private bool TryRemoveFromHeldOrWorn(Physical.Components.BodyPartComponent bodyPart, EntityId itemId)
-    {
-        // Check held item's compartments
-        if (bodyPart.HeldItemId is not null)
-        {
-            if (TryRemoveFromItemCompartments(bodyPart.HeldItemId.Value, itemId))
-                return true;
-        }
 
-        // Check worn items' compartments
-        foreach (var worn in bodyPart.WornItems)
-        {
-            if (TryRemoveFromItemCompartments(worn.ItemId, itemId))
-                return true;
-        }
-
-        return false;
-    }
-
-    private bool TryRemoveFromItemCompartments(EntityId containerItemId, EntityId targetItemId)
-    {
-        var containerItem = _itemStorage.GetItem(containerItemId);
-        if (containerItem == null)
-            return false;
-
-        foreach (var (_, part) in containerItem.Parts)
-        {
-            if (part.Compartment == null)
-                continue;
-
-            if (part.Compartment.Contents.Remove(targetItemId))
-            {
-                _itemStorage.RemoveItem(targetItemId);
-                return true;
-            }
-        }
-
-        return false;
-    }
 }
