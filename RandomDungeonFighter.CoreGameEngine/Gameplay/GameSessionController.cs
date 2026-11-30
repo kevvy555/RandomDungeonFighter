@@ -143,6 +143,7 @@ public sealed class GameSessionController
     private const float JumpStrengthScale = 0.1f;        // extra tiles per Strength point above 10
 
     /// <summary>True when the player is currently sprinting.</summary>
+    public float PhysicalCollisionRadius=>_physicalMotion?.Radius??PhysicalActorCollision.Radius(World.Player.CollisionRadius);
     public bool IsPhysicalGrounded => _physicalMotion is { Context: not PhysicalMovementContext.Space, IsSupported: true };
     public bool IsRunning { get; private set; }
 
