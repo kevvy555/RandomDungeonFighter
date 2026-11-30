@@ -283,9 +283,10 @@
     "S49",
     "S53",
     "S54",
+    "S55",
     "S57"
   ],
-  "activeStory": "S55",
+  "activeStory": "S52",
   "testsExecuted": 0,
   "inProgressStories": [
     "S08",
@@ -304,7 +305,6 @@
     "S45",
     "S46",
     "S51",
-    "S55",
     "S56",
     "S58"
   ],
