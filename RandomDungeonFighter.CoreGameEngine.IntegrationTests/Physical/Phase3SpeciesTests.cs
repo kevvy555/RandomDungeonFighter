@@ -237,7 +237,7 @@ public class SpeciesDefinitionStoreTests
     }
 
     [Test]
-    public void SeedAll_RegistersAllFourSpecies()
+    public void SeedAll_RegistersAllSixSpecies()
     {
         var store = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(store);
@@ -246,6 +246,8 @@ public class SpeciesDefinitionStoreTests
         Assert.That(store.HasSpecies("elf"),   Is.True);
         Assert.That(store.HasSpecies("dwarf"), Is.True);
         Assert.That(store.HasSpecies("orc"),   Is.True);
+        Assert.That(store.HasSpecies("orc_boss"), Is.True);
+        Assert.That(store.HasSpecies("orc_spider"), Is.True);
     }
 
     [Test]
@@ -254,7 +256,8 @@ public class SpeciesDefinitionStoreTests
         var store = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(store);
 
-        Assert.That(store.AllSpecies.Count, Is.EqualTo(4));
+        Assert.That(store.AllSpecies.Select(s => s.SpeciesId), Is.EquivalentTo(new[]
+        { "human", "elf", "dwarf", "orc", "orc_boss", "orc_spider" }));
     }
 
     [Test]
