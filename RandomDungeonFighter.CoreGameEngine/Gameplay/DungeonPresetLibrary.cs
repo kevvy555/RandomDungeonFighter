@@ -7,7 +7,7 @@ public static class DungeonPresetLibrary
     public static DungeonPresetsDocument Edit(DungeonPresetsDocument current,DungeonGenerationPreset preset,bool replace)
     {
         ArgumentNullException.ThrowIfNull(current);ArgumentNullException.ThrowIfNull(preset);
-        var name=preset.Name.Trim();
+        var name=preset.Name?.Trim()??string.Empty;
         if(name.Length==0)throw new ArgumentException("Preset name is required.");
         var next=Copy(current);
         var index=next.Presets.FindIndex(p=>string.Equals(p.Name,name,StringComparison.OrdinalIgnoreCase));
