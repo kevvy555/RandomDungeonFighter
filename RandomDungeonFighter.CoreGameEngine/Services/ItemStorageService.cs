@@ -20,6 +20,8 @@ public sealed class ItemStorageService
     private readonly Dictionary<EntityId, ItemInstance> _items = new();
     private readonly IItemStore? _store;
     private bool _loaded;
+    private readonly object _writeGate = new();
+    private Task _pendingWrite = Task.CompletedTask;
 
     public ItemStorageService() : this(null) { }
 
@@ -165,16 +167,29 @@ public sealed class ItemStorageService
         PersistAsync();
     }
 
-    private void PersistAsync()
+    /// <summary>Wait for the latest complete item snapshot, reporting persistence errors to the caller.</summary>
+    public Task FlushToDiskAsync() => QueuePersist();
+
+    private void PersistAsync() => _ = QueuePersist();
+
+    private Task QueuePersist()
     {
         if (_store == null)
-            return;
-
-        var doc = new ItemsDocument
+            return Task.CompletedTask;
+        var doc = new ItemsDocument { Items = _items.Values.Select(i => i.ToDto()).ToList() };
+        lock(_writeGate)
         {
-            Items = _items.Values.Select(i => i.ToDto()).ToList()
-        };
+            _pendingWrite=WriteAfterAsync(_pendingWrite,doc);
+            return _pendingWrite;
+        }
+    }
 
-        _ = _store.SaveAsync(doc);
+    private async Task WriteAfterAsync(Task previous,ItemsDocument document)
+    {
+        // A later full snapshot can recover a failed earlier write. Serialize
+        // writes so an older snapshot can never overwrite the latest one.
+        try { await previous.ConfigureAwait(false); }
+        catch(Exception error) { System.Diagnostics.Debug.WriteLine($"Previous item save failed: {error}"); }
+        await _store!.SaveAsync(document).ConfigureAwait(false);
     }
 }
