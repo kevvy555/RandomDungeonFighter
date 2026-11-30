@@ -87,6 +87,7 @@ public sealed class GameSession
     /// can be reconstructed at the same position when the scene is re-entered.
     /// </summary>
     public ControllerSnapshot? LastControllerSnapshot { get; set; }
+    public Models.PhysicalRuntimeSave? SavedPhysicalRuntime {get;set;}
 
     /// <summary>
     /// Returns the <see cref="CelestialBodyState"/> for a given sphere region, or null if not tracked.
