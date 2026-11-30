@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -61,6 +62,8 @@ public sealed class PhysicalEquipmentDropsTest
         Assert.That(scrap.IsScrap,Is.True);
         Assert.That(first.Durability.Current01,Is.Zero);
         Assert.That(second.Durability.Current01,Is.EqualTo(1));
+        Assert.That(item.Parts.Keys,Is.EquivalentTo(new[]{second.PartId}));
+        Assert.That(item.RootPartId,Is.EqualTo(second.PartId));
         Assert.That(arm.WornItems,Is.Empty);
         Assert.That(torso.WornItems,Has.Count.EqualTo(1));
         Assert.That(item.PhysicalLifecycleState,Is.EqualTo(LifecycleState.Damaged));
@@ -91,5 +94,48 @@ public sealed class PhysicalEquipmentDropsTest
         Assert.That(hand.WornItems,Is.Empty);
         Assert.That(armour.PhysicalLifecycleState,Is.EqualTo(LifecycleState.Destroyed));
         Assert.That(creature.OwnedItemIds,Is.Empty);
+    }
+    [Test]
+    public void BrokenContainerComponentEjectsIntactNestedContentsBeforeScrap()
+    {
+        var creature=new Character{Id=EntityId.New()};
+        var arm=Body(BodyPartType.UpperArm);creature.SetBodyParts(new[]{arm});
+        var shell=Part();var childPart=Part();
+        var bag=Item(creature,shell);var child=Item(creature,childPart);
+        Wear(creature,arm,bag,shell,true);
+        child.Parts.Add(childPart.PartId,childPart);creature.AddOwnedItem(child.ItemId);
+        shell.Compartment=new Compartment{SourcePartId=shell.PartId,MaxVolume=10,MaxWeight=10};
+        shell.Compartment.Contents.Add(child.ItemId);
+        var storage=new ItemStorageService();storage.StoreItems(new[]{bag,child});
+        var world=new CelestialBodyState();
+        var hit=new PhysicalMeleeContact(creature,arm,VoxelAddress.FromAbsolute(-1,2,3,Size).Center,0);
+        PhysicalEquipmentDrops.ApplyArmourDamage(world,hit,new[]{bag.ItemId},
+            new[]{new ArmourBreakEntry{BrokenPartId=shell.PartId}},Size,42,storage,_=>1000);
+        Assert.That(world.PlacedObjects.Single().IsScrap,Is.True);
+        Assert.That(world.DroppedItems.Single().ItemId,Is.EqualTo(child.ItemId));
+        Assert.That(storage.GetItem(child.ItemId),Is.SameAs(child));
+        Assert.That(child.OwnerCharacterId,Is.Null);
+        Assert.That(shell.Compartment.Contents,Is.Empty);
+        Assert.That(creature.OwnedItemIds,Is.Empty);
+    }
+
+    [Test]
+    public void ForeignNestedOwnerRejectsWholeDropBeforeMutation()
+    {
+        var creature=new Character{Id=EntityId.New()};
+        var shell=Part();var bag=Item(creature,shell);
+        bag.Parts.Add(shell.PartId,shell);creature.AddOwnedItem(bag.ItemId);
+        var childPart=Part();var child=Item(creature,childPart);
+        child.OwnerCharacterId=EntityId.New();child.Parts.Add(childPart.PartId,childPart);
+        shell.Compartment=new Compartment{SourcePartId=shell.PartId};
+        shell.Compartment.Contents.Add(child.ItemId);
+        var storage=new ItemStorageService();storage.StoreItems(new[]{bag,child});
+        var world=new CelestialBodyState();
+        Assert.That(PhysicalEquipmentDrops.DropItemTree(world,creature,bag.ItemId,
+            VoxelAddress.FromAbsolute(-1,2,3,Size).Center,Size,storage),Is.False);
+        Assert.That(bag.OwnerCharacterId,Is.EqualTo(creature.Id));
+        Assert.That(creature.OwnsItem(bag.ItemId),Is.True);
+        Assert.That(shell.Compartment.Contents,Does.Contain(child.ItemId));
+        Assert.That(world.DroppedItems,Is.Empty);
     }
 }
