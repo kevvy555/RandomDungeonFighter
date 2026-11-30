@@ -135,6 +135,21 @@ public static class PhysicalSaveMapper
                 swing.Hands.Any(h=>!actor.BodyParts.Any(p=>p.ComponentId.Value==h)))
                 throw new InvalidDataException("Invalid saved action references.");
         }
+        if(runtime.Ai is { } ai)
+        {
+            if(!session.SphereDigStates.TryGetValue(ai.BodyId,out var state)||!float.IsFinite(ai.Accumulator)||ai.Accumulator<0||
+                ai.Accumulator>=Monsters.MonsterService.AiUpdateInterval||ai.Brains.Select(b=>b.ActorId).Distinct().Count()!=ai.Brains.Count)
+                throw new InvalidDataException("Invalid saved AI cadence.");
+            var size=session.Config.SegmentSizeTiles;
+            foreach(var brain in ai.Brains)
+                if(!state.Monsters.Any(m=>m.Id.Value==brain.ActorId&&m.IsActive&&!m.IsDead)||
+                    !float.IsFinite(brain.Repath)||!float.IsFinite(brain.Wander)||!float.IsFinite(brain.BlockedTime)||brain.BlockedTime<0||
+                    brain.Next<0||brain.Next>(brain.Path?.Length??0)||
+                    brain.LastKnown is { } last&&(!last.IsValid||SpatialCoordinateMath.Normalize(last,size)!=last)||
+                    brain.Path?.Any(cell=>cell.Segment==SegmentAddress.Invalid||(uint)cell.X>=(uint)size||
+                        (uint)cell.Y>=(uint)size||(uint)cell.Z>=(uint)size)==true)
+                    throw new InvalidDataException("Invalid saved AI path or target.");
+        }
         if(runtime.Kick is { } kick&&(kick.Creature!=player.Id.Value||!session.SphereDigStates.ContainsKey(kick.Body)||
             kick.Side is <0 or >1||!float.IsFinite(kick.Elapsed)||kick.Elapsed<0||kick.Elapsed>=LegKickClipFactory.DurationSeconds))
             throw new InvalidDataException("Invalid saved kick.");
