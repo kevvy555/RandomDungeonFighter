@@ -37,7 +37,7 @@ public sealed class DungeonPreviewPanel
         layout.AddChild(GameControls.Text("Left drag: orbit | Middle drag: pan | Wheel: zoom",13));
         layout.AddChild(_info);
         _planet.ItemSelected+=_=>SelectPlanet();_slice.Toggled+=_=>UpdateLayer();_z.ValueChanged+=_=>UpdateLayer();
-        var timer=new Godot.Timer{Autostart=true,WaitTime=.05};layout.AddChild(timer);timer.Timeout+=Poll;
+        var timer=new global::Godot.Timer{Autostart=true,WaitTime=.05};layout.AddChild(timer);timer.Timeout+=Poll;
     }
     private void Generate()
     {
