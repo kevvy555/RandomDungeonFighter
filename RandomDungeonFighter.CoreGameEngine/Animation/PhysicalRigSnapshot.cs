@@ -54,11 +54,11 @@ public sealed class PhysicalRigSnapshot
                 matrix*rootRotation*Matrix4x4.CreateTranslation(center);
             joints.Add(new(p,mapped,visible,mesh));
         }
-        if(!dead&&groundContact is not null&&!groundContact.IsAirborne)
+        if(dead||groundContact is not null&&!groundContact.IsAirborne)
         {
             var bottoms=new List<float>();
-            foreach(var j in joints.Where(j=>j.Visible&&j.Layout.Part.PartType==BodyPartType.Foot&&
-                groundContact.GetLegState(j.Layout.PoseIndex)==LegPlantState.Planted))
+            foreach(var j in joints.Where(j=>j.Visible&&(dead||j.Layout.Part.PartType==BodyPartType.Foot&&
+                groundContact!.GetLegState(j.Layout.PoseIndex)==LegPlantState.Planted)))
                 for(var x=-1;x<=1;x+=2)
                 for(var y=-1;y<=1;y+=2)
                 for(var z=-1;z<=1;z+=2)
