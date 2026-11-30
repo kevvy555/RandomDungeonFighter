@@ -75,3 +75,7 @@ Physical hinges remain fixed across side selection; paired leaves cover compleme
 
 ## Detached grip and contact adaptation (2026-11-30)
 Core resolves severance descendants using the same anatomical mapping as physical contact and presentation. A held item drops once when no surviving hand retains it; explicit severance wounds remain only on actual struck parts, preventing additional bleed effects on hidden descendants. Current branch membership supersedes stale sampled visibility after a hit in the same frame. Existing grip rules otherwise retained. Worn item and persistent held-limb pathways remain open; no new gameplay or retirement.
+
+## Physical inventory and containment adaptation (2026-11-30)
+
+Typed held-limb data uses the existing ownership ID and real anatomical hand, retains original measured mass, and serializes via existing placed-object DTO fields without a world position while carried. No synthetic weapon or second inventory authority. Drop samples nearby canonical positions and falls back to a clear origin, refuses blocked/duplicate placement, and remains static/nonblocking (no new falling physics or space-drop system). Actual carried compartments check litres and kilograms, counting loaded descendants in weight; bounded malformed ownership/containment transfers fail without silently discarding data. Related item records save together in the item snapshot, not an atomic transaction with world/character files. Remaining worn, nested equip, corpse and UI parity tracked; validation deferred under D10.
