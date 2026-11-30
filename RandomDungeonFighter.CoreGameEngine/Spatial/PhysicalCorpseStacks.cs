@@ -35,7 +35,7 @@ public static class PhysicalCorpseStacks
             .OrderBy(c=>c.DeathState?.DeathGameTime??0).ThenBy(c=>c.Id.Value).ToArray();
         var index=Array.IndexOf(stack,corpse);
         if(index<0||stack.Length<2)return corpse.Position;
-        var (x,y,z)=SpatialCoordinateMath.RelativeTo(corpse.Position,cell.Center,size);
+        var (_,_,z)=SpatialCoordinateMath.RelativeTo(corpse.Position,cell.Center,size);
         var step=Math.Min(.20,Math.Max(0,.46-z)/(stack.Length-1));
         return SpatialCoordinateMath.Translate(corpse.Position,size,0,0,index*step);
     }
@@ -43,11 +43,16 @@ public static class PhysicalCorpseStacks
     /// <summary>Two or more corpses block the occupied voxel. A ray may reach its
     /// intended corpse stack, but cannot pass through an intervening stack.</summary>
     public static bool BlocksRay(CelestialBodyState body,SpatialCoordinate from,SpatialCoordinate to,
+        int size,VoxelAddress? allowedTarget=null)=>
+        BlocksRay(BlockingCells(body,size),from,to,size,allowedTarget);
+
+    public static bool BlocksRay(IEnumerable<VoxelAddress> blockingCells,SpatialCoordinate from,SpatialCoordinate to,
         int size,VoxelAddress? allowedTarget=null)
     {
+        if(!from.IsValid||!to.IsValid)return true;
         var delta=PhysicalSight.Difference(to,from,size);
         var source=VoxelAddress.FromPosition(from,size);
-        foreach(var cell in BlockingCells(body,size))
+        foreach(var cell in blockingCells)
         {
             if(cell==source||cell==allowedTarget)continue;
             var origin=PhysicalSight.Difference(from,cell.Center,size);
