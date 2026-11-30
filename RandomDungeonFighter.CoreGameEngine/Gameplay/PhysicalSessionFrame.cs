@@ -28,6 +28,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private readonly PhysicalFootstepCadence _playerSteps=new();
     public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
     {
+        if(_soundCues.Count==0)return Array.Empty<PhysicalSoundCue>();
         var result=_soundCues.ToArray();_soundCues.Clear();return result;
     }
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
