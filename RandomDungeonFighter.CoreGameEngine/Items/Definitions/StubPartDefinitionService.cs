@@ -80,7 +80,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         private void LoadFromStorage()
         {
             var exists = System.IO.File.Exists(_storage.FilePath);
-            var loaded = _storage.Load();
+            var loaded = _storage.Load(requireValidDocument: _preserveAuthoredLibrary);
             _parts.Clear();
             _parts.AddRange(loaded);
 
