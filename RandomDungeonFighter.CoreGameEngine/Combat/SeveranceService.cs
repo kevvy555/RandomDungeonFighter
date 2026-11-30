@@ -42,6 +42,8 @@ public sealed class SeveranceService
         var survivedEntries = new List<WornItemSurvivedEntry>();
         var organsDestroyed = new List<OrganDestroyedEntry>();
 
+        var detachedWornItems = new List<WornItemEntry>(severedPart.WornItems);
+
         // Step 1: Detach worn items
         DetachWornItems(severedPart, scrapEntries, survivedEntries);
 
@@ -59,6 +61,7 @@ public sealed class SeveranceService
             SeveredPart = severedPart,
             OrgansDestroyed = organsDestroyed,
             WornItemsAsScrap = scrapEntries,
+            DetachedWornItems = detachedWornItems,
             SurvivingItems = survivedEntries,
             BleedRateApplied = bleedRate,
             CreatedPlacedObject = placedObject
