@@ -71,6 +71,21 @@ public sealed class PhysicalEquipmentDropsTest
     }
 
     [Test]
+    public void PartialCoverageDamageUpdatesPhysicalConditionWithoutScrap()
+    {
+        var owner=new Character();var torso=Body(BodyPartType.Torso);owner.SetBodyParts(new[]{torso});
+        var part=Part();var item=Item(owner,part);Wear(owner,torso,item,part,true);
+        item.ArmourCoverage!.Single().Durability=.4f;
+        var store=new ItemStorageService();store.StoreItem(item);
+        var body=new CelestialBodyState();
+        var hit=new PhysicalMeleeContact(owner,torso,VoxelAddress.FromAbsolute(0,2,3,Size).Center,0);
+        PhysicalEquipmentDrops.ApplyArmourDamage(body,hit,new[]{item.ItemId},Array.Empty<ArmourBreakEntry>(),Size,10,store,_=>1000);
+        Assert.That(part.Durability.Current01,Is.EqualTo(.4).Within(1e-6));
+        Assert.That(item.PhysicalLifecycleState,Is.EqualTo(LifecycleState.Damaged));
+        Assert.That(body.PlacedObjects,Is.Empty);
+    }
+
+    [Test]
     public void SeveranceRetainsNonArmourAndProcessesLostDescendantEquipment()
     {
         var creature=new Character{Id=EntityId.New()};
