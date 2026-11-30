@@ -409,12 +409,27 @@ public sealed class GameSessionController
         return _physicalExcavation.Hit(body,sphere,target,damage,resistance);
     }
 
+    public bool ApplyPhysicalKnockback(SpatialCoordinate source,float distance)
+    {
+        if(!IsPlaying||_physicalMotion is not { } motion||!motion.ApplyKnockback(source,distance))return false;
+        _multiplayer.UpdateLocalPlayer(motion.Position);
+        return true;
+    }
+
+    public StatModifierSet GetInjuryModifiers(Physical.CreatureEntity creature)
+    {
+        if(_injuryEffectService is null||_injuryDefService is null)return StatModifierSet.None;
+        var id=string.IsNullOrEmpty(creature.SpeciesId)?"generic":creature.SpeciesId;
+        return _injuryEffectService.ComputeEffects(creature,_injuryDefService.GetDefinition(id));
+    }
+
     public void UpdatePhysical(InputState input,int verticalDirection,float seconds)
     {
         if (!IsPlaying) return;
         if (!float.IsFinite(seconds)||seconds<0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
         var motion=_physicalMotion??throw new InvalidOperationException("Physical movement is not enabled.");
+        if(_characterService?.GetCurrentCharacter() is {IsDead:true}){EffectiveSpeedTilesPerSecond=0;IsRunning=false;return;}
         UpdateFacing(input,seconds);
         if (verticalDirection!=0)
             motion.AdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
@@ -430,6 +445,8 @@ public sealed class GameSessionController
             return;
         }
 
+        var injury=_characterService?.GetCurrentCharacter() is { } actor?GetInjuryModifiers(actor):StatModifierSet.None;
+        if(injury.SpecialEffects.Contains("CannotWalk"))input=InputState.None;
         var isMoving=input.Up||input.Down||input.StrafeLeft||input.StrafeRight;
         IsRunning=input.Run&&isMoving&&!IsExhausted&&!IsJumping;
         if (!IsJumping&&input.Jump&&isMoving&&!IsExhausted&&motion.IsSupported)
@@ -3790,7 +3807,7 @@ public sealed class GameSessionController
     private double GetPlayerStrength()
     {
         var character = _characterService?.GetCurrentCharacter();
-        return character?.Strength ?? 10.0;
+        return character is null?10.0:character.Strength*GetInjuryModifiers(character).StrengthMultiplier;
     }
 
     /// <summary>
