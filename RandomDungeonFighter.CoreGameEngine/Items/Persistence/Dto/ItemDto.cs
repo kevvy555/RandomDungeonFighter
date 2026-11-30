@@ -9,6 +9,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string DefinitionVersion { get; set; } = string.Empty;
 
         public string ItemId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
         public string RootPartId { get; set; } = string.Empty;
 
         public List<PartDto> Parts { get; set; } = new();
