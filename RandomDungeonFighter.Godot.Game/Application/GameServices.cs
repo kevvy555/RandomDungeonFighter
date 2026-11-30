@@ -26,7 +26,7 @@ public sealed class GameServices : IDisposable
         CharacterStore = characters ?? throw new ArgumentNullException(nameof(characters));
         Characters = new CharacterService(CharacterStore, Items, catalog is null?null:
             id=>catalog.Definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0,
-            catalog?.Definitions,catalog?.Species);
+            catalog?.Definitions,catalog?.SpeciesDefinitions);
         if (catalog is not null)
             CharacterSelection = new CharacterSelectionController(characters, Characters, catalog.Definitions, catalog.Species);
         App = new GameAppController(Characters, Settings);
