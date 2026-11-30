@@ -29,6 +29,12 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private Random _random=new(0);
     private Vector3? _request;
     private readonly List<PhysicalSoundCue> _soundCues=new();
+    private readonly List<PhysicalCombatFeedback> _feedback=new();
+    public IReadOnlyList<PhysicalCombatFeedback> DrainFeedback()
+    {
+        if(_feedback.Count==0)return Array.Empty<PhysicalCombatFeedback>();
+        var result=_feedback.ToArray();_feedback.Clear();return result;
+    }
     public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
     {
         if(_soundCues.Count==0)return Array.Empty<PhysicalSoundCue>();
@@ -41,7 +47,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
 
     public void Reset(int seed)
     {
-        _swings.Clear();_poses.Clear();_soundCues.Clear();_request=null;_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
+        _swings.Clear();_poses.Clear();_soundCues.Clear();_feedback.Clear();_request=null;_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
     }
 
     public void RequestPlayerAttack(Vector3 direction)
@@ -134,6 +140,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         {
             LastAction=_environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,_random.Next(),gameSeconds,out var sound);
             if(sound is { } cue)_soundCues.Add(new(cue));
+            _feedback.Add(new(LastAction,sound==GameSoundId.WeaponMiss?PhysicalFeedbackKind.Miss:PhysicalFeedbackKind.Information));
             return;
         }
         if(monster is null&&built is not null)
@@ -144,22 +151,33 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         }
         if(contact is not { } hit||monster is not null&&hit.Creature!=player)
         {
-            _soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));return;
+            _soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));
+            _feedback.Add(new("Miss!",PhysicalFeedbackKind.Miss,monster?.Position));return;
         }
         if(!hit.Creature.IsDead&&_random.NextDouble()>Math.Clamp(HitChanceCalculator.Compute(attacker.Strength,
             attacker.Dexterity,hit.Creature.Dexterity,attacker.BloodStrengthMultiplier,built?.DerivedStats.HandlingDemand??0)-hit.Part.AimedStrikePenalty,.05,.95))
-        {if(monster is null)LastAction="Miss";_soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));return;}
+        {if(monster is null)LastAction="Miss";_soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));_feedback.Add(new("Miss!",PhysicalFeedbackKind.Miss,hit.Position));return;}
         var attack=built?.Attack??new AttackDefinition{RawDamage=attacker.BaseDamage*attacker.BloodStrengthMultiplier,
             StrikeIntensity=attacker.BloodStrengthMultiplier,WeaponSurfaceHardness=attacker.SurfaceHardness,WeaponType=WeaponType.Blunt};
         var wasCorpse=hit.Creature.IsCorpseAttackable;
         var damageApplied=false;
+        double dealt=0;
         var report=combat.ResolveCombat(new CombatTarget{Target=hit.Creature,Attack=attack,ForcedHitLocation=hit.Part},
             CombatSource.FromCreature(attacker.Id,attacker.Name),species.GetDefinition(hit.Creature.SpeciesId),
-            built?.WeaponId,built?.ContactPartId,r=>{damageApplied=r.DamageAfterArmour>0;if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
+            built?.WeaponId,built?.ContactPartId,r=>{dealt=r.DamageAfterArmour;damageApplied=dealt>0;if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
         _soundCues.Add(new(GameSoundId.WeaponHit,hit.Position));
         if(!wasCorpse&&damageApplied)_soundCues.Add(new(monster is null?GameSoundId.MonsterDamage:GameSoundId.PlayerDamage,
             monster is null?hit.Position:null));
-        if(report is not null)PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds);
+        var message=wasCorpse?(!hit.Creature.IsActive?"Corpse destroyed!":$"Hit corpse! -{dealt:F0}"):
+            monster is null?$"Hit! -{dealt:F0}":$"-{dealt:F0}";
+        _feedback.Add(new(message,monster is null?PhysicalFeedbackKind.Hit:PhysicalFeedbackKind.Damage,
+            monster is null?hit.Position:null));
+        if(report is not null)
+        {
+            PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds);
+            _feedback.Add(new($"{report.SeveredPart.PartType} severed!",PhysicalFeedbackKind.Severance,
+                monster is null?hit.Position:null));
+        }
         if(hit.Creature is MonsterInstance target&&!wasCorpse){target.WasRecentlyHit=true;target.AttackCooldownRemaining=Math.Max(.15f,target.AttackCooldownRemaining);}
         if(monster is null)LastAction=$"Hit {hit.Creature.Name}: {hit.Part.PartType}";
     }
