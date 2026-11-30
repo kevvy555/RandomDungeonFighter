@@ -14,11 +14,11 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
     public GameSessionController? Controller { get; private set; }
     public PhysicalWorldBinding? PhysicalWorld { get; private set; }
 
-    public SessionConfig StartCelestialSession(GenerationController generation, EntityId characterId, int seed)
+    public SessionConfig StartCelestialSession(GenerationController generation, EntityId characterId, int seed, bool startInDungeon = false)
     {
         ArgumentNullException.ThrowIfNull(generation);
         Suspend();
-        return generation.StartSessionOnCelestialBody(characterId, seed, connectedPhysicalStairs: true);
+        return generation.StartSessionOnCelestialBody(characterId, seed, connectedPhysicalStairs: true, startInDungeon: startInDungeon);
     }
 
     public GameSessionController AttachCurrent(
@@ -27,6 +27,8 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
     {
         var session = GameSessionStore.Current
             ?? throw new InvalidOperationException("No active dungeon session.");
+        if (!session.IsPhysicalOnly)
+            throw new NotSupportedException("Godot requires a new continuous physical session.");
         if (Controller is { } existing && ReferenceEquals(existing.Session, session))
             return existing;
 
@@ -38,10 +40,8 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
             controller.RestoreSnapshot(snapshot);
         }
 
-        // The new physical world is attached only when the canonical session has a
-        // universal grid. A legacy planar save is not silently converted here.
-        if (controller.Spatial is not null)
-            PhysicalWorld = new PhysicalWorldBinding(controller);
+        // Godot never attaches the retained legacy planar simulation.
+        PhysicalWorld = new PhysicalWorldBinding(controller);
         Controller = controller;
         session.LastControllerSnapshot = null;
         return controller;
