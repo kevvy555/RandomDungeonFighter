@@ -21,6 +21,7 @@ public sealed class CharacterService
     private readonly ICharacterStore _store;
     private readonly ItemStorageService _itemStorage;
     private readonly CommandDispatcher _dispatcher;
+    private readonly ContainerService _containers;
     private Character? _currentCharacter;
     private readonly Func<DefinitionId,double>? _density;
 
@@ -34,8 +35,8 @@ public sealed class CharacterService
         _itemStorage = itemStorage;
         _density = density;
 
-        var containerService = new ContainerService(itemStorage);
-        var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, containerService);
+        _containers = new ContainerService(itemStorage, density);
+        var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, _containers);
         var equipmentHandler = new EquipmentCommandHandler(ResolveCharacter);
 
         _dispatcher = new CommandDispatcher();
@@ -239,6 +240,27 @@ public sealed class CharacterService
         }
 
         character.AddOwnedItem(item.ItemId);
+        _itemStorage.StoreItem(item);
+        return true;
+    }
+
+    /// <summary>Release an ordinary owned item for physical placement without destroying its stored instance.</summary>
+    public bool TryReleaseItemForDrop(EntityId id)
+    {
+        var character=_currentCharacter;
+        var item=_itemStorage.GetItem(id);
+        if(character is null||character.IsDead||item is null||!character.OwnsItem(id)||
+            character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==id))||
+            item.Parts.Values.Any(p=>p.Compartment is { Contents.Count: > 0 }))return false;
+
+        // Nested contents need an explicit container transfer rather than leaving a dangling parent reference.
+        var contained=character.OwnedItemIds.Select(_itemStorage.GetItem).Where(i=>i is not null)
+            .Any(i=>i!.Parts.Values.Any(p=>p.Compartment?.Contents.Contains(id)==true));
+        if(contained&&!_containers.TryDetachFromCarriedCompartment(character,item))return false;
+        while(character.TryReleaseItem(id)) { }
+        character.RemoveOwnedItem(id);
+        item.OwnerCharacterId=null;
+        item.WorldPresence=null;
         _itemStorage.StoreItem(item);
         return true;
     }
