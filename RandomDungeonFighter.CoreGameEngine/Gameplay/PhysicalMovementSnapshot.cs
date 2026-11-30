@@ -6,4 +6,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// Disk persistence is mapped by the save migration; legacy snapshot fields remain readable.</summary>
 public sealed record PhysicalMovementSnapshot(
     SpatialCoordinate Position,PhysicalMovementContext Context,Guid? BodyId,
-    double VelocityX,double VelocityY,double VelocityZ,float FacingAngle,double ReentryGraceSeconds);
+    double VelocityX,double VelocityY,double VelocityZ,float FacingAngle,double ReentryGraceSeconds)
+{
+    public float FallSpeed {get;init;}
+    public PhysicalJumpSnapshot? Jump {get;init;}
+}
+
+public sealed record PhysicalJumpSnapshot(float Elapsed,float Duration,float Height,float Facing,InputState Input);
