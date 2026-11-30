@@ -3,12 +3,10 @@ using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
-/// <summary>Session-scoped damage accumulator for physical mining; canonical body geometry owns broken voxels.</summary>
+/// <summary>Physical mining; canonical body geometry owns both partial damage and excavation.</summary>
 public sealed class PhysicalExcavation(WorldVolumeQueries world)
 {
-    private readonly Dictionary<(Guid,VoxelAddress),(double Current,double Maximum)> _damage=new();
-
-    public MineVoxelResult Hit(Guid bodyId,CelestialBodyState body,SphereRegionShape sphere,
+    public MineVoxelResult Hit(CelestialBodyState body,SphereRegionShape sphere,
         VoxelAddress target,double damage,double resistance)
     {
         if(!double.IsFinite(damage)||damage<=0||!double.IsFinite(resistance)||resistance<=0)
@@ -20,23 +18,22 @@ public sealed class PhysicalExcavation(WorldVolumeQueries world)
         if(body.IsDug(x,y,z))return default;
         var material=body.HasMaterialId(x,y,z)?body.GetMaterialId(x,y,z):
             body.MaterialProfile is { } profile?MaterialResolver.Resolve(profile,sphere,size,x,y,z):default;
-        var key=(bodyId,target);
-        var hp=_damage.TryGetValue(key,out var previous)?previous:(Current:resistance,Maximum:resistance);
-        var dealt=Math.Min(damage,hp.Current);
-        var remaining=hp.Current-dealt;
+        var hp=body.Geometry.PartialDamage.TryGetValue((x,y,z),out var previous)?previous:new VoxelDamageState(resistance,resistance);
+        var dealt=Math.Min(damage,hp.Remaining);
+        var remaining=hp.Remaining-dealt;
         // Preserve the existing mining volume convention, including partial yields per hit.
         var removed=dealt/hp.Maximum*Math.Pow(1d/size,3);
         if(remaining>0)
-            _damage[key]=(remaining,hp.Maximum);
+            body.Geometry.SetPartialDamage(x,y,z,new VoxelDamageState(remaining,hp.Maximum));
         else
         {
-            _damage.Remove(key);
             body.SetDug(x,y,z);
             body.RemoveMaterialId(x,y,z);
         }
         return new(true,material,x,y,z,remaining<=0,remaining,removed);
     }
 
-    public double RemainingFraction(Guid bodyId,VoxelAddress target)
-        =>_damage.TryGetValue((bodyId,target),out var hp)?hp.Current/hp.Maximum:1;
+    public double RemainingFraction(CelestialBodyState body,VoxelAddress target)
+        =>body.IsDug(target.ToAbsolute(world.SegmentSize).X,target.ToAbsolute(world.SegmentSize).Y,target.ToAbsolute(world.SegmentSize).Z)?0:
+            body.Geometry.PartialDamage.TryGetValue(target.ToAbsolute(world.SegmentSize),out var hp)?hp.Remaining/hp.Maximum:1;
 }
