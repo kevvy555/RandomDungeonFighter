@@ -95,6 +95,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         }
 
         var character = characters.GetCurrentCharacter();
+        var playerWasAlive=character is {IsDead:false};
         if (character is not null)
             CharacterCarryState.Refresh(character, characters.GetItem, derived, definitions);
 
@@ -129,6 +130,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             living.AddRange(body.Monsters.Where(m => m.UsesPhysicalPosition && !m.IsDead));
         _maintenance.CompleteFrame(clock, _deathTimers, _decay, _scrap, living,
             body?.DeadMonsters.Where(m => m.UsesPhysicalPosition), body);
+        if(playerWasAlive&&character is {IsDead:true})
+            PhysicalMonsterLifecycle.StampDeath(character,clock.TotalGameSeconds,after.FacingAngle);
         if(body is not null && _lifecycle is not null)
             _lifecycle.CompleteDeaths(body,new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,
                 controller.Session.CreateVolume),character,clock.TotalGameSeconds,_rewards);
