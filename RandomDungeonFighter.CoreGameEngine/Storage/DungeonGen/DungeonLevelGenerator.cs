@@ -358,9 +358,7 @@ public sealed class DungeonLevelGenerator
 
         if (nextLevel == null) return;
 
-        _stairPlaced = true;
         var next = nextLevel.Value;
-        _layout.Levels.Add(next);
 
         // Carve the staircase between this level and the next
         var upperZ = Math.Max(_level.AbsZ, next.AbsZ);
@@ -375,6 +373,17 @@ public sealed class DungeonLevelGenerator
         var upperY = ascending ? bottomY : job.AbsY;
         var downDirection = ascending ? PlacementGrid.Opposite(job.Direction) : job.Direction;
 
+        if (_config.UseConnectedPhysicalStairs &&
+            !StairGenerator.CanCarveConnectedStaircase(_sphere, _segSize, _allocation,
+                upperX, upperY, upperZ, lowerZ, job.CorridorWidth, downDirection))
+        {
+            // Keep the stair opportunity open for another generation job.
+            // Do not create a child level with no physically connected route.
+            return;
+        }
+
+        _stairPlaced = true;
+        _layout.Levels.Add(next);
         StairGenerator.CarveStaircase(
             _sphere, _segSize, _digState, _allocation,
             upperX, upperY, upperZ, lowerZ,
