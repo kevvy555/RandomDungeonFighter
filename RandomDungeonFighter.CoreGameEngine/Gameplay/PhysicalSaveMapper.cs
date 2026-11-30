@@ -176,6 +176,8 @@ public static class PhysicalSaveMapper
         if(session.SavedPhysicalRuntime is not { } runtime)return;
         if(!float.IsFinite(runtime.PlayerCooldown)||runtime.PlayerCooldown<0)
             throw new InvalidDataException("Invalid saved cooldown.");
+        if(runtime.ScrapCleanupDays.Any(p=>p.Value<0||!session.SphereDigStates.ContainsKey(p.Key)))
+            throw new InvalidDataException("Invalid saved cleanup cadence.");
         var actions=new HashSet<Guid>();var actors=new HashSet<Guid>();
         foreach(var swing in runtime.Swings)
         {
