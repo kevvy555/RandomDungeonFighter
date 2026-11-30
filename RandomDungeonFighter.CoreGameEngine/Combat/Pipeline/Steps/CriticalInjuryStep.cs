@@ -22,14 +22,16 @@ public sealed class CriticalInjuryStep : IPipelineStep
 
     public void Execute(PipelineContext context, DamageReport report)
     {
+        var existing=context.Target.DeathState?.ActiveTimers.ToHashSet()??new HashSet<DeathTimer>();
+        var wasDead=context.Target.IsDead;
         var speciesDef = _speciesDefinitionService.GetDefinition(context.Target.SpeciesId);
         _criticalInjuryService.CheckDeathConditions(context.Target, speciesDef);
-        report.IsLethal = context.Target.IsDead;
+        report.IsLethal = !wasDead&&context.Target.IsDead;
 
         if (context.Target.DeathState?.ActiveTimers is { Count: > 0 } timers)
         {
             foreach (var timer in timers)
-                report.DeathTimersStarted.Add(timer);
+                if(!existing.Contains(timer))report.DeathTimersStarted.Add(timer);
         }
     }
 }
