@@ -33,7 +33,7 @@ public sealed class PhysicalAssemblyDraft
         IItemAssemblyService assembly,IAssemblyQueryService queries,IValidationService validation)
     {
         _character=character;_defs=defs;_fabrication=fabrication;_assembly=assembly;_queries=queries;_validation=validation;
-        _snap=new(queries);_context=new(GameMode.PvE,defs.DefinitionVersion,defs.Limits,ValidationScope.Assembly);
+        _snap=new(queries);_context=new(GameMode.PvE,defs.DefinitionVersion,defs.Limits,ValidationScope.Assembly,defs);
         Item=new(new SchemaVersion(1),defs.DefinitionVersion,EntityId.New(),new EntityId(Guid.Empty));
     }
 
@@ -180,11 +180,20 @@ public sealed class PhysicalAssemblyDraft
             if(!_defs.TryGetPart(p.DefinitionId,out var def)||!_reservations.TryGetValue(p.PartId,out var reservation)||
                reservation.Material!=p.MaterialId||Math.Abs(reservation.Mass-MaterialCost(def))>.000001)
                 throw new InvalidOperationException("A part definition or material changed; rebuild that part.");
+            if(p.Width!=def.DefaultWidth||p.Height!=def.DefaultHeight||p.Depth!=def.DefaultDepth||
+                (def.AllowedMaterialCategories is { } allowed&&!allowed.Contains(_defs.GetMaterial(p.MaterialId).Category)))
+                throw new InvalidOperationException("Part dimensions or material restrictions changed; rebuild that part.");
             CheckTransform(p.Transform);
         }
         foreach(var r in _reservations.Values.GroupBy(r=>r.Material))
             if(_character.GetChunksByMaterial(r.Key).Sum(c=>c.Mass)+.000001<r.Sum(x=>x.Mass))
                 throw new InvalidOperationException("Reserved material is no longer available.");
+        foreach(var edge in Item.Connections)
+        {
+            if(!Item.Parts.TryGetValue(edge.ChildPartId,out var child)||!_defs.TryGetPart(child.DefinitionId,out var def)||
+                !def.Anchors.Any(a=>a.Kind==edge.AnchorKind))
+                throw new InvalidOperationException("Connection child anchor is missing.");
+        }
         var validation=_validation.ValidateItemGraph(Item,_context);
         if(!validation.IsValid)throw new InvalidOperationException(Message(validation));
     }
