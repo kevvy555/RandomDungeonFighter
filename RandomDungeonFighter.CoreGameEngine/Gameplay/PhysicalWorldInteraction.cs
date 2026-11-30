@@ -66,6 +66,45 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         return "Nothing within reach";
     }
 
+    public (bool Success,string Message) DropHeldBodyPart(GameSessionController controller,EntityId id)
+    {
+        var player=characters.GetCurrentCharacter();
+        var body=controller.CurrentDigState;
+        var view=controller.GetPhysicalPlayerView();
+        if(player is null||player.IsDead||body is null||view.BodyId is null||
+            view.Context is not (PhysicalMovementContext.Surface or PhysicalMovementContext.Underground))
+            return (false,"No physical location for dropping an item");
+        if(!player.HeldBodyParts.TryGetValue(id,out var limb))return (false,"Limb is no longer carried");
+        var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
+        var direction=new Vector3(MathF.Cos(view.FacingAngle),MathF.Sin(view.FacingAngle),0);
+        var location=view.Context==PhysicalMovementContext.Surface?PlacedLocationContext.Surface:PlacedLocationContext.Dungeon;
+        if(!TryFindDropPosition(world,body,view.Position,direction,limb.Width,limb.Height,limb.Depth,out var position))
+            return (false,"No clear space to drop limb");
+        if(body.PlacedObjects.Any(o=>o.ObjectId==id.Value))return (false,"Limb already exists in world");
+        if(!player.TryTakeHeldBodyPart(id,out _))return (false,"Limb is no longer carried");
+        body.PlacedObjects.Add(limb.ToPlaced(position,location));
+        return (true,"Dropped "+limb.DisplayName);
+    }
+
+    public static bool TryFindDropPosition(WorldVolumeQueries world,CelestialBodyState body,
+        SpatialCoordinate origin,Vector3 direction,double width,double height,double depth,out SpatialCoordinate position)
+    {
+        position=SpatialCoordinate.None;
+        if(!origin.IsValid||!float.IsFinite(direction.LengthSquared())||direction.LengthSquared()<.00001f)return false;
+        direction=Vector3.Normalize(direction);
+        var extent=PhysicalObjectBox.FromDimensions(origin,width,height,depth).Size;
+        foreach(var distance in new[]{.75f,.5f,0f})
+        {
+            var candidate=SpatialCoordinateMath.Translate(origin,world.SegmentSize,direction.X*distance,direction.Y*distance,direction.Z*distance);
+            var min=SpatialCoordinateMath.Translate(candidate,world.SegmentSize,-extent.X/2,-extent.Y/2,-extent.Z/2);
+            if(!world.HasClearance(min,extent.X,extent.Y,extent.Z)||
+                !PhysicalSight.IsClear(world,body.Doors,origin,candidate)||
+                PhysicalDoorCollision.IsBlocked(body.Doors,candidate,Math.Max(extent.X,Math.Max(extent.Y,extent.Z))/2,world.SegmentSize))continue;
+            position=candidate;return true;
+        }
+        return false;
+    }
+
     private static bool TryTarget(WorldVolumeQueries world,CelestialBodyState body,SpatialCoordinate origin,
         Vector3 direction,Target target,float reach,out float distance)
     {
