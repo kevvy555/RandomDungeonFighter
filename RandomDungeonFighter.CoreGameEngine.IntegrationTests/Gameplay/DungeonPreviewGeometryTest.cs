@@ -30,4 +30,26 @@ public sealed class DungeonPreviewGeometryTest
         var planet=new DungeonPreviewData.PlanetPreview("Empty",new SphereRegionShape(0,0,0,1),new CelestialBodyState(),new SphereDungeonLayout());
         Assert.That(DungeonPreviewGeometry.Build(planet,8),Is.Empty);
     }
+
+    [Test]
+    public void PreviewAndStartedSessionShareGeneratedPhysicalTopologyAndDoNotPublishGlobalState()
+    {
+        var original=GameSessionStore.Current;
+        var config=new SessionConfig(32,617,6,RoomCount:2,MinRoomCount:1,MinRoomSize:4,MaxRoomSize:6,
+            MinRoomSpacing:3,MaxRoomSpacing:6,MinDungeonLevels:1,MaxDungeonLevels:2,MinLevel:4,MaxLevel:16,
+            MinDungeonCount:1,MaxDungeonCount:1,MinCorridorLength:3,MaxCorridorLength:6)
+        {UseConnectedPhysicalStairs=true,PhysicalMinPlanetRadius=1,PhysicalMaxPlanetRadius=1};
+        var preview=GenerationController.GeneratePreview(config);
+        var session=GameSession.CreateOnCelestialBody(
+            RandomDungeonFighter.CoreGameEngine.Items.Common.EntityId.New(),config,1,1);
+        Assert.That(GameSessionStore.Current,Is.SameAs(original));
+        var actual=session.Spatial!.FindAllSphereRegions();
+        Assert.That(actual.Count,Is.EqualTo(preview.Planets.Count));
+        foreach(var planet in preview.Planets)
+        {
+            var region=actual.Single(r=>r.Sphere.CenterX==planet.Shape.CenterX&&r.Sphere.CenterY==planet.Shape.CenterY&&
+                r.Sphere.CenterZ==planet.Shape.CenterZ).Region;
+            Assert.That(session.GetDigState(region.Id)!.DugPositions,Is.EquivalentTo(planet.DigState.DugPositions));
+        }
+    }
 }
