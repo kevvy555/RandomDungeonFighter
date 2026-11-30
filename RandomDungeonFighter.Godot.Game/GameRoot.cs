@@ -261,7 +261,8 @@ public partial class GameRoot : Node
             id => flow.GoToDungeonGeneration(id, GameFlowScreen.MultiplayerLobby),
             flow.GoToMainMenu).Root);
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
-        Routes.Register(GameFlowScreen.ArenaSetup,_=>ArenaSetupScreen.Create(_arenaConfig,StartArena,flow.GoToMainMenu));
+        Routes.Register(GameFlowScreen.ArenaSetup,_=>ArenaSetupScreen.Create(_arenaConfig,StartArena,flow.GoToMainMenu,
+            Services.Catalog!.Definitions,Services.Crafting.Derived));
         Routes.Register(GameFlowScreen.ArenaFight,_=>CreateArenaFightScreen());
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
