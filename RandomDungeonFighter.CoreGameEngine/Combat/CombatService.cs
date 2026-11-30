@@ -84,21 +84,18 @@ public sealed class CombatService
         // Run pure calculation pipeline
         var report = _pipeline.ResolveDamage(target.Target, damage, config, _rng);
 
-        // Apply all side effects
-        var severanceReport = _outcomeProcessor.ProcessOutcome(
-            target.Target, report, source, speciesDefinition);
-
-        // W12: Post-pipeline weapon durability wear
-        ApplyWeaponWear(attackerWeaponId, contactPartId, target);
-
-        // Notify subscribers before the report is recycled
-        observeResult?.Invoke(report);
-        CombatResolved?.Invoke(report, target, source);
-
-        // Return report to pool
-        _pipeline.ReturnReport(report);
-
-        return severanceReport;
+        try
+        {
+            var severanceReport = _outcomeProcessor.ProcessOutcome(target.Target, report, source, speciesDefinition);
+            ApplyWeaponWear(attackerWeaponId, contactPartId, target);
+            observeResult?.Invoke(report);
+            CombatResolved?.Invoke(report, target, source);
+            return severanceReport;
+        }
+        finally
+        {
+            _pipeline.ReturnReport(report);
+        }
     }
 
     /// <summary>
