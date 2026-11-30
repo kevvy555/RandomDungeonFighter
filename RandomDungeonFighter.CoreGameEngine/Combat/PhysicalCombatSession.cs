@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -27,6 +28,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem);
     private readonly CombatAttackBuilder _builder=new(new CombatContactPartSelector(),derived);
     private readonly MiningDamageService _damage=new(definitions,derived);
+    private readonly IMiningSwingOrchestrator _weaponImpact=ItemSystemFacadeFactory.CreateMiningOrchestrator(definitions,derived);
     private readonly PhysicalEnvironmentImpact _environment=new(definitions,derived,items);
     private Random _random=new(0);
     private Vector3? _request;
@@ -153,7 +155,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         _playerCooldown=_damage.ComputeSwingInterval(weapon,player)/Math.Max(.05f,(float)injury.AttackSpeedMultiplier);
         var timing=SwingClipFactory.Timing(grip.Style);
         _swings[player.Id]=new(player,bodyId,weapon.ItemId,aim,
-            new(Math.Min(timing.Duration,_playerCooldown),timing.ImpactFraction),grip);
+            new(Math.Min(timing.Duration/Math.Max(.05f,(float)injury.AttackSpeedMultiplier),_playerCooldown),timing.ImpactFraction),grip);
         LastAction="Swing";
         _soundCues.Add(new(GameSoundId.PlayerSwing));
     }
@@ -184,7 +186,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var origin=monster?.Position??view.Position;
         var weapon=swing.WeaponId is { } id&&attacker.MainHandItemId==id?items.GetItem(id):null;
         if(swing.WeaponId.HasValue&&(weapon is null||weapon.LifecycleState==ItemLifecycleState.Broken))return;
-        var built=weapon is not null?_builder.Build(weapon,attacker,definitions,_random.Next()):null;
+        var roll=_random.Next();
+        var built=weapon is not null?_builder.Build(weapon,attacker,definitions,roll):null;
         var reach=(float)(built?.DerivedStats.WeaponReachTiles??monster?.AttackRange??0);
         if(monster is not null)reach=Math.Min(reach,monster.AttackRange);
         if(!float.IsFinite(reach)||reach<=0)return;
@@ -217,6 +220,20 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         attack=new AttackDefinition{RawDamage=attack.RawDamage*injury.StrengthMultiplier,
             StrikeIntensity=attack.StrikeIntensity*injury.StrengthMultiplier,
             WeaponSurfaceHardness=attack.WeaponSurfaceHardness,WeaponType=attack.WeaponType};
+        if(weapon is not null&&built is not null)
+        {
+            // Same selected part/roll, existing stress, magic, effects and durability.
+            // Stamina has already been charged by the accepted action path.
+            var impact=_weaponImpact.ExecuteSwing(new(attacker,weapon,hit.Part.MaterialId,
+                hit.Creature.SurfaceHardness,roll,new(hit.Creature,attack,built.ContactPartId)));
+            if(!impact.Succeeded){LastAction=impact.BlockReason.ToString();return;}
+            items.StoreItem(impact.UpdatedWeapon);
+            PhysicalCombatDrops.PlaceDetachedParts(body,origin,impact,items,gameSeconds);
+            attack=new AttackDefinition{RawDamage=impact.EffectiveDamage,StrikeIntensity=attack.StrikeIntensity,
+                WeaponSurfaceHardness=attack.WeaponSurfaceHardness,WeaponType=attack.WeaponType};
+            if(impact.WeaponBroken||impact.DetachedPartSnapshots.Count>0)
+                _feedback.Add(new(impact.WeaponBroken?"Weapon broken":"Weapon part detached",PhysicalFeedbackKind.Information,origin));
+        }
         var wasCorpse=hit.Creature.IsCorpseAttackable;
         var damageApplied=false;
         double dealt=0;
@@ -224,7 +241,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var brokenParts=new List<Pipeline.ArmourBreakEntry>();
         var report=combat.ResolveCombat(new CombatTarget{Target=hit.Creature,Attack=attack,ForcedHitLocation=hit.Part},
             CombatSource.FromCreature(attacker.Id,attacker.Name),species.GetDefinition(hit.Creature.SpeciesId),
-            built?.WeaponId,built?.ContactPartId,r=>{dealt=r.DamageAfterArmour;damageApplied=dealt>0;
+            observeResult:r=>{dealt=r.DamageAfterArmour;damageApplied=dealt>0;
                 brokenParts.AddRange(r.ArmourBreakEntries);
                 if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
         PhysicalEquipmentDrops.ApplyArmourDamage(body,hit,wornBefore,brokenParts,world.SegmentSize,gameSeconds,items,
