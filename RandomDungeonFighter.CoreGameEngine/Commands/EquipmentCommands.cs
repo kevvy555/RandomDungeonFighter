@@ -15,7 +15,8 @@ public sealed record EquipItemCommand(
     EntityId ItemId,
     Guid? BodyPartComponentId = null,
     EntityId? ItemPartId = null,
-    string? MaterialCategory = null) : ICommand;
+    string? MaterialCategory = null,
+    IReadOnlyDictionary<EntityId,EntityId>? ComponentMappings = null) : ICommand;
 
 /// <summary>
 /// Unequip an item from a specific body part or release a held item.
@@ -23,6 +24,7 @@ public sealed record EquipItemCommand(
 public sealed record UnequipItemCommand(
     EntityId CharacterId,
     Guid? BodyPartComponentId = null,
-    EntityId? ItemId = null) : ICommand;
+    EntityId? ItemId = null,
+    bool WholeItem = false) : ICommand;
 
 public sealed record EquipmentCommandResult(bool Success, string? Error, EntityId? PreviousItemId = null) : ICommandResult;
