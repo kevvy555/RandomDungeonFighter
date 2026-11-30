@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -114,5 +115,35 @@ public sealed class PhysicalMeleeTargetingTest
         Assert.That(restored.ObjectId,Is.EqualTo(limb.ObjectId));
         Assert.That(restored.PhysicalPosition,Is.EqualTo(limb.PhysicalPosition));
         Assert.That(restored.PhysicalHeight,Is.EqualTo(.4));
+    }
+    [Test]
+    public void CorpseStackOccludesLivingTargetAndStaleLivingPoseCannotHitDeadTarget()
+    {
+        var body=new CelestialBodyState();
+        for(var x=-1;x<=2;x++)body.SetRoom(x,2,3);
+        var target=Target(1);
+        for(var i=0;i<2;i++)
+        {
+            var corpse=new MonsterInstance{IsDead=true,IsActive=true,State=MonsterState.Dead};
+            corpse.SetPhysicalLocation(P(0),0,0,Size);body.DeadMonsters.Add(corpse);
+        }
+        var world=World(body);
+        Assert.That(PhysicalMeleeTargeting.FirstContact(world,body,P(-1),Vector3.UnitX,3,new[]{target}),Is.Null);
+        body.DeadMonsters[1].IsActive=false;
+        Assert.That(PhysicalMeleeTargeting.FirstContact(world,body,P(-1),Vector3.UnitX,3,new[]{target})?.Creature,Is.SameAs(target.Creature));
+        target.Creature.IsDead=true;target.Creature.DeathState=new DeathState{IsDead=true};
+        Assert.That(PhysicalMeleeTargeting.FirstContact(world,body,P(-1),Vector3.UnitX,3,new[]{target}),Is.Null);
+    }
+
+    [Test]
+    public void CorpseRigBottomUsesSameSupportEnvelopeAsLivingActor()
+    {
+        var target=Target(0);
+        target.Creature.IsDead=true;
+        var rig=PhysicalRigSnapshot.Create(target.Creature,target.Rig.Layout,null,null);
+        var joint=rig.Joints.Single();
+        var bottom=new[]{-.5f,.5f}.SelectMany(x=>new[]{-.5f,.5f}.SelectMany(y=>
+            new[]{-.5f,.5f}.Select(z=>Vector3.Transform(new Vector3(x,y,z),joint.MeshTransform).Y))).Min();
+        Assert.That(bottom*rig.Scale,Is.EqualTo(-target.Creature.CollisionRadius).Within(1e-5));
     }
 }
