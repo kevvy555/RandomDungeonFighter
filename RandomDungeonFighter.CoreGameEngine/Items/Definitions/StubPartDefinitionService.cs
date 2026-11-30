@@ -15,15 +15,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
     {
         private readonly List<PartAuthoringDefinition> _parts = new();
         private readonly PartLibraryStorage _storage;
+        private readonly bool _preserveAuthoredLibrary;
 
         public StubPartDefinitionService()
             : this(new PartLibraryStorage(PartLibraryStorage.GetDefaultPath()))
         {
         }
 
-        public StubPartDefinitionService(PartLibraryStorage storage)
+        public StubPartDefinitionService(PartLibraryStorage storage, bool preserveAuthoredLibrary = false)
         {
             _storage = storage;
+            _preserveAuthoredLibrary = preserveAuthoredLibrary;
             LoadFromStorage();
         }
 
@@ -42,19 +44,31 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 
         public void SavePart(PartAuthoringDefinition part)
         {
-            var existingIndex = _parts.FindIndex(p => p.Id == part.Id);
+            ArgumentNullException.ThrowIfNull(part);
+            var updated = _parts.ToList();
+            var existingIndex = updated.FindIndex(p => p.Id == part.Id);
             if (existingIndex >= 0)
-                _parts[existingIndex] = part;
+                updated[existingIndex] = part;
             else
-                _parts.Add(part);
-
-            Persist();
+                updated.Add(part);
+            Commit(updated);
         }
 
         public void DeletePart(DefinitionId id)
         {
-            _parts.RemoveAll(p => p.Id == id);
-            Persist();
+            var updated = _parts.Where(p => p.Id != id).ToList();
+            if (updated.Count != _parts.Count)
+                Commit(updated);
+        }
+
+        private void Commit(List<PartAuthoringDefinition> updated)
+        {
+            // Publish only after successful storage. Failed saves leave the
+            // previous in-memory definition and all derived stores intact.
+            _storage.Save(updated);
+            _parts.Clear();
+            _parts.AddRange(updated);
+            PartsChanged?.Invoke();
         }
 
         public void Reload()
@@ -65,10 +79,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 
         private void LoadFromStorage()
         {
+            var exists = System.IO.File.Exists(_storage.FilePath);
+            var loaded = _storage.Load();
             _parts.Clear();
-            _parts.AddRange(_storage.Load());
+            _parts.AddRange(loaded);
 
-            if (_parts.Count == 0 || HasStaleFinishingPartTypes())
+            if (_preserveAuthoredLibrary ? !exists : _parts.Count == 0 || HasStaleFinishingPartTypes())
             {
                 _parts.Clear();
                 InitializeSampleParts();
