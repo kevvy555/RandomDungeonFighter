@@ -54,3 +54,6 @@ Shared existing CollisionService strength ratio and corpse constants, with canon
 
 ## Population and lifecycle reuse
 Reuse MonsterSpawner, MonsterService, SpeciesDefinitionStore, EquipService, DungeonScenarioBuilder, DungeonObjective, IngotRewardGenerator, BleedService and DeathTimerService. Shared DungeonRewardService and record creator called by legacy and physical hosts. PhysicalDungeonPopulation/PhysicalMonsterLifecycle operate directly on canonical body state; Godot composes services. Save metadata mapper is additive. e54b8b7 through 4dd6a51.
+
+## Live physical combat reuse
+Move CreatureRigLayout, CreaturePosePlayer, JointPoseMapping and FootContactAlignment into Core; shared PhysicalRigSnapshot feeds targeting and native joints. Retain MonsterAI constants/state concepts, PhysicalPathfinder/TerrainMotionSolver, CombatAttackBuilder, HitChanceCalculator, CombatService, DamagePipelineService, SeveranceService, StaminaService formula (shared SwingStaminaCost), MiningSwingOrchestrator, MiningYieldService, CharacterService pickup and DoorManager. No second gameplay world. Physical action timeline owns one impact; renderer reads snapshots only. State transition parity remains subject to validation.

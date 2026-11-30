@@ -57,3 +57,6 @@ S57 implemented pending validation for baseline LAN position/lobby scope: full n
 
 ## Physical population and progression checkpoint
 S39 backend implementation complete pending validation: body-local scenario identity, real level entry, boss and key placement, once-only KillBoss completion/reward/record and additive save metadata. S30/S35/S37/S38 remain open for AI, physical combat, corpse visuals, key/pickup/claim actions. S49 objective display remains open. See ImplementationCheckpoints.md.
+
+## Physical AI/combat checkpoint
+S36 physical target geometry implemented pending validation; S30/S34/S35/S37/S38 progressed to live session calls. Shared pose snapshot, nearest directional anatomical contact, canonical occlusion and reach, original attack/damage/bleed/death pipeline, mining and door actions, key/loot pickup. Explicit remaining action parity, inventory/inspect/drop/limb, knockback, armour scrap and native verification in ImplementationCheckpoints.md. New-save persistence required; old-save conversion waived D17.
