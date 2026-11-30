@@ -68,6 +68,8 @@ public sealed class DeferredContentGeneratorRegistry
         if (container is null)
             throw new ArgumentNullException(nameof(container));
 
+        if (!container.IsDeferredContent) return;
+
         if (!_generators.TryGetValue(containerTypeKey ?? string.Empty, out var generator))
             throw new InvalidOperationException(
                 $"No deferred content generator registered for container type '{containerTypeKey}'. " +
