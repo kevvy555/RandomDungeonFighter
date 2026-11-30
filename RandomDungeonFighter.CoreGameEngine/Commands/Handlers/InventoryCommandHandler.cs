@@ -37,9 +37,13 @@ public sealed class InventoryCommandHandler
         if (item == null)
             return new InventoryCommandResult(false, "Item not found in storage.");
 
+        if(item.OwnerCharacterId is { } owner&&owner!=character.Id||
+            character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId)))
+            return new InventoryCommandResult(false,"Item must be owned or unequipped before storing.");
         if (!_containerService.TryStoreInCarriedCompartment(character,item))
             return new InventoryCommandResult(false, "No container has enough volume and weight capacity.");
 
+        while(character.TryReleaseItem(item.ItemId)) { }
         item.OwnerCharacterId=character.Id;
         character.AddOwnedItem(item.ItemId);
         _itemStorage.StoreItem(item);
@@ -53,6 +57,7 @@ public sealed class InventoryCommandHandler
             return new InventoryCommandResult(false, "Character not found.");
 
         if (_itemStorage.GetItem(cmd.ItemId) is not { } item ||
+            item.Parts.Values.Any(p=>p.Compartment is { Contents.Count: > 0 }) ||
             !_containerService.TryDetachFromCarriedCompartment(character,item))
             return new InventoryCommandResult(false, "Item not found in any carried container.");
 
