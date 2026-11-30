@@ -22,15 +22,17 @@ public sealed class CharacterService
     private readonly ItemStorageService _itemStorage;
     private readonly CommandDispatcher _dispatcher;
     private Character? _currentCharacter;
+    private readonly Func<DefinitionId,double>? _density;
 
     public Character? CurrentCharacter => _currentCharacter;
     public ItemStorageService ItemStorage => _itemStorage;
     public CommandDispatcher Dispatcher => _dispatcher;
 
-    public CharacterService(ICharacterStore store, ItemStorageService itemStorage)
+    public CharacterService(ICharacterStore store, ItemStorageService itemStorage, Func<DefinitionId,double>? density = null)
     {
         _store = store;
         _itemStorage = itemStorage;
+        _density = density;
 
         var containerService = new ContainerService(itemStorage);
         var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, containerService);
@@ -56,7 +58,7 @@ public sealed class CharacterService
     public async Task<List<Character>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var doc = await _store.GetAsync(cancellationToken);
-        return doc.Characters.Select(dto => dto.ToDomain()).ToList();
+        return doc.Characters.Select(dto => BindResources(dto.ToDomain())!).ToList();
     }
 
     public async Task<Character> CreateAsync(string name, CancellationToken cancellationToken = default)
@@ -83,7 +85,7 @@ public sealed class CharacterService
 
     public void SetCurrentCharacter(Character? character)
     {
-        _currentCharacter = character;
+        _currentCharacter = BindResources(character);
         PersistCurrentCharacterIdAsync().ConfigureAwait(false);
     }
 
@@ -94,7 +96,7 @@ public sealed class CharacterService
     /// </summary>
     public void SetCurrentCharacterLocal(Character? character)
     {
-        _currentCharacter = character;
+        _currentCharacter = BindResources(character);
     }
 
     /// <summary>Persist a selection before publishing it in memory; callers can observe failure.</summary>
@@ -104,7 +106,15 @@ public sealed class CharacterService
         var doc = await _store.GetAsync(cancellationToken);
         doc.CurrentCharacterId = character.Id.Value;
         await _store.SaveAsync(doc, cancellationToken);
-        _currentCharacter = character;
+        _currentCharacter = BindResources(character);
+    }
+
+    private Character? BindResources(Character? character)
+    {
+        if(character is not null&&_density is not null)
+            foreach(var chunk in character.ResourceChunks.Values)
+                if(!chunk.HasDensityResolver)chunk.BindDensityResolver(_density);
+        return character;
     }
 
     public Character? GetCurrentCharacter()
@@ -124,7 +134,7 @@ public sealed class CharacterService
             if (doc.Characters.Count > 0)
             {
                 var first = doc.Characters[0].ToDomain();
-                _currentCharacter = first;
+                _currentCharacter = BindResources(first);
                 doc.CurrentCharacterId = first.Id.Value;
                 await _store.SaveAsync(doc, cancellationToken);
                 System.Diagnostics.Debug.WriteLine($"CharacterService: No persisted selection — defaulted to '{first.Name}'");
@@ -136,13 +146,13 @@ public sealed class CharacterService
         var dto = doc.Characters.FirstOrDefault(c => c.CharacterId == idStr);
         if (dto is not null)
         {
-            _currentCharacter = dto.ToDomain();
+            _currentCharacter = BindResources(dto.ToDomain());
             System.Diagnostics.Debug.WriteLine($"CharacterService: Restored current character '{_currentCharacter.Name}'");
         }
         else if (doc.Characters.Count > 0)
         {
             var first = doc.Characters[0].ToDomain();
-            _currentCharacter = first;
+            _currentCharacter = BindResources(first);
             doc.CurrentCharacterId = first.Id.Value;
             await _store.SaveAsync(doc, cancellationToken);
             System.Diagnostics.Debug.WriteLine($"CharacterService: Persisted ID not found — defaulted to '{first.Name}'");
