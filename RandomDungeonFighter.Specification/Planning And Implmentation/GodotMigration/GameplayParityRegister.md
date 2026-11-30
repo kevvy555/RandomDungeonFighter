@@ -114,3 +114,7 @@ S35 implementation complete pending validation: live stack collision/sight/pathf
 ## Damage and injury orchestration checkpoint
 
 S37 implementation complete pending validation. Canonical anatomical pipeline, existing weapon impact effects/stress/wear/magic, species injury modifiers, swept knockback, exactly-once detached outcomes, partial armour condition and vital-organ countdown handling connected. Seven authored regressions, none executed. Campaign and arena share composition. Creature environmental damage is explicitly unimplemented in baseline; no new hazards/status scheduler. Pending action/RNG persistence and detached container recovery remain S56/S38. See ImplementationCheckpoints.md (063920e..b0b1fc5).
+
+## Physical item and environment interaction checkpoint
+
+S38 implementation complete pending validation. Existing stable physical selection, pickup/drop/equip/inspect/deferred/door/mining paths retained; strict independent tree ownership, one-snapshot item adoption, key consumption precondition, resource replay protection and loaded detached component transfer now connected. Seven authored regression cases, none executed. Baseline lacks concrete deferred loot generators; no new gameplay introduced. Cross-file save atomicity and cross-body malformed-state recovery remain S56/S59. See ImplementationCheckpoints.md (057cfa5..51e8721).
