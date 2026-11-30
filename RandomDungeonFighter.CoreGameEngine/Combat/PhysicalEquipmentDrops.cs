@@ -83,12 +83,12 @@ public static class PhysicalEquipmentDrops
         {
             var seen=new HashSet<EntityId>{item.ItemId};
             foreach(var id in compartment.Contents)
-                if(!TryGetDropTree(body,creature,id,items,out var tree)||
+                if(!TryGetDropTree(body,creature,id,items,out var tree,compartment)||
                     tree.Any(e=>!seen.Add(e.ItemId)))return;
-            foreach(var id in compartment.Contents.ToArray())
-                DropItemTree(body,creature,id,hit.Position,size,items);
+            var roots=compartment.Contents.ToArray();
             compartment.Contents.Clear();
             compartment.CurrentVolume=compartment.CurrentWeight=0;
+            foreach(var id in roots)DropItemTree(body,creature,id,hit.Position,size,items);
         }
         part.Durability=new DurabilityState(0);
         if(item.ArmourCoverage is { } coverage)
@@ -125,10 +125,10 @@ public static class PhysicalEquipmentDrops
     }
 
     public static bool TryGetDropTree(CelestialBodyState body,CreatureEntity creature,EntityId id,
-        ItemStorageService items,out IReadOnlyList<ItemInstance> tree)
+        ItemStorageService items,out IReadOnlyList<ItemInstance> tree,Compartment? releasingFrom=null)
     {
         tree=Array.Empty<ItemInstance>();
-        if(items.GetItem(id) is not { } item||!new ContainerService(items).TryGetItemTree(item,out var resolved)||
+        if(items.GetItem(id) is not { } item||!new ContainerService(items).TryGetIndependentTree(item,out var resolved,releasingFrom)||
             resolved.Any(e=>e.OwnerCharacterId is { } owner&&owner!=creature.Id))return false;
         var ids=resolved.Select(e=>e.ItemId).ToHashSet();
         if(body.DroppedItems.Any(d=>ids.Contains(d.ItemId))||
