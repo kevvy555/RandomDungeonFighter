@@ -19,19 +19,24 @@ public sealed class PhysicalRigSnapshot
     public bool IsDead {get;}
     public float Scale {get;}
     public int? KickSide {get;}
+    public float BobScale {get;}
 
     private PhysicalRigSnapshot(CreatureRigLayout layout,IReadOnlyList<PhysicalRigJoint> joints,
-        Vector3 center,bool dead,float scale,int? kickSide)
-    { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale;KickSide=dead?null:kickSide; }
+        Vector3 center,bool dead,float scale,int? kickSide,float bobScale)
+    { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale;KickSide=dead?null:kickSide;BobScale=bobScale; }
 
     public static PhysicalRigSnapshot Create(CreatureEntity creature,CreatureRigLayout layout,
-        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null)
+        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1)
     {
         var dead=creature.IsDead;
         var constraints=ResolveConstraints(species);
         var torso=layout.Parts.FirstOrDefault(p=>p.Part.PartType==BodyPartType.Torso)?.Size.X??1;
         var rootRotation=dead?Matrix4x4.CreateRotationX(MathF.PI/2):Matrix4x4.Identity;
-        var center=-Vector3.Transform(layout.BoundsCenter,rootRotation);
+        // Preserve the shared contact/visual envelope. Bob is vertical scaling
+        // in upright rig coordinates, with planted-foot alignment applied below.
+        bobScale=dead?1:Math.Clamp(bobScale,.01f,2f);
+        var rootTransform=rootRotation*Matrix4x4.CreateScale(1,bobScale,1);
+        var center=-Vector3.Transform(layout.BoundsCenter,rootTransform);
         var joints=new List<PhysicalRigJoint>(layout.Parts.Count);
         var parents=new Dictionary<EntityId,(Matrix4x4 Matrix,bool Visible)>();
         foreach(var p in layout.Parts)
@@ -51,7 +56,7 @@ public sealed class PhysicalRigSnapshot
             var matrix=local*parent.Item1;
             parents.Add(p.Part.ComponentId,(matrix,visible));
             var mesh=Matrix4x4.CreateScale(p.Size)*Matrix4x4.CreateTranslation(p.MeshCenter)*
-                matrix*rootRotation*Matrix4x4.CreateTranslation(center);
+                matrix*rootTransform*Matrix4x4.CreateTranslation(center);
             joints.Add(new(p,mapped,visible,mesh));
         }
         if(dead||groundContact is not null&&!groundContact.IsAirborne)
@@ -69,7 +74,7 @@ public sealed class PhysicalRigSnapshot
                 {MeshTransform=joints[i].MeshTransform*Matrix4x4.CreateTranslation(offset)};
         }
         var radius=creature.CollisionRadius>0?Math.Clamp(creature.CollisionRadius,.01f,.49f):.35f;
-        return new(layout,joints,center,dead,layout.LargestExtent>0?2*radius/layout.LargestExtent:1,kickSide);
+        return new(layout,joints,center,dead,layout.LargestExtent>0?2*radius/layout.LargestExtent:1,kickSide,bobScale);
     }
 
     public static bool IsRounded(BodyPartType type)=>type is BodyPartType.Head or BodyPartType.Eye or BodyPartType.Shoulder;

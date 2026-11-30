@@ -10,16 +10,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 /// <summary>Session-owned pose playback; hit selection and renderer sample the same snapshot.</summary>
 public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func<EntityId,ItemInstance?> resolveItem)
 {
-    private sealed class Entry(CreatureEntity creature,CreatureRigLayout layout)
+    private sealed class Entry(CreatureEntity creature,CreatureRigLayout layout,WalkTuning tuning)
     {
         internal CreatureEntity Creature=creature;
         internal CreatureRigLayout Layout=layout;
-        internal CreaturePosePlayer Player=new(layout);
+        internal CreaturePosePlayer Player=new(layout,tuning);
         internal SpatialCoordinate? Previous;
         internal PhysicalRigSnapshot? Snapshot;
     }
     private readonly Dictionary<EntityId,Entry> _entries=new();
     private readonly GripAssessmentService _grips=new();
+    public WalkTuning Tuning {get;}=new();
+    public float StrideMultiplier(EntityId id)=>_entries.GetValueOrDefault(id)?.Player.StrideMultiplier??1;
     public PhysicalRigSnapshot? Get(EntityId id)=>_entries.GetValueOrDefault(id)?.Snapshot;
     public void Clear()=>_entries.Clear();
 
@@ -58,7 +60,7 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         if(!_entries.TryGetValue(creature.Id,out var entry)||!ReferenceEquals(entry.Creature,creature)||
             !entry.Layout.Parts.Select(p=>p.Part).ToHashSet().SetEquals(creature.BodyParts.Where(p=>!p.IsOrgan)))
         {
-            entry=new(creature,CreatureRigLayout.Build(creature.BodyParts));
+            entry=new(creature,CreatureRigLayout.Build(creature.BodyParts),Tuning);
             _entries[creature.Id]=entry;
         }
         if(measureSpeed&&frame.Seconds>0&&entry.Previous is { } previous)
@@ -70,7 +72,7 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         var grip=action is not null?action.Grip:frame.SwingProgress.HasValue?_grips.AssessEquipped(creature,resolveItem):null;
         var pose=creature.IsDead?null:entry.Player.Step(frame,grip);
         entry.Snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,species.GetDefinition(creature.SpeciesId),
-            pose,entry.Player.GroundContact,frame.KickSide);
+            pose,entry.Player.GroundContact,frame.KickSide,creature.IsDead?1:entry.Player.BobScale);
         live.Add(creature.Id);
     }
 }

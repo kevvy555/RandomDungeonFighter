@@ -44,6 +44,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
     { _interactionMessage=null;_pendingAttack=direction; }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
+    public Animation.WalkTuning? WalkTuning=>combat?.WalkTuning;
     private readonly PhysicalWorldInteraction _interaction=new(characters,definitions,deferred);
     private string? _interactionMessage;
     public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
@@ -123,6 +124,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
 
         clock.Update(seconds);
         var before=controller.GetPhysicalPlayerView();
+        controller.StrideSpeedMultiplier=character is {IsDead:false}
+            ?combat?.GetStrideMultiplier(character.Id)??1:1;
         controller.UpdatePhysical(input, verticalDirection, seconds);
         var after=controller.GetPhysicalPlayerView();
         var travel=PhysicalSight.Difference(after.Position,before.Position,controller.Session.Config.SegmentSizeTiles).Length();

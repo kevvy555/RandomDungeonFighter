@@ -50,6 +50,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     public float PlayerCooldown=>_playerCooldown;
     public string LastAction {get;private set;}=string.Empty;
     public PhysicalRigSnapshot? GetPose(EntityId id)=>_poses.Get(id);
+    public WalkTuning WalkTuning=>_poses.Tuning;
+    public float GetStrideMultiplier(EntityId id)=>_poses.StrideMultiplier(id);
 
     public void Reset(int seed)
     {

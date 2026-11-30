@@ -679,7 +679,7 @@ public partial class GameRoot : Node
             _physicalPresentation=new PhysicalWorldPresentation(prepared.Controller.Session,physical.Stream,
                 physical.Origin.Mapper,colors,catalog.SpeciesDefinitions,prepared.Items.GetItem,prepared.Frame.GetPose);
             ShowWorld(_physicalPresentation.Root);
-            MountDiagnostics(prepared.Player,prepared.Items.GetItem,colors);
+            MountDiagnostics(prepared.Player,prepared.Items.GetItem,colors,prepared.Frame.WalkTuning);
             _physicalPresentation.Refresh(physical.Player,physical.Origin.Mapper,prepared.Player);
             ResetInput();
             Services.App.Flow.GoToArenaFight();
@@ -806,7 +806,7 @@ public partial class GameRoot : Node
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
         _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
         ShowWorld(_physicalPresentation.Root);
-        MountDiagnostics(Services.Characters.CurrentCharacter,Services.Items.GetItem,colors);
+        MountDiagnostics(Services.Characters.CurrentCharacter,Services.Items.GetItem,colors,Services.PhysicalFrame?.WalkTuning);
         _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
     }
 
@@ -818,7 +818,7 @@ public partial class GameRoot : Node
     }
 
     private void MountDiagnostics(RandomDungeonFighter.CoreGameEngine.Models.Character? current,
-        Func<EntityId,ItemInstance?> items,MaterialColorLookup? colors)
+        Func<EntityId,ItemInstance?> items,MaterialColorLookup? colors,WalkTuning? tuning)
     {
         _feedback=new FloatingCombatFeedback();
         GetNode<CanvasLayer>("Interface").AddChild(_feedback.Root);
@@ -837,7 +837,7 @@ public partial class GameRoot : Node
             _physicalPresentation?.CameraControls.Reset();
             GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
             ResetInput();
-        },inspector);
+        },inspector,tuning);
         GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);
     }
 

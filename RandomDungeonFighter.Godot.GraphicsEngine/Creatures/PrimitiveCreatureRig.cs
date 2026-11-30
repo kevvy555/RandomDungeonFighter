@@ -74,7 +74,7 @@ public sealed class PrimitiveCreatureRig
         var grip = frame.SwingProgress.HasValue && _resolveItem is not null
             ? _grips.AssessEquipped(Creature, _resolveItem) : null;
         ApplySnapshot(PhysicalRigSnapshot.Create(Creature,_layout,_species,
-            Creature.IsDead ? null : _posePlayer.Step(frame,grip),_posePlayer.GroundContact));
+            Creature.IsDead ? null : _posePlayer.Step(frame,grip),_posePlayer.GroundContact,bobScale:_posePlayer.BobScale));
     }
 
     public void ApplyPose(AnimationPose? pose) =>
@@ -84,6 +84,7 @@ public sealed class PrimitiveCreatureRig
     {
         _center.Rotation=snapshot.IsDead?new Vector3(MathF.PI/2,0,0):Vector3.Zero;
         _center.Position=Convert(snapshot.CenterOffset);
+        _center.Scale=new Vector3(1,snapshot.BobScale,1);
         var detached=_layout.GetDetachedPartIds();
         foreach(var sample in snapshot.Joints)
         {

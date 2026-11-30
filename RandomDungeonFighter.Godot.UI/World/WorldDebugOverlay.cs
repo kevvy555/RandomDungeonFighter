@@ -30,7 +30,7 @@ public sealed class WorldDebugOverlay
     private double _elapsed;
     private EntityId? _selected;
 
-    public WorldDebugOverlay(Action close,Control? inspector=null)
+    public WorldDebugOverlay(Action close,Control? inspector=null,WalkTuning? tuning=null)
     {
         var outer=GameControls.Stack(4);Root.AddChild(outer);outer.AddChild(GameControls.ActionButton("Close diagnostics",close));
         outer.AddChild(_tabs);_tabs.CustomMinimumSize=new Vector2(420,540);
@@ -40,6 +40,7 @@ public sealed class WorldDebugOverlay
         title.AddChild(GameControls.Text("Physical diagnostics",20,GameTheme.Gold));
 
         layout.AddChild(_status);
+        if(tuning is not null)AddWalkTuning(layout,tuning);
         var sliceButtons=new HBoxContainer();layout.AddChild(sliceButtons);sliceButtons.AddChild(_showSlice);
         sliceButtons.AddChild(GameControls.ActionButton("Z -",()=>Adjust(-1)));sliceButtons.AddChild(_layer);
         sliceButtons.AddChild(GameControls.ActionButton("Z +",()=>Adjust(1)));
@@ -54,6 +55,35 @@ public sealed class WorldDebugOverlay
         filters.AddChild(GameControls.ActionButton("Copy log",()=>DisplayServer.ClipboardSet(DebugLog.GetAllText())));
         layout.AddChild(_log);
         foreach(var filter in new[]{_info,_warnings,_errors})filter.Toggled+=_=>_elapsed=1;
+    }
+
+    private static void AddWalkTuning(VBoxContainer layout,WalkTuning tuning)
+    {
+        layout.AddChild(GameControls.Text("Live walk tuning",16,GameTheme.Gold));
+        var sliders=new List<(HSlider Slider,Label Value,Func<float> Read)>();
+        void Add(string label,float min,float max,float step,Func<float> read,Action<float> write)
+        {
+            var row=new HBoxContainer();layout.AddChild(row);
+            var title=GameControls.Text(label,14);title.CustomMinimumSize=new Vector2(120,0);row.AddChild(title);
+            var slider=new HSlider{MinValue=min,MaxValue=max,Step=step,Value=read(),
+                SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
+            row.AddChild(slider);
+            var value=GameControls.Text(read().ToString("0.000"),14);row.AddChild(value);
+            slider.ValueChanged+=v=>{write((float)v);value.Text=read().ToString("0.000");};
+            sliders.Add((slider,value,read));
+        }
+        Add("Reference speed",1,20,.1f,()=>tuning.ReferenceSpeed,v=>tuning.ReferenceSpeed=v);
+        Add("Stride amplitude",0,1,.01f,()=>tuning.StrideAmplitude,v=>tuning.StrideAmplitude=v);
+        Add("Bob amplitude",0,1,.01f,()=>tuning.BobAmplitude,v=>tuning.BobAmplitude=v);
+        layout.AddChild(GameControls.ActionButton("Reset walk tuning",()=>
+        {
+            tuning.Reset();
+            foreach(var (slider,value,read) in sliders)
+            {
+                slider.SetValueNoSignal(read());
+                value.Text=read().ToString("0.000");
+            }
+        }));
     }
 
     private void Adjust(int step)

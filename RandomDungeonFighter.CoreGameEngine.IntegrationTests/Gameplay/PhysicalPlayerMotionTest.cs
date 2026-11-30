@@ -135,7 +135,8 @@ public sealed class PhysicalPlayerMotionTest
         var start=VoxelAddress.FromAbsolute(1,1,z,size).Center;
         var player=new PlaceholderEntity(EntityId.New(),start);
         return new PhysicalPlayerMotion(player,spatial,queries,
-            new PhysicalPlayerView(start,PhysicalMovementContext.Underground,0,(0,0,0)));
+            new PhysicalPlayerView(start,PhysicalMovementContext.Underground,0,(0,0,0)),
+            getBodyState:id=>id==region.Id?body:null);
     }
 
     [Test]

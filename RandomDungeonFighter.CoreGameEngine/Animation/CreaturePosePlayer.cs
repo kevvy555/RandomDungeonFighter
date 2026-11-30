@@ -22,10 +22,15 @@ public sealed class CreaturePosePlayer
     private AnimationLayer? _base;
     private bool _walking;
     public bool IsWalking => _walking;
+    private readonly WalkTuning _tuning;
+    public float WalkPhase=>_walking&&_base is not null?_base.CurrentTime/_walk.DurationSeconds:0;
+    public float StrideMultiplier=>_walking?1-_tuning.StrideAmplitude*MathF.Cos(4*MathF.PI*WalkPhase):1;
+    public float BobScale=>_walking?1-_tuning.BobAmplitude*MathF.Cos(4*MathF.PI*WalkPhase):1;
     public GroundContactInfo GroundContact { get; private set; } = GroundContactInfo.FullyAirborne;
 
-    public CreaturePosePlayer(CreatureRigLayout layout)
+    public CreaturePosePlayer(CreatureRigLayout layout,WalkTuning? tuning=null)
     {
+        _tuning=tuning??new WalkTuning();
         _parts = layout.Parts;
         // Include severed slots in the clip indexing. Losing a left limb must
         // not renumber the remaining right limb or reset other pairs' gait.
@@ -60,7 +65,7 @@ public sealed class CreaturePosePlayer
             _walking = walking;
         }
         // Retain the legacy reference speed and bounded playback ratios.
-        _base.PlaybackSpeed = walking ? Math.Clamp(speed / 9f, .3f, 5f) : 1f;
+        _base.PlaybackSpeed = walking ? Math.Clamp(speed / _tuning.ReferenceSpeed, .3f, 5f) : 1f;
         _resolver.UpdateLayers(frame.Seconds);
         var pose = _resolver.ResolveFinalPose();
         if (frame.JumpProgress is { } progress && float.IsFinite(progress))

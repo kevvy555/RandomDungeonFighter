@@ -8,6 +8,38 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Animation;
 
 public sealed class CreaturePosePlayerTest
 {
+    [Test]
+    public void LiveWalkTuningChangesPhaseStrideAndBobAndResetsAtIdle()
+    {
+        var torso=new BodyPartComponent(EntityId.New(),new("Torso"),BodyPartType.Torso,.2,.3,.2);
+        var tuning=new WalkTuning{ReferenceSpeed=10,StrideAmplitude=.2f,BobAmplitude=.1f};
+        var player=new CreaturePosePlayer(CreatureRigLayout.Build(new[]{torso}),tuning);
+        player.Step(new CreatureMotionFrame(.25f,10,true));
+        Assert.That(player.WalkPhase,Is.EqualTo(.25f).Within(1e-5));
+        Assert.That(player.StrideMultiplier,Is.EqualTo(1.2f).Within(1e-5));
+        Assert.That(player.BobScale,Is.EqualTo(1.1f).Within(1e-5));
+        tuning.ReferenceSpeed=20;
+        player.Step(new CreatureMotionFrame(.25f,10,true));
+        Assert.That(player.WalkPhase,Is.EqualTo(.375f).Within(1e-5));
+        player.Step(new CreatureMotionFrame(.1f,0,true));
+        Assert.That(player.StrideMultiplier,Is.EqualTo(1));
+        Assert.That(player.BobScale,Is.EqualTo(1));
+    }
+
+    [Test]
+    public void WalkTuningIsInstanceOwnedClampedAndRejectsNonFiniteValues()
+    {
+        var a=new WalkTuning();var b=new WalkTuning();
+        a.ReferenceSpeed=100;a.StrideAmplitude=-1;a.BobAmplitude=2;
+        Assert.That(a.ReferenceSpeed,Is.EqualTo(20));
+        Assert.That(a.StrideAmplitude,Is.Zero);
+        Assert.That(a.BobAmplitude,Is.EqualTo(1));
+        Assert.That(b.ReferenceSpeed,Is.EqualTo(9));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>a.ReferenceSpeed=float.NaN);
+        a.Reset();
+        Assert.That(a.BobAmplitude,Is.EqualTo(.018f));
+    }
+
     [TestCase(0)]
     [TestCase(1)]
     public void LegacyKickUsesOnlySelectedLegAndReturnsToLocomotion(int side)
