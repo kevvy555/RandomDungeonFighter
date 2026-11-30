@@ -88,6 +88,8 @@ public sealed class PrimitiveCreatureRig
             var part=sample.Layout.Part;
             if(!_joints.TryGetValue(part.ComponentId,out var joint))continue;
             joint.Node.Visible=sample.Visible&&!detached.Contains(part.ComponentId);
+            if(_firstPerson)joint.Mesh.Visible=part.PartType is BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger||
+                snapshot.KickSide==sample.Layout.PoseIndex&&part.PartType is BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot;
             joint.Node.Position=Convert(joint.Layout.Pivot+sample.Local.Translation);
             joint.Node.Rotation=Convert(sample.Local.Rotation);
             var color = _palette.GetColor(part.MaterialId);
@@ -102,7 +104,7 @@ public sealed class PrimitiveCreatureRig
                 color = color.Lerp(new Color(.65f,.12f,.1f), (int)part.CurrentWound * .15f);
             joint.Material.AlbedoColor = color;
         }
-        _equipment?.Refresh(_joints.Values.Select(j => (j.Layout, j.Node)));
+        _equipment?.Refresh(_joints.Values.Select(j => (j.Layout, j.Node)),snapshot.KickSide);
     }
 
     // Used only by the isolated limb-inspection preview. Hiding a primitive
