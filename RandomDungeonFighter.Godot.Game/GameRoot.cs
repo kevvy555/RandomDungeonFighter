@@ -16,6 +16,7 @@ using RandomDungeonFighter.Godot.UI.Controls;
 using RandomDungeonFighter.Godot.UI.Screens;
 using RandomDungeonFighter.Godot.UI.World;
 using RandomDungeonFighter.Godot.Game.Application;
+using RandomDungeonFighter.DAL.Storage;
 
 namespace RandomDungeonFighter.Godot.Game;
 
@@ -35,6 +36,7 @@ public partial class GameRoot : Node
     private PhysicalDungeonId? _trackedEntrance;
     private DefinitionId? _selectedLibraryPart;
     private DefinitionId? _assemblyInitialPart;
+    private PhysicalAssemblyDraft? _pendingAssemblyDraft;
     private readonly HashSet<PhysicalDungeonId> _knownCompletedDungeons=new();
     private float _completionSeconds;
     private string _completionMessage=string.Empty;
@@ -266,6 +268,7 @@ public partial class GameRoot : Node
             return screen.Root;
         });
         Routes.Register(GameFlowScreen.AssemblyCanvas,CreateAssemblyScreen);
+        Routes.Register(GameFlowScreen.TemplateBrowser,_=>CreateTemplateBrowser());
         Routes.Register(GameFlowScreen.Forge, _ => ForgeScreen.Create(flow));
         Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
             Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
@@ -291,16 +294,53 @@ public partial class GameRoot : Node
         var catalog=Services.Catalog??throw new InvalidOperationException("Definitions unavailable.");
         var character=Services.Characters.CurrentCharacter??throw new InvalidOperationException("Select a character before crafting.");
         var crafting=Services.Crafting;
-        var draft=new PhysicalAssemblyDraft(character,catalog.Definitions,crafting.Fabrication,
-            crafting.Assembly,crafting.Queries,crafting.Validation);
+        var draft=_pendingAssemblyDraft??CreateAssemblyDraft();
+        _pendingAssemblyDraft=null;
         var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
         var initial=_assemblyInitialPart;_assemblyInitialPart=null;
         var screen=new AssemblyCanvasScreen(draft,character,catalog.Definitions,catalog.Parts,crafting.Derived,
             preview.Root,(item,selected,anchors,snap)=>preview.Show(item,catalog.Definitions,selected,anchors,snap),
             StoreCraftedItem,()=>Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token),
-            flow.BackFromAssembly,initial);
+            flow.BackFromAssembly,initial,Services.Storage is null?null:(name,item)=>TemplateStore().Save(name,item,replace:true));
         preview.PartPicked+=screen.SelectPart;
         return screen.Root;
+    }
+
+    private PhysicalAssemblyDraft CreateAssemblyDraft()
+    {
+        var catalog=Services.Catalog??throw new InvalidOperationException("Definitions unavailable.");
+        var character=Services.Characters.CurrentCharacter??throw new InvalidOperationException("Select a character before crafting.");
+        var crafting=Services.Crafting;
+        return new PhysicalAssemblyDraft(character,catalog.Definitions,crafting.Fabrication,
+            crafting.Assembly,crafting.Queries,crafting.Validation);
+    }
+
+    private AssemblyTemplateStore TemplateStore()
+    {
+        var storage=Services.Storage??throw new InvalidOperationException("Template storage unavailable.");
+        return new AssemblyTemplateStore(Path.Combine(storage.AppDataPath,"assembly-templates.json"));
+    }
+
+    private Control CreateTemplateBrowser()
+    {
+        var catalog=Services.Catalog??throw new InvalidOperationException("Definitions unavailable.");
+        var flow=Services.App.Flow;var store=TemplateStore();
+        var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
+        return new TemplateBrowserScreen(
+            ()=>store.Read().Select(e=>new TemplateBrowserEntry(e.Name,e.CreatedUtc,e.CreatePreview())).ToArray(),
+            store.Delete,entry=>
+            {
+                var draft=CreateAssemblyDraft();
+                draft.LoadTemplate(entry.Design);
+                _pendingAssemblyDraft=draft;
+                _assemblyInitialPart=null;
+                flow.GoToAssemblyCanvas();
+            },
+            preview.Root,item=>
+            {
+                if(item is null)preview.Clear();
+                else preview.Show(item,catalog.Definitions,null,true,null);
+            },flow.ReturnToCraftingHub).Root;
     }
 
     private bool StoreCraftedItem(ItemInstance item)
