@@ -241,6 +241,15 @@ public static class DoorSwingCalculator
         return dx * nx + dy * ny < 0; // player is on the side the normal points toward
     }
 
+    /// <summary>Canonical-coordinate equivalent of the legacy face-side test.</summary>
+    public static bool IsPlayerOnFaceSide(DoorInstance door, SpatialCoordinate position, int size)
+    {
+        var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,size).Center;
+        var (x,y,_)=SpatialCoordinateMath.RelativeTo(position,center,size);
+        var (nx,ny)=GetFaceNormal(door.FaceDirection);
+        return x*nx+y*ny<0;
+    }
+
     /// <summary>
     /// Determines whether a push-to-open attempt from the given player position
     /// is allowed and, for two-way doors, what swing direction should be used.
