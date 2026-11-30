@@ -142,27 +142,24 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         var targetDelta=Difference(target,from);
         var length=targetDelta.Length();
         if(length<=.0001f)return false;
-        var first=PhysicalSight.FirstDoor(world,body.Doors,from,targetDelta,length)?.Door;
+        var first=intended is null?PhysicalSight.FirstDoor(world,body.Doors,from,targetDelta,length)?.Door:null;
         // A fallback strike must obstruct the remembered target, not merely
         // happen to be somewhere in the forward half-plane.
-        var selected=intended??first;
-        if(selected is not {IsAlive:true,IsLocked:true})return false;
-        {
-            var door=selected;
-            var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,Size).Center;
-            var delta=Difference(center,from);
-            if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||AllyBlocks(m,center)||
-                (!PhysicalSight.IsClear(world,body.Doors,from,center,door)||PhysicalCorpseStacks.BlocksRay(body,from,center,Size)))return false;
-            m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
-            sound?.Invoke(new(GameSoundId.MonsterSwing,from));
-            door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier*Injury(m).StrengthMultiplier);
-            sound?.Invoke(new(GameSoundId.WeaponHit,center));
-            if(!door.IsAlive)body.Doors.DestroyDoor(door.DoorId,body);
-            m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
-            m.AttackCooldownRemaining=m.AttackCooldownDuration;
-            // Door damage is immediate in the original AI; do not create a second accepted swing or orphan timer.
-            return true;
-        }
+        var door=intended??first;
+        if(door is not {IsAlive:true,IsLocked:true})return false;
+        var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,Size).Center;
+        var delta=Difference(center,from);
+        if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||AllyBlocks(m,center)||
+            (!PhysicalSight.IsClear(world,body.Doors,from,center,door)||PhysicalCorpseStacks.BlocksRay(body,from,center,Size)))return false;
+        m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
+        sound?.Invoke(new(GameSoundId.MonsterSwing,from));
+        door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier*Injury(m).StrengthMultiplier);
+        sound?.Invoke(new(GameSoundId.WeaponHit,center));
+        if(!door.IsAlive)body.Doors.DestroyDoor(door.DoorId,body);
+        m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
+        m.AttackCooldownRemaining=m.AttackCooldownDuration;
+        // Door damage is immediate in the original AI; do not create a second accepted swing or orphan timer.
+        return true;
     }
 
     private DoorInstance? DoorAt(VoxelAddress cell)
