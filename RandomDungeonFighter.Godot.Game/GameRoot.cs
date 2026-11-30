@@ -32,6 +32,8 @@ public partial class GameRoot : Node
     private Task? _shutdown;
     private Task<SaveResult>? _deathSave;
     private GameOverScreen? _gameOverScreen;
+    private ProcessingScreen? _processingScreen;
+    private AssemblyCanvasScreen? _assemblyScreen;
     private bool _deathSaved;
     private Task<GameSession>? _resume;
     private Task<GameSession>? _networkStart;
@@ -381,7 +383,7 @@ public partial class GameRoot : Node
         var work=new ProcessingWorkspace(character,catalog.Definitions,Services.Crafting.Processing,
             ()=>session?.CharacterId==character.Id?session.SphereDigStates.Values.SelectMany(b=>b.PlacedObjects).ToArray():Array.Empty<PlacedObject>());
         var preview=new MaterialChunkPreview(catalog.Definitions,new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
-        return new ProcessingScreen(work,catalog.Definitions,preview.Root,preview.Show,async worldChanged=>
+        _processingScreen = new ProcessingScreen(work,catalog.Definitions,preview.Root,preview.Show,async worldChanged=>
         {
             if(worldChanged)
             {
@@ -390,7 +392,8 @@ public partial class GameRoot : Node
                 if(!result.Success)throw new InvalidOperationException(string.Join("; ",result.Errors));
             }
             else await Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token);
-        },flow.ReturnToCraftingHub).Root;
+        },flow.ReturnToCraftingHub);
+        return _processingScreen.Root;
     }
 
     private Control CreateInventoryScreen()
@@ -446,6 +449,7 @@ public partial class GameRoot : Node
             StoreCraftedItem,PersistCraftedItemAsync,
             flow.BackFromAssembly,initial,Services.Storage is null?null:(name,item)=>TemplateStore().Save(name,item,replace:true));
         preview.PartPicked+=screen.SelectPart;
+        _assemblyScreen=screen;
         return screen.Root;
     }
 
@@ -601,6 +605,16 @@ public partial class GameRoot : Node
         // Flow can change in a GUI callback before the queued scene is mounted.
         // Do not dispatch another action into the outgoing world during that gap.
         if(!_initialized||_mountedScreen!=Services.App.Flow.State.Screen)return;
+        if (inputEvent is InputEventKey { Pressed: true } workshopKey &&
+            GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit))
+        {
+            var physical = workshopKey.PhysicalKeycode != Key.None ? workshopKey.PhysicalKeycode : workshopKey.Keycode;
+            var handled = _mountedScreen == GameFlowScreen.AssemblyCanvas && _assemblyScreen?.ApplyShortcut(physical, workshopKey.Echo) == true;
+            if (_mountedScreen == GameFlowScreen.Processing && !workshopKey.Echo &&
+                physical >= Key.F1 && physical <= Key.F9)
+                handled = _processingScreen?.ApplyDebugShortcut((int)physical - (int)Key.F1 + 1) == true;
+            if (handled) { GetViewport().SetInputAsHandled(); return; }
+        }
         if(_mountedScreen==GameFlowScreen.GameOver&&inputEvent is InputEventKey{Pressed:true,Echo:false} key&&
            key.Keycode is Key.Enter or Key.KpEnter or Key.Escape)
         {
@@ -717,6 +731,8 @@ public partial class GameRoot : Node
     private void OnFlowChanged(GameFlowState state)
     {
         _mountedScreen = null;
+        _processingScreen = null;
+        _assemblyScreen = null;
         try
         {
             if (state.Screen == GameFlowScreen.MainMenu)
