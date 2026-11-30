@@ -18,7 +18,7 @@ public sealed class PhysicalDoorMotion(WorldVolumeQueries world,CelestialBodySta
         {
             if(!m.IsActive||!m.UsesPhysicalPosition)continue;
             var radius=m.IsDead?CollisionService.CorpseCollisionRadius:
-                m.CollisionRadius>0?Math.Min(m.CollisionRadius,.49f):.35f;
+                PhysicalActorCollision.Radius(m.CollisionRadius);
             if(panel.Overlaps(m.Position,radius,Size))return false;
         }
         // Ignore the fixed hinge contact with its jamb; sample the moving
