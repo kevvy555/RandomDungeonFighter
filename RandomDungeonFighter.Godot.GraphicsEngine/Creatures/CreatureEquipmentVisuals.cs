@@ -30,9 +30,9 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
             if(firstPerson&&part.PartType is not (BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger))continue;
             if(part.HeldItemId is { } held&&heldIds.Add(held))
             {
-                if(resolveItem(held) is {LifecycleState:not ItemLifecycleState.Broken} item)
+                if(resolveItem(held) is {LifecycleState:not ItemLifecycleState.Broken,PhysicalLifecycleState:not RandomDungeonFighter.CoreGameEngine.Items.LifecycleState.Destroyed} item)
                     ShowHeld(layout,joint,item,active);
-                else if(creature?.HeldBodyParts.TryGetValue(held,out var limb)==true)
+                else if(creature is not null&&creature.HeldBodyParts.TryGetValue(held,out var limb))
                     ShowLimb(layout,joint,limb,activeLimbs);
             }
             foreach (var worn in part.WornItems)
