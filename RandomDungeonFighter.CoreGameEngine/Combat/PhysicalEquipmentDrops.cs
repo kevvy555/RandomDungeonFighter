@@ -59,6 +59,9 @@ public static class PhysicalEquipmentDrops
         EntityId partId,int size,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density)
     {
         if(!item.Parts.TryGetValue(partId,out var part)||part.Durability.Current01<=0)return;
+        var mass=part.HasDensityResolver||density is null?part.Mass:part.Volume*density(part.MaterialId);
+        // Do not destroy an unresolved component whose recoverable material cannot be established.
+        if(!hit.Position.IsValid||size<=0||!double.IsFinite(mass)||mass<=0||mass>float.MaxValue)return;
         var creature=hit.Creature;
         // A broken container component ejects its actual contents rather than deleting their item records.
         if(part.Compartment is { } compartment)
@@ -72,7 +75,6 @@ public static class PhysicalEquipmentDrops
             compartment.Contents.Clear();
             compartment.CurrentVolume=compartment.CurrentWeight=0;
         }
-        var mass=part.HasDensityResolver||density is null?part.Mass:part.Volume*density(part.MaterialId);
         part.Durability=new DurabilityState(0);
         if(item.ArmourCoverage is { } coverage)
             foreach(var c in coverage.Where(c=>c.ItemPartId==partId))c.Durability=0;
