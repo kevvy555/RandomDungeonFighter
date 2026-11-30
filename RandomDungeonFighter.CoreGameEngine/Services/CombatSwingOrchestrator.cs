@@ -95,7 +95,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 return Blocked(SwingBlockReason.WeaponBroken, wielder, weapon, events);
 
             var stats = _derived.ComputeItem(weapon, wielder, _defs);
-            var handlingRatio = wielder.Strength / Math.Max(1e-9, stats.HandlingDemand);
+            var handlingRatio = wielder.Strength * request.InjuryStrengthMultiplier / Math.Max(1e-9, stats.HandlingDemand);
 
             if (melee is null && handlingRatio < _defs.Limits.MinHandlingRatioToInitiateAttack)
                 return Blocked(SwingBlockReason.HandlingTooLow, wielder, weapon, events);
@@ -111,7 +111,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // ── Step 3: Compute swing damage ───────────────────────────
 
-            var rawDamage = melee?.Attack.RawDamage??_combatDamage.ComputeSwingDamage(weapon,wielder)*wielder.BloodStrengthMultiplier;
+            var rawDamage = melee?.Attack.RawDamage??_combatDamage.ComputeSwingDamage(weapon,wielder)*wielder.BloodStrengthMultiplier*request.InjuryStrengthMultiplier;
 
             // ── Step 4: Apply weapon effects (OnImpact) ────────────────
 
@@ -163,7 +163,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             wielder.LifeforceCurrent=Math.Max(0,wielder.LifeforceCurrent-stressResult.LifeforceDrained);
             events.AddRange(stressResult.Events);
 
-            var detachedParts = new List<EntityId>(stressResult.Resolution.DetachedRootParts);
 
             // ── Step 7: Apply weapon durability wear ───────────────────
 
@@ -195,7 +194,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 var cascadeResult = _cascade.Resolve(weapon, _defs, _defs.Limits);
                 weapon = cascadeResult.UpdatedItem;
                 events.AddRange(cascadeResult.Events);
-                detachedParts.AddRange(cascadeResult.DetachedPartRoots);
             }
 
             // ── Step 10: Magic passive tick (magic weapons) ────────────
