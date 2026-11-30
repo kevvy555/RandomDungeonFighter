@@ -169,7 +169,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             built?.WeaponId,built?.ContactPartId,r=>{dealt=r.DamageAfterArmour;damageApplied=dealt>0;
                 brokenParts.AddRange(r.ArmourBreakEntries);
                 if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
-        PhysicalEquipmentDrops.ApplyArmourDamage(body,hit,wornBefore,brokenParts,gameSeconds,items,
+        PhysicalEquipmentDrops.ApplyArmourDamage(body,hit,wornBefore,brokenParts,world.SegmentSize,gameSeconds,items,
             id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
         _soundCues.Add(new(GameSoundId.WeaponHit,hit.Position));
         if(!wasCorpse&&damageApplied)_soundCues.Add(new(monster is null?GameSoundId.MonsterDamage:GameSoundId.PlayerDamage,
@@ -180,7 +180,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             monster is null?hit.Position:null));
         if(report is not null)
         {
-            PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds,items);
+            PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds,items,
+                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
             _feedback.Add(new($"{report.SeveredPart.PartType} severed!",PhysicalFeedbackKind.Severance,
                 monster is null?hit.Position:null));
         }
