@@ -1,31 +1,110 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.Godot.UI.Controls;
 
 namespace RandomDungeonFighter.Godot.UI.World;
 
-/// <summary>Native, non-interactive diagnostic panel; values are read from the canonical player view.</summary>
+/// <summary>Read-only native inspection of the actual physical session.
+/// Slice and pose inspection do not mutate collision or animation authority.</summary>
 public sealed class WorldDebugOverlay
 {
-    public Label Root {get;}=new()
+    public PanelContainer Root {get;}=new()
     {
-        Name="WorldDiagnostics",MouseFilter=Control.MouseFilterEnum.Ignore,
-        HorizontalAlignment=HorizontalAlignment.Left,
-        Position=new Vector2(16,16),Visible=false
+        Name="WorldDiagnostics",MouseFilter=Control.MouseFilterEnum.Stop,
+        Position=new Vector2(16,16),Visible=false,CustomMinimumSize=new Vector2(420,0)
     };
+    private readonly Label _status=GameControls.Text("",14),_slice=GameControls.Text("",14),_joint=GameControls.Text("",14);
+    private readonly TextEdit _log=new(){Editable=false,CustomMinimumSize=new Vector2(400,170),WrapMode=TextEdit.LineWrappingMode.Boundary};
+    private readonly OptionButton _limbs=new();
+    private readonly CheckButton _info=new(){Text="Info",ButtonPressed=true},_warnings=new(){Text="Warn",ButtonPressed=true},
+        _errors=new(){Text="Error",ButtonPressed=true},_showSlice=new(){Text="Voxel slice",ButtonPressed=false};
+    private readonly List<EntityId> _ids=new();
+    private readonly Label _layer=GameControls.Text("Z +0",14);
+    private int _offset;
+    private double _elapsed;
+    private EntityId? _selected;
 
-    public WorldDebugOverlay()
+    public WorldDebugOverlay(Action close)
     {
-        Root.AddThemeColorOverride("font_color",Colors.White);
-        Root.AddThemeColorOverride("font_outline_color",Colors.Black);
-        Root.AddThemeConstantOverride("outline_size",5);
+        var layout=GameControls.Stack(4);Root.AddChild(layout);
+        var title=new HBoxContainer();layout.AddChild(title);
+        title.AddChild(GameControls.Text("Physical diagnostics",20,GameTheme.Gold));
+        title.AddChild(GameControls.ActionButton("Close",close));
+        layout.AddChild(_status);
+        var sliceButtons=new HBoxContainer();layout.AddChild(sliceButtons);sliceButtons.AddChild(_showSlice);
+        sliceButtons.AddChild(GameControls.ActionButton("Z -",()=>Adjust(-1)));sliceButtons.AddChild(_layer);
+        sliceButtons.AddChild(GameControls.ActionButton("Z +",()=>Adjust(1)));
+        sliceButtons.AddChild(GameControls.ActionButton("Reset",()=>{_offset=0;Adjust(0);}));
+        layout.AddChild(_slice);_slice.Visible=false;
+        _slice.AddThemeFontOverride("font",new SystemFont{FontNames=new[]{"Consolas","Courier New","monospace"}});
+        _showSlice.Toggled+=v=>{_slice.Visible=v;_elapsed=1;};
+        layout.AddChild(GameControls.Text("Live anatomical pose",16,GameTheme.Gold));layout.AddChild(_limbs);layout.AddChild(_joint);
+        _limbs.ItemSelected+=i=>{if(i>=0&&i<_ids.Count)_selected=_ids[(int)i];_elapsed=1;};
+        var filters=new HBoxContainer();layout.AddChild(filters);
+        filters.AddChild(_info);filters.AddChild(_warnings);filters.AddChild(_errors);
+        filters.AddChild(GameControls.ActionButton("Copy log",()=>DisplayServer.ClipboardSet(DebugLog.GetAllText())));
+        layout.AddChild(_log);
+        foreach(var filter in new[]{_info,_warnings,_errors})filter.Toggled+=_=>_elapsed=1;
     }
 
-    public void Update(PhysicalPlayerView view,int resident,float fov)
+    private void Adjust(int step)
+    {
+        _offset=Math.Clamp(_offset+step,-32,32);_layer.Text=$"Z {_offset:+0;-0;0}";_elapsed=1;
+    }
+
+    public void Update(PhysicalPlayerView view,SpatialVolumeStream stream,float fov,PhysicalRigSnapshot? rig,
+        bool grounded,double speed,double seconds)
     {
         if(!Root.Visible)return;
-        var p=view.Position;
-        var velocity=view.SpaceVelocityTilesPerSecond;
-        Root.Text=FormattableString.Invariant(
-            $"{view.Context} | Segment {p.Segment}\nLocal ({p.Local.X:F2}, {p.Local.Y:F2}, {p.Local.Z:F2})\nHeading {view.FacingAngle:F2} | FOV {fov:F0}\nVelocity ({velocity.X:F2}, {velocity.Y:F2}, {velocity.Z:F2})\nResident volumes {resident}\nF12 diagnostics; U/J/N/K look; Y/G zoom; R reset");
+        var p=view.Position;var v=view.SpaceVelocityTilesPerSecond;
+        _status.Text=FormattableString.Invariant(
+            $"{view.Context} | Body {view.BodyId?.ToString()??"None"}\nSegment {p.Segment}\nLocal ({p.Local.X:F2}, {p.Local.Y:F2}, {p.Local.Z:F2})\n"+
+            $"Heading {view.FacingAngle:F2} | FOV {fov:F0} | Grounded {grounded}\nSpeed {speed:F2} | Velocity ({v.X:F2}, {v.Y:F2}, {v.Z:F2})\nResident volumes {stream.ResidentCount}\nF12 diagnostics; U/J/N/K look; Y/G zoom; R reset");
+        _elapsed+=seconds;
+        if(_elapsed<.25)return;
+        _elapsed=0;
+        if(_showSlice.ButtonPressed)
+        {
+            var addresses=stream.ResidentAddresses.ToHashSet();
+            var volumes=new Dictionary<SegmentAddress,ISegmentVolume>();
+            _slice.Text=PhysicalVoxelInspection.Read(p,stream.Queries.SegmentSize,_offset,5,address=>
+            {
+                if(!addresses.Contains(address))return null;
+                if(!volumes.TryGetValue(address,out var volume))volumes[address]=volume=stream.GetVolume(address);
+                return volume;
+            })+"# rock | . open | space | ? nonresident";
+        }
+        UpdateRig(rig);
+        var entries=DebugLog.GetSnapshot().Where(e=>e.Severity switch
+        {
+            DebugLogSeverity.Information=>_info.ButtonPressed,DebugLogSeverity.Warning=>_warnings.ButtonPressed,
+            DebugLogSeverity.Error=>_errors.ButtonPressed,_=>false
+        }).TakeLast(100);
+        var text=string.Join("\n",entries.Select(e=>e.ToSingleLineString()));
+        if(_log.Text!=text)_log.Text=text;
+    }
+
+    private void UpdateRig(PhysicalRigSnapshot? rig)
+    {
+        var joints=rig?.Joints??Array.Empty<PhysicalRigJoint>();
+        var ids=joints.Select(j=>j.Layout.Part.ComponentId).ToArray();
+        if(!ids.SequenceEqual(_ids))
+        {
+            _ids.Clear();_ids.AddRange(ids);_limbs.Clear();
+            foreach(var j in joints)_limbs.AddItem($"{j.Layout.Part.PartType} [{j.Layout.PoseIndex}]");
+            var i=_selected.HasValue?_ids.IndexOf(_selected.Value):-1;
+            if(i<0&&_ids.Count>0)i=0;
+            if(i>=0){_limbs.Select(i);_selected=_ids[i];}else _selected=null;
+        }
+        var sample=joints.FirstOrDefault(j=>j.Layout.Part.ComponentId==_selected);
+        if(sample is null){_joint.Text="No sampled anatomy.";return;}
+        var r=sample.Local.Rotation;var t=sample.Local.Translation;
+        _joint.Text=$"ID {sample.Layout.Part.ComponentId.Value}\nParent {sample.Layout.ParentId?.Value.ToString()??"None"}\n"+
+            $"Visible {sample.Visible} | Severed {sample.Layout.Part.IsSevered}\nRotation XYZ ({r.X:F3}, {r.Y:F3}, {r.Z:F3}) rad\n"+
+            $"Translation XYZ ({t.X:F3}, {t.Y:F3}, {t.Z:F3})";
     }
 }
