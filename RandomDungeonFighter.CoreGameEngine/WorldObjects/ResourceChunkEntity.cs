@@ -31,6 +31,8 @@ public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPr
     /// </summary>
     public double Yield { get; set; }
 
+    public Items.Processing.Records.MaterialProcessingState? ProcessingState { get; set; }
+
     /// <summary>
     /// Surface hardness for combat resolution. Derived from material density as a proxy.
     /// </summary>
