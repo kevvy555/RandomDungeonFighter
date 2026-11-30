@@ -38,7 +38,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
                 v.Add(new ValidationViolation("MAX_TOTAL_PARTS", $"Total parts {totalParts} exceeds MaxTotalParts {limits.MaxTotalParts}."));
 
             // Per-category caps
-            var categoryCounts = CountCategories(item, out var missingDefs, out var defErrors);
+            var categoryCounts = CountCategories(item, ctx.Definitions, out var missingDefs, out var defErrors);
             foreach (var err in defErrors) v.Add(err);
             if (missingDefs.Count > 0)
                 v.Add(new ValidationViolation("PART_DEF_MISSING", $"Missing part definitions: {string.Join(",", missingDefs)}"));
@@ -156,6 +156,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
 
         private CategoryCounts CountCategories(
             ItemInstance item,
+            IDefinitionStore? definitions,
             out List<string> missingPartDefs,
             out List<ValidationViolation> defErrors)
         {
@@ -173,6 +174,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
             {
                 // Heuristic: if def id contains these tokens. Replace with defs-aware logic when wiring defs into validation.
                 var id = p.DefinitionId.Value;
+                if(definitions is not null)
+                {
+                    if(!definitions.TryGetPart(p.DefinitionId,out var definition)){missingPartDefs.Add(id);continue;}
+                    switch(definition.Category)
+                    {
+                        case PartCategory.Structural: structural++;break;
+                        case PartCategory.Finishing: finishing++;break;
+                        case PartCategory.Augment: augment++;break;
+                        default: defErrors.Add(new("CATEGORY_INVALID",$"Invalid category for {id}."));break;
+                    }
+                    continue;
+                }
 
                 if (id.Contains("augment", StringComparison.OrdinalIgnoreCase)) augment++;
                 else if (id.Contains("finish", StringComparison.OrdinalIgnoreCase)) finishing++;
@@ -194,6 +207,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
             foreach (var g in groups)
             {
                 var count = g.Count();
+                if(ctx.Definitions is { } defs&&item.Parts.TryGetValue(g.Key.ParentPartId,out var parent)&&
+                   defs.TryGetPart(parent.DefinitionId,out var parentDef))
+                {
+                    var slot=parentDef.Anchors.FirstOrDefault(a=>a.Kind==g.Key.AnchorKind&&a.AnchorSlotId==g.Key.AnchorSlotId);
+                    if(slot is null)v.Add(new("SLOT_MISSING","Connection anchor no longer exists."));
+                    else if(count>slot.MaxChildren||(!slot.AllowsMultipleChildren&&count>1))
+                        v.Add(new("SLOT_CAPACITY","Connection exceeds authored anchor capacity."));
+                }
                 // We do not have defs here, so we can only enforce global safety-like caps.
                 // The real per-anchor MaxChildren enforcement is done in AssemblyQueryService.CanAttach (defs-aware).
                 // Here, still enforce a hard upper bound for sanity in multiplayer/load validation:
