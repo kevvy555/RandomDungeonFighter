@@ -21,9 +21,9 @@ public sealed class DungeonGenerationPreview
         var view=new SubViewport{Size=new Vector2I(640,480),OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.WhenVisible};
         Root.AddChild(view);
         var world=new Node3D();view.AddChild(world);world.AddChild(_camera);world.AddChild(_orbit);_orbit.AddChild(_geometry);
-        world.AddChild(new WorldEnvironment{Environment=new Godot.Environment{
-            BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color(.07f,.09f,.13f),
-            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.7f}});
+        world.AddChild(new WorldEnvironment{Environment=new global::Godot.Environment{
+            BackgroundMode=global::Godot.Environment.BGMode.Color,BackgroundColor=new Color(.07f,.09f,.13f),
+            AmbientLightSource=global::Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.7f}});
         world.AddChild(new DirectionalLight3D{RotationDegrees=new Vector3(-40,-30,0),LightEnergy=1.1f});
         Root.GuiInput+=Input;Reset();
     }
