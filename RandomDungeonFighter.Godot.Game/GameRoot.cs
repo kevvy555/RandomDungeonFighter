@@ -47,6 +47,7 @@ public partial class GameRoot : Node
     private GameFlowScreen? _mountedScreen;
     private PhysicalWorldPresentation? _physicalPresentation;
     private WorldDebugOverlay? _worldDiagnostics;
+    private LimbInspectionPreview? _limbPreview;
     private PhysicalSoundPlayer? _sound;
     private readonly System.Collections.Concurrent.ConcurrentQueue<GameFlowState> _pendingFlow = new();
 
@@ -178,6 +179,7 @@ public partial class GameRoot : Node
                     foreach(var cue in soundFrame.DrainSoundCues())
                         sound.Play(cue,_physicalPresentation.Root,physical.Origin.Mapper,physical.Player.Position);
                 }
+                if(_worldDiagnostics?.LimbPreviewActive==true)_limbPreview?.Refresh((float)Math.Clamp(delta,0,.1));
                 var diagnosticCharacter=Services.Characters.CurrentCharacter;
                 _worldDiagnostics?.Update(physical.Player,physical.Stream,_physicalPresentation.CameraControls.FieldOfView,
                     diagnosticCharacter is null?null:Services.PhysicalFrame?.GetPose(diagnosticCharacter.Id),
@@ -583,11 +585,52 @@ public partial class GameRoot : Node
             if (!_worldDiagnostics.Root.Visible) _physicalPresentation.CameraControls.Reset();
         }
         if (!_worldDiagnostics.Root.Visible) return;
+        if(_worldDiagnostics.LimbPreviewActive)
+        {
+            ProcessLimbInspectionKeys();
+            return;
+        }
         int Axis(InputAction positive,InputAction negative) => (DungeonInput.IsPressed(positive)?1:0)-(DungeonInput.IsPressed(negative)?1:0);
         var controls=_physicalPresentation.CameraControls;
         if (DungeonInput.WasPressed(InputAction.DebugCamReset)) controls.Reset();
         else controls.Adjust(Axis(InputAction.DebugCamRight,InputAction.DebugCamLeft),
             Axis(InputAction.DebugCamUp,InputAction.DebugCamDown),Axis(InputAction.DebugZUp,InputAction.DebugZDown),seconds);
+    }
+
+    private void ProcessLimbInspectionKeys()
+    {
+        foreach(var (action,command) in new[]
+        {
+            (InputAction.LimbInspectorRotateLeft,LimbInspectionCommand.RotateLeft),
+            (InputAction.LimbInspectorRotateRight,LimbInspectionCommand.RotateRight),
+            (InputAction.LimbInspectorPitchUp,LimbInspectionCommand.PitchUp),
+            (InputAction.LimbInspectorPitchDown,LimbInspectionCommand.PitchDown),
+            (InputAction.LimbInspectorRollLeft,LimbInspectionCommand.RollLeft),
+            (InputAction.LimbInspectorRollRight,LimbInspectionCommand.RollRight),
+            (InputAction.LimbInspectorResetSelected,LimbInspectionCommand.ResetSelected),
+            (InputAction.LimbInspectorResetAll,LimbInspectionCommand.ResetAll),
+            (InputAction.LimbInspectorToggleSelectedVisibility,LimbInspectionCommand.ToggleSelected),
+            (InputAction.ToggleHeadTorsoVisibility,LimbInspectionCommand.ToggleHeadTorso)
+        })
+            if(DungeonInput.WasPressed(action))ExecuteLimbInspection(command);
+    }
+
+    private void ExecuteLimbInspection(LimbInspectionCommand command)
+    {
+        if(_limbPreview is not { } preview)return;
+        switch(command)
+        {
+            case LimbInspectionCommand.RotateLeft:preview.Step(0,-1);break;
+            case LimbInspectionCommand.RotateRight:preview.Step(0,1);break;
+            case LimbInspectionCommand.PitchUp:preview.Step(1,1);break;
+            case LimbInspectionCommand.PitchDown:preview.Step(1,-1);break;
+            case LimbInspectionCommand.RollLeft:preview.Step(2,-1);break;
+            case LimbInspectionCommand.RollRight:preview.Step(2,1);break;
+            case LimbInspectionCommand.ResetSelected:preview.ResetSelected();break;
+            case LimbInspectionCommand.ResetAll:preview.ResetAll();break;
+            case LimbInspectionCommand.ToggleSelected:preview.ToggleSelected();break;
+            case LimbInspectionCommand.ToggleHeadTorso:preview.ToggleHeadTorso();break;
+        }
     }
 
     private void MountPhysicalWorld()
@@ -599,13 +642,22 @@ public partial class GameRoot : Node
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
         _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
         ShowWorld(_physicalPresentation.Root);
+        Control? inspector=null;
+        if(Services.Characters.CurrentCharacter is { } current&&Services.Catalog is { } catalog)
+        {
+            var preview=new LimbInspectionPreview(current,catalog.SpeciesDefinitions.GetDefinition(current.SpeciesId),
+                new TerrainMaterialPalette(colors),Services.Items.GetItem);
+            _limbPreview=preview;
+            inspector=LimbInspectorPanel.Create(preview.Root,preview.Parts,id=>preview.Selection=id,
+                ExecuteLimbInspection,mode=>preview.Playback=mode,speed=>preview.Speed=speed);
+        }
         _worldDiagnostics = new WorldDebugOverlay(()=>
         {
             if(_worldDiagnostics is { } debug)debug.Root.Visible=false;
             _physicalPresentation?.CameraControls.Reset();
             GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
             ResetInput();
-        });
+        },inspector);
         GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);
         _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
     }
@@ -613,6 +665,7 @@ public partial class GameRoot : Node
     private void UnmountPhysicalWorld()
     {
         _sound?.StopAll();
+        _limbPreview=null;
         _services?.PhysicalFrame?.DrainSoundCues();
         if (_worldDiagnostics is { } diagnostics)
         {
