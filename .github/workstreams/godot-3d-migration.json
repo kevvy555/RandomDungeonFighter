@@ -3,7 +3,7 @@
   "branch": "feature/godot-3d-migration",
   "base": "Development",
   "baseline": "50d47ee2d93feabbe8762086f14ed31adb40a0bb",
-  "validation": "deferred-until-all-implementation-stories-complete",
+  "validation": "implementation-gate-open; restore/build/test/runtime/manual/export required before cutover",
   "stories": [
     {
       "id": "S01",
@@ -246,7 +246,7 @@
       "issue": 61
     }
   ],
-  "status": "implementation",
+  "status": "implementation-complete-pending-validation",
   "implementationCompletePendingValidation": [
     "S01",
     "S02",
@@ -259,6 +259,7 @@
     "S09",
     "S10",
     "S11",
+    "S12",
     "S13",
     "S14",
     "S15",
@@ -304,14 +305,13 @@
     "S55",
     "S56",
     "S57",
-    "S58"
+    "S58",
+    "S59",
+    "S60"
   ],
-  "activeStory": "S12",
+  "activeStory": null,
   "testsExecuted": 0,
-  "inProgressStories": [
-    "S12",
-    "S60",
-    "S59"
-  ],
-  "saveCompatibility": "new Godot saves only; existing legacy save conversion waived by user 2026-11-30"
+  "inProgressStories": [],
+  "saveCompatibility": "new Godot saves only; existing legacy save conversion waived by user 2026-11-30",
+  "generatorDecision": "D18: both campaign entry choices use shared connected celestial generation; legacy standalone AABB provider reference-only"
 }
