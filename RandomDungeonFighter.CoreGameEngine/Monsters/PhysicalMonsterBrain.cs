@@ -31,7 +31,7 @@ internal sealed class PhysicalMonsterBrain
         var delta=nav.Difference(player,m.Position);
         var distance=delta.LengthSquared();
         var hit=m.WasRecentlyHit;
-        var reactive=hit&&m.Behavior is AiBehavior.Idle or AiBehavior.Wander;
+        var reactive=hit&&(m.Behavior is AiBehavior.Idle or AiBehavior.Wander);
         if(reactive&&delta.X*delta.X+delta.Y*delta.Y>.01f)
             m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
         var see=nav.CanSee(m,player);
@@ -111,7 +111,7 @@ internal sealed class PhysicalMonsterBrain
     private void Enter(MonsterInstance m,AiBehavior behavior)
     {
         if(m.Behavior==behavior)return;
-        m.Behavior=behavior;_path=null;_next=0;_repath=0;
+        m.Behavior=behavior;_path=null;_next=0;_repath=0;_blockedTime=0;
         if(behavior==AiBehavior.Chase){m.StateTimer=MonsterAI.ChaseTimeout;m.EverActivated=true;}
         if(behavior==AiBehavior.Search)m.StateTimer=MonsterAI.SearchDuration;
     }
@@ -167,7 +167,10 @@ internal sealed class PhysicalMonsterBrain
                         if(path is not null){_path=path;_next=path.Length>1?1:0;}
                     }
                 }
-                if(!HasPath){Enter(m,AiBehavior.Idle);_wander=.5f+(float)rng.NextDouble()*1.5f;}
+                // Idle-to-wander has an intentional short delay. Do not cancel it
+                // before its first destination has actually been selected.
+                if(!HasPath&&(_path is not null||_wander>=MonsterAI.WanderInterval))
+                {Enter(m,AiBehavior.Idle);_wander=.5f+(float)rng.NextDouble()*1.5f;}
                 break;
         }
     }
