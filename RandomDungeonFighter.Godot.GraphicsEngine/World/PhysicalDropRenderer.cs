@@ -22,7 +22,7 @@ internal sealed class PhysicalDropRenderer(Node3D parent,TerrainMaterialPalette 
                     Add(obj.ObjectId,pos,obj.MaterialId,new((float)obj.PhysicalWidth,(float)obj.PhysicalHeight,(float)obj.PhysicalDepth),player,mapper,visible);
             foreach(var chunk in body.ResourceChunks)
                 if(chunk.IsActive&&chunk.Position.IsValid)
-                    Add(chunk.Id.Value,chunk.Position,chunk.MaterialId,new(chunk.Width,chunk.Height,chunk.Depth),player,mapper,visible);
+                    Add(chunk.Id.Value,chunk.Position,chunk.MaterialId,new((float)chunk.Width,(float)chunk.Height,(float)chunk.Depth),player,mapper,visible);
             foreach(var drop in body.DroppedItems)
                 if(drop.IsActive&&drop.UsesPhysicalPosition&&drop.Position.IsValid)
                 {
