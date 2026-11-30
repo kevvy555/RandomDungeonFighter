@@ -30,3 +30,6 @@ S27 remains in progress: physical player push, corpse speed/stack and XYZ cleara
 
 ## Physical population membership
 Resolve exact body/dungeon/level via generated per-voxel structure annotation and layout Z; require actual supported clear spawn/drop positions. Actor/corpse and resource/drop coordinates stay on universal grid. Corpse stacking uses canonical voxel; fourth corpse may slide to supported adjacent cell after terrain/door clearance. Non-spherical conversion and older layout repair remain outstanding.
+
+## Physical stair and entrance hardening (2026-11-30)
+S23/S27: direction-aware Core stair walking follows real face-connected treads via swept clearance and consumes normal movement budget; explicit shafts unchanged. Complete route preflight checks physical sphere and legacy carver bounds before creating a child level. Actual generated surface marker becomes a waypoint, unannotated pre-carved passage cells become climbable, existing structure identity is retained. No old save repair required under D17; existing planar provider conversion remains unresolved. Sparse allocation entrance failure, placed-object/dynamic collision parity and runtime validation remain open. See ImplementationCheckpoints.md.
