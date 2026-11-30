@@ -31,6 +31,7 @@ public sealed class PhysicalCombatDropsTest
         var otherUpper=Part(BodyPartType.UpperArm);
         var otherLower=Part(BodyPartType.LowerArm);
         var otherHand=Part(BodyPartType.Hand);
+        otherUpper.SideIndex=otherLower.SideIndex=otherHand.SideIndex=1;
         creature.SetBodyParts(new[]{torso,upper,lower,hand,otherUpper,otherLower,otherHand});
         var layout=CreatureRigLayout.Build(creature.BodyParts);
         var lost=layout.Parts.Single(p=>p.Part==hand).ParentId;
