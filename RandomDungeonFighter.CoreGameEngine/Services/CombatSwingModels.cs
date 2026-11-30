@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
@@ -16,7 +17,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         ItemInstance Weapon,
         DefinitionId TargetMaterialId,
         double TargetHardness,
-        long Tick);
+        long Tick,
+        MeleeImpactContext? Melee = null);
+
+    /// <summary>Already accepted and stamina-charged creature contact, with the actual
+    /// selected striking component and anatomical damage packet inputs.</summary>
+    public sealed record MeleeImpactContext(ICreatureStats Defender,AttackDefinition Attack,EntityId ContactPartId);
 
     /// <summary>
     /// Reason a mining swing was blocked before resolution.
