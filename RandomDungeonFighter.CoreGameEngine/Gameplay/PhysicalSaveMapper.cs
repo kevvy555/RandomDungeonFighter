@@ -37,6 +37,7 @@ public static class PhysicalSaveMapper
             doc.World is null||doc.Character is null||doc.Items?.Items is null||
             !double.IsFinite(doc.Session.TotalGameSeconds)||doc.Session.TotalGameSeconds<0)
             throw new InvalidDataException("Invalid physical save generation.");
+        ValidateWorldDocuments(doc);
         var session=SaveGameSerializer.FromDocuments(doc.Session,doc.World);
         var player=doc.Character.ToDomain();
         if(player.Id!=session.CharacterId||player.IsDead)
@@ -68,6 +69,51 @@ public static class PhysicalSaveMapper
         ValidateRuntime(session,player,index);
         return(session,player,items);
     }
+    private static void ValidateWorldDocuments(PhysicalSaveDocument doc)
+    {
+        var size=doc.Session.SpatialManager.SegmentSizeTiles;
+        if(size<=0)throw new InvalidDataException("Invalid saved segment size.");
+        var ids=new HashSet<Guid>();
+        void Identity(Guid id)
+        {
+            if(id==Guid.Empty||!ids.Add(id))throw new InvalidDataException("Invalid or duplicated world entity identity.");
+        }
+        void Position(SpatialCoordinateDto? dto)
+        {
+            if(dto is null)throw new InvalidDataException("Missing canonical world position.");
+            var p=new SpatialCoordinate(dto.SegX,dto.SegY,dto.SegZ,dto.LocalX,dto.LocalY,dto.LocalZ);
+            if(!p.IsValid||SpatialCoordinateMath.Normalize(p,size)!=p)
+                throw new InvalidDataException("Invalid canonical world position.");
+        }
+        foreach(var body in doc.World.CelestialBodyStates.Values)
+        {
+            foreach(var actor in body.Monsters.Concat(body.DeadMonsters??new()))
+            {
+                Identity(actor.Id);
+                if(!actor.UsesPhysicalPosition)throw new InvalidDataException("Nonphysical monster in physical save.");
+                Position(actor.Position);
+            }
+            foreach(var drop in body.DroppedItems)
+            {
+                Identity(drop.Id);
+                if(!drop.UsesPhysicalPosition)throw new InvalidDataException("Nonphysical drop in physical save.");
+                Position(drop.Position);
+            }
+            foreach(var chunk in body.ResourceChunks)
+            {
+                if(!Guid.TryParse(chunk.Id,out var id))throw new InvalidDataException("Invalid resource identity.");
+                Identity(id);Position(chunk.Position);
+            }
+            foreach(var placed in body.PlacedObjects.Where(p=>p.IsActive))
+            {
+                Identity(placed.ObjectId);
+                if(placed.SegmentX is not { } x||placed.SegmentY is not { } y||placed.SegmentZ is not { } z)
+                    throw new InvalidDataException("Missing placed-object position.");
+                Position(new SpatialCoordinateDto{SegX=x,SegY=y,SegZ=z,LocalX=placed.LocalX,LocalY=placed.LocalY,LocalZ=placed.LocalZ});
+            }
+        }
+    }
+
     private static void ValidateActor(CreatureEntity actor,Dictionary<EntityId,ItemInstance> index,HashSet<EntityId> carried)
     {
         if(actor.Id.Value==Guid.Empty||actor.BodyParts.Select(p=>p.ComponentId).Distinct().Count()!=actor.BodyParts.Count)
@@ -88,9 +134,12 @@ public static class PhysicalSaveMapper
                     !item.Parts.ContainsKey(worn.ItemPartId))
                     throw new InvalidDataException("Invalid saved worn component.");
         }
-        if(actor is Monsters.MonsterInstance monster&&monster.CarriedKeyId is { } key&&
-            (!index.TryGetValue(key,out var keyItem)||keyItem.OwnerCharacterId is { } ownerId&&ownerId!=actor.Id))
-            throw new InvalidDataException("Invalid saved monster key.");
+        if(actor is Monsters.MonsterInstance monster&&monster.CarriedKeyId is { } key)
+        {
+            if(!index.TryGetValue(key,out var keyItem)||keyItem.OwnerCharacterId is { } ownerId&&ownerId!=actor.Id||
+                !actor.OwnsItem(key)&&!carried.Add(key))
+                throw new InvalidDataException("Invalid or shared saved monster key.");
+        }
     }
 
     private static Dictionary<EntityId,EntityId> ValidateContainers(Dictionary<EntityId,ItemInstance> index)
