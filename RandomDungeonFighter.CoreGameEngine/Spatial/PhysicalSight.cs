@@ -54,7 +54,7 @@ public static class PhysicalSight
         return IntersectsBox(origin,delta,min,max,out _);
     }
 
-    private static bool IntersectsBox(Vector3 origin,Vector3 delta,Vector3 min,Vector3 max,out float enter)
+    public static bool IntersectsBox(Vector3 origin,Vector3 delta,Vector3 min,Vector3 max,out float enter)
     {
         enter=0;float exit=1;
         return Slab(origin.X,delta.X,min.X,max.X,ref enter,ref exit)
