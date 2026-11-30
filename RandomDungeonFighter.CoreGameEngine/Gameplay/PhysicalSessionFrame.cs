@@ -22,7 +22,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private DungeonFrameMaintenance _maintenance = new();
     private GameSession? _session;
     private readonly PhysicalMonsterLifecycle? _lifecycle=definitions is not null ? new(definitions,characters.ItemStorage) : null;
-    private Random _rewards = new(0);
+    private PhysicalRandom _rewards = new(0);
     private PhysicalMonsterSimulation _monsters=new();
     private readonly List<PhysicalSoundCue> _soundCues=new();
     private readonly PhysicalFootstepCadence _playerSteps=new();
@@ -65,6 +65,14 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     }
     public string LastAction=>_interactionMessage??combat?.LastAction??string.Empty;
 
+    public void CaptureRuntime(GameSession session)
+    {
+        if(!ReferenceEquals(_session,session))return;
+        var state=combat?.CaptureRuntime()??new PhysicalRuntimeSave();
+        state.RewardRandomState=_rewards.State;
+        session.SavedPhysicalRuntime=state;
+    }
+
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
         float seconds, float swingCooldownSeconds = 0)
     {
@@ -86,16 +94,20 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             _monsters=new();combat?.Reset(controller.Session.Config.Seed);_interactionMessage=null;
             _playerSteps.Reset();_soundCues.Clear();_feedback.Clear();
             if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
-            _rewards = new Random(controller.Session.Config.Seed);
+            _rewards = new PhysicalRandom(unchecked((ulong)controller.Session.Config.Seed));
             if(_lifecycle is not null)
                 foreach(var state in controller.Session.SphereDigStates.Values)
                 {
                     _lifecycle.BindRestoredResources(state);
                     PhysicalCorpseStacks.Rebuild(state,controller.Session.Config.SegmentSizeTiles);
-                    // A restored timer is not a live accepted action. Until S56
-                    // restores full actions, discard orphaned animation timers, never replay damage.
+                    // Clear orphan timers before restoring accepted actions.
                     foreach(var actor in state.Monsters.Concat(state.DeadMonsters))actor.SwingTimer=0;
                 }
+            if(controller.Session.SavedPhysicalRuntime is { } runtime)
+            {
+                _rewards=new(runtime.RewardRandomState);
+                combat?.RestoreRuntime(runtime,controller.Session,characters.GetCurrentCharacter());
+            }
         }
 
         var character = characters.GetCurrentCharacter();
