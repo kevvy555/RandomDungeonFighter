@@ -298,7 +298,7 @@ public partial class GameRoot : Node
         _pendingAssemblyDraft=null;
         var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
         var initial=_assemblyInitialPart;_assemblyInitialPart=null;
-        var screen=new AssemblyCanvasScreen(draft,character,catalog.Definitions,catalog.Parts,crafting.Derived,
+        var screen=new AssemblyCanvasScreen(draft,character,catalog.Definitions,catalog.Parts,crafting.Derived,crafting.Analysis,
             preview.Root,(item,selected,anchors,snap)=>preview.Show(item,catalog.Definitions,selected,anchors,snap),
             StoreCraftedItem,()=>Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token),
             flow.BackFromAssembly,initial,Services.Storage is null?null:(name,item)=>TemplateStore().Save(name,item,replace:true));
