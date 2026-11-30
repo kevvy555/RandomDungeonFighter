@@ -106,7 +106,7 @@ public static class ResourceChunkService
         double yield = 1.0)
     {
         var volume = density > 0.0 ? mass / density : 1.0;
-        var side = (float)Math.Cbrt(Math.Max(volume, 0.0));
+        var side = Math.Cbrt(Math.Max(volume, 0.0));
 
         return new ResourceChunkEntity(
             materialId,
