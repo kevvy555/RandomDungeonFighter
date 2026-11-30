@@ -78,6 +78,19 @@ public sealed class PhysicalPlayerMotionTest
         Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
     }
 
+    [Test]
+    public void KnockbackSweepsAgainstWallAndDoesNotMoveForCoincidentSource()
+    {
+        var body=new CelestialBodyState();body.SetRoom(1,1,7);body.SetRoom(2,1,7);
+        var motion=CreateUndergroundMotion(body,7);
+        var start=motion.Position;
+        Assert.That(motion.ApplyKnockback(start,1),Is.False);
+        var source=SpatialCoordinateMath.Translate(start,8,-1,0,0);
+        Assert.That(motion.ApplyKnockback(source,4),Is.True);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8).X,Is.EqualTo(2));
+        Assert.That(motion.Position.Local.X,Is.LessThanOrEqualTo(2.651f));
+    }
+
     private static PhysicalPlayerMotion CreateUndergroundMotion(CelestialBodyState body,int z)
     {
         const int size=8;
