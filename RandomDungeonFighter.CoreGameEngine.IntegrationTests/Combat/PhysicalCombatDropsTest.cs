@@ -58,5 +58,14 @@ public sealed class PhysicalCombatDropsTest
         Assert.That(item.OwnerCharacterId,Is.EqualTo(sharedGrip?(EntityId?)creature.Id:null));
         if(!sharedGrip)Assert.That(body.DroppedItems.Single().Position,Is.EqualTo(P(0)));
         else Assert.That(otherHand.HeldItemId,Is.EqualTo(id));
+        var newItem=EntityId.New();
+        // Occupy the remaining functional hand, whether or not it shared the original item.
+        otherHand.HeldItemId=newItem;
+        Assert.That(creature.TryHoldItem(EntityId.New()),Is.False);
+        // A stale grip on the lost hand cannot become the main weapon again.
+        hand.HeldItemId=id;
+        Assert.That(creature.MainHandItemId,Is.EqualTo(newItem));
+        Assert.That(layout.GetDetachedPartIds(),Does.Contain(hand.ComponentId));
+        Assert.That(layout.GetDetachedPartIds(),Does.Not.Contain(otherHand.ComponentId));
     }
 }
