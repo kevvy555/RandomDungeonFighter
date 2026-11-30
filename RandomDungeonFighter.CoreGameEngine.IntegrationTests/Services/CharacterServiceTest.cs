@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -114,6 +115,51 @@ public sealed class CharacterServiceTest
         Assert.That(bag.OwnerCharacterId, Is.Null);
         Assert.That(child.OwnerCharacterId, Is.EqualTo(foreign));
         Assert.That(character.OwnsItem(bag.ItemId), Is.False);
+    }
+
+    [Test]
+    public void EquipExtractsNestedItemBeforeReleasingFormerContainer()
+    {
+        var (service,character,bag,child)=Setup();
+        Assert.That(service.TryStorePickedUpItem(bag),Is.True);
+        var result=service.Dispatcher.Dispatch<EquipmentCommandResult>(new EquipItemCommand(character.Id,child.ItemId));
+        Assert.That(result.Success,Is.True,result.Error);
+        Assert.That(character.MainHandItemId,Is.EqualTo(child.ItemId));
+        Assert.That(character.OwnsItem(bag.ItemId),Is.True);
+        var compartment=bag.Parts[bag.RootPartId].Compartment!;
+        Assert.That(compartment.Contents,Is.Empty);
+        Assert.That(compartment.CurrentVolume,Is.Zero.Within(1e-9));
+        Assert.That(compartment.CurrentWeight,Is.Zero.Within(1e-9));
+    }
+
+    [Test]
+    public void InaccessibleContainerRejectsEquipWithoutChangingGrip()
+    {
+        var (service,character,bag,child)=Setup();
+        Assert.That(service.TryStorePickedUpItem(bag),Is.True);
+        character.TryReleaseItem(bag.ItemId);
+        var occupied=EntityId.New();
+        character.TryHoldItem(occupied);
+        var result=service.Dispatcher.Dispatch<EquipmentCommandResult>(new EquipItemCommand(character.Id,child.ItemId));
+        Assert.That(result.Success,Is.False);
+        Assert.That(character.MainHandItemId,Is.EqualTo(occupied));
+        Assert.That(bag.Parts[bag.RootPartId].Compartment!.Contents,Does.Contain(child.ItemId));
+    }
+
+    [Test]
+    public void DeleteRejectsLoadedContainerAndRemovesNestedReference()
+    {
+        var (service,character,bag,child)=Setup();
+        Assert.That(service.TryStorePickedUpItem(bag),Is.True);
+        Assert.That(service.TryDeleteInventoryObject(bag.ItemId),Is.False);
+        Assert.That(service.TryDeleteInventoryObject(child.ItemId),Is.True);
+        Assert.That(service.GetItem(child.ItemId),Is.Null);
+        Assert.That(character.OwnsItem(child.ItemId),Is.False);
+        Assert.That(bag.Parts[bag.RootPartId].Compartment!.Contents,Is.Empty);
+        Assert.That(service.TryDeleteInventoryObject(bag.ItemId),Is.True);
+        Assert.That(character.MainHandItemId,Is.Null);
+        Assert.That(character.OwnedItemIds,Is.Empty);
+        Assert.That(service.TryDeleteInventoryObject(bag.ItemId),Is.False);
     }
 
     private sealed class SelectionStore : ICharacterStore
