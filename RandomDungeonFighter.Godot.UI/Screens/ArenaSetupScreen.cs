@@ -1,6 +1,9 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.Godot.UI.Controls;
 
@@ -10,7 +13,7 @@ public static class ArenaSetupScreen
 {
     private static readonly string[] Species=["human","elf","dwarf","orc","orc_boss","orc_spider"];
     private static readonly string[] Metals=["mat_iron","mat_steel","mat_bronze","mat_mithril","mat_blacksteel","mat_platinum"];
-    public static Control Create(ArenaConfig initial,Action<ArenaConfig> start,Action back)
+    public static Control Create(ArenaConfig initial,Action<ArenaConfig> start,Action back,IDefinitionStore definitions,IDerivedStatsService derived)
     {
         var config=initial;
         var root=new MarginContainer();root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -22,8 +25,17 @@ public static class ArenaSetupScreen
         var player=GameControls.Stack();var monster=GameControls.Stack();
         GameControls.Card(columns).AddChild(GameControls.Scroll(player));
         GameControls.Card(columns).AddChild(GameControls.Scroll(monster));
-        BuildPlayer(player,initial,c=>config=c(config));
-        BuildMonster(monster,initial,c=>config=c(config));
+        var playerStats=GameControls.Text("",14,GameTheme.Muted);
+        var monsterStats=GameControls.Text("",14,GameTheme.Muted);
+        void RefreshStats()
+        {
+            playerStats.Text=WeaponStats(config.PlayerWeaponArchetype,config.PlayerWeaponMaterial,definitions,derived);
+            monsterStats.Text=config.MonsterWeaponMode==ArenaWeaponMode.Random?"Weapon generated from fight seed":
+                WeaponStats(config.MonsterWeaponArchetype,config.MonsterWeaponMaterial,definitions,derived);
+        }
+        BuildPlayer(player,initial,c=>{config=c(config);RefreshStats();},playerStats);
+        BuildMonster(monster,initial,c=>{config=c(config);RefreshStats();},monsterStats);
+        RefreshStats();
         var fight=GameControls.Card(layout);
         var row=new HBoxContainer();fight.AddChild(row);
         Number(row,"Seed",initial.Seed,0,99999,1,v=>config=config with{Seed=(int)v});
@@ -40,7 +52,7 @@ public static class ArenaSetupScreen
         return root;
     }
 
-    private static void BuildPlayer(VBoxContainer box,ArenaConfig c,Action<Func<ArenaConfig,ArenaConfig>> edit)
+    private static void BuildPlayer(VBoxContainer box,ArenaConfig c,Action<Func<ArenaConfig,ArenaConfig>> edit,Label stats)
     {
         box.AddChild(GameControls.Text("Player",23,GameTheme.Gold));
         Choice(box,"Species",Species,c.PlayerSpeciesId,v=>edit(a=>a with{PlayerSpeciesId=v}));
@@ -50,6 +62,7 @@ public static class ArenaSetupScreen
         Number(box,"Stamina",c.PlayerStaminaMax,10,500,1,v=>edit(a=>a with{PlayerStaminaMax=v}));
         Choice(box,"Weapon",DefaultWeaponCatalog.GetAllEntries().Select(e=>e.DisplayName).ToArray(),c.PlayerWeaponArchetype,v=>edit(a=>a with{PlayerWeaponArchetype=v}));
         Choice(box,"Weapon material",Metals,c.PlayerWeaponMaterial,v=>edit(a=>a with{PlayerWeaponMaterial=v}));
+        box.AddChild(stats);
         Armour(box,c.PlayerArmour??new(),v=>edit(a=>a with{PlayerArmour=v}));
     }
     private static void BuildMonster(VBoxContainer box,ArenaConfig c,Action<Func<ArenaConfig,ArenaConfig>> edit)
@@ -67,6 +80,7 @@ public static class ArenaSetupScreen
         Choice(box,"Weapon mode",Enum.GetNames<ArenaWeaponMode>(),c.MonsterWeaponMode.ToString(),v=>edit(a=>a with{MonsterWeaponMode=Enum.Parse<ArenaWeaponMode>(v)}));
         Choice(box,"Specific weapon",DefaultWeaponCatalog.GetAllEntries().Select(e=>e.DisplayName).ToArray(),c.MonsterWeaponArchetype,v=>edit(a=>a with{MonsterWeaponArchetype=v}));
         Choice(box,"Specific material",Metals,c.MonsterWeaponMaterial,v=>edit(a=>a with{MonsterWeaponMaterial=v}));
+        box.AddChild(stats);
         Armour(box,c.MonsterArmour??new(),v=>edit(a=>a with{MonsterArmour=v}));
     }
 
@@ -98,6 +112,18 @@ public static class ArenaSetupScreen
         Toggle("Upper leg metal",a.UpperLegMetal,(x,v)=>x with{UpperLegMetal=v});
         Toggle("Foot cloth",a.FootCloth,(x,v)=>x with{FootCloth=v});
         Toggle("Foot leather",a.FootLeather,(x,v)=>x with{FootLeather=v});
+    }
+    private static string WeaponStats(string name,string material,IDefinitionStore definitions,IDerivedStatsService derived)
+    {
+        try
+        {
+            var item=DefaultWeaponCatalog.Build(name,definitions,EntityId.New(),new DefinitionId(material));
+            if(item is null)return "Weapon unavailable";
+            var stats=derived.ComputeItem(item,null,definitions);
+            var damageType=stats.DamagePotentialByPart?.Values.FirstOrDefault() is { } profile?profile.DamageType.ToString():"Mixed";
+            return $"Damage {stats.DamagePotential:F1} | {damageType} | Reach {stats.WeaponReachTiles:F2}\nSpeed {stats.AttackSpeedFactor:F2} | Mass {stats.TotalMass:F1}";
+        }
+        catch(Exception e){return "Stats unavailable: "+e.Message;}
     }
     private static void Choice(Container parent,string label,string[] options,string selected,Action<string> changed)
     {
