@@ -95,7 +95,7 @@ public sealed class EquipService
     {
         ArgumentNullException.ThrowIfNull(bodyPart);
 
-        var entry = bodyPart.WornItems.FirstOrDefault(w => w.ItemId == itemId);
+        var entry = bodyPart.WornItems.Where(w => w.ItemId == itemId).OrderByDescending(w=>w.LayerIndex).FirstOrDefault();
         if (entry == null)
             return EquipResult.Fail($"Item '{itemId}' is not worn on body part '{bodyPart.PartType}'.");
 
