@@ -10,6 +10,7 @@ public sealed class PhysicalRuntimeSave
     public List<PhysicalSwingSave> Swings {get;set;}=new();
     public PhysicalKickSave? Kick {get;set;}
     public PhysicalAiSave? Ai {get;set;}
+    public List<PhysicalAiSave> InactiveAi {get;set;}=new();
     public Dictionary<Guid,long> ScrapCleanupDays {get;set;}=new();
 }
 
