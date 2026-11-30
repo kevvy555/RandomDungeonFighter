@@ -243,8 +243,7 @@ public sealed class DesktopStorageClient
         try
         {
             EnsureStorageDirectory();
-            await using var stream = File.Create(PresetsFilePath);
-            await JsonSerializer.SerializeAsync(stream, doc, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await WriteAtomicAsync(PresetsFilePath, doc, cancellationToken).ConfigureAwait(false);
             System.Diagnostics.Debug.WriteLine($"Presets saved to {PresetsFilePath}");
         }
         catch (Exception ex)
