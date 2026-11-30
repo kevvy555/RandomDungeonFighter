@@ -122,3 +122,7 @@ S38 implementation complete pending validation. Existing stable physical selecti
 ## Physical save generation completion checkpoint
 
 S56 implementation complete pending validation. Single atomic versioned generation embeds canonical session/world/player/items using existing DTOs; validates identity, ownership, containment and physical coordinates before capture/resume. Live stamina/essence/death timers, item stress/magic, fall/jump, accepted attack and consumed-impact state, combat/reward/AI random streams, active-body AI path/cadence and per-body scrap cleanup now mapped. D17: old saves need not be converted; originals preserved. Settings remain independently atomic. Sixteen new regression cases authored; none executed. See ImplementationCheckpoints.md (8000950..7e910bd).
+
+## Physical collision, sliding and gravity completion checkpoint
+
+S27 implementation complete pending validation. Shared terrain/door/actor sweeps, strength-based player pushing, equal monster separation, stationary overlap recovery, supported ground pushing, canonical corpse stack clearance/escape, unified radii, surface step-up sweeps and first-path flight approach connected. Existing loose portable objects remain nonblocking; furniture deferred in baseline. Thirteen authored regression cases, none executed. See ImplementationCheckpoints.md (2bcab3c..ae39223).
