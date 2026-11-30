@@ -112,7 +112,7 @@ public sealed class VoxelPatchRenderer
             _built[patch] = null;
             return;
         }
-        var arrays = new Godot.Collections.Array();
+        var arrays = new global::Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = geometry.Vertices;
         arrays[(int)Mesh.ArrayType.Normal] = geometry.Normals;
@@ -143,7 +143,7 @@ public sealed class VoxelPatchRenderer
             vertices[face*8+edge*2]=geometry.Vertices[start+edge]+offset;
             vertices[face*8+edge*2+1]=geometry.Vertices[start+(edge+1)%4]+offset;
         }
-        var lines=new Godot.Collections.Array();
+        var lines=new global::Godot.Collections.Array();
         lines.Resize((int)Mesh.ArrayType.Max);lines[(int)Mesh.ArrayType.Vertex]=vertices;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines,lines);
         mesh.SurfaceSetMaterial(1,_contourMaterial);
