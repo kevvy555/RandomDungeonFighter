@@ -188,7 +188,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         if(monster is not null)reach=Math.Min(reach,monster.AttackRange);
         if(!float.IsFinite(reach)||reach<=0)return;
         var contact=PhysicalMeleeTargeting.FirstContact(world,body,origin,swing.Direction,reach,
-            Candidates(body,player,view,attacker));
+            Candidates(body,player,view,attacker,world.SegmentSize));
         if(contact is null&&monster is null&&weapon is not null)
         {
             LastAction=_environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,_random.Next(),gameSeconds,out var sound);
@@ -243,12 +243,13 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     }
 
     private IEnumerable<PhysicalMeleeCandidate> Candidates(CelestialBodyState body,Character player,
-        PhysicalPlayerView view,CreatureEntity attacker)
+        PhysicalPlayerView view,CreatureEntity attacker,int worldSize)
     {
         if(player!=attacker&&_poses.Get(player.Id) is { } playerRig)
             yield return new(player,view.Position,view.FacingAngle,playerRig);
         foreach(var m in body.Monsters.Concat(body.DeadMonsters))
             if(m!=attacker&&m.UsesPhysicalPosition&&_poses.Get(m.Id) is { } rig)
-                yield return new(m,m.Position,m.FacingAngle,rig);
+                yield return new(m,m.IsDead?PhysicalCorpseStacks.PosePosition(body,m,worldSize):m.Position,
+                    m.IsDead?m.DeathState?.FacingAngleAtDeath??m.FacingAngle:m.FacingAngle,rig);
     }
 }
