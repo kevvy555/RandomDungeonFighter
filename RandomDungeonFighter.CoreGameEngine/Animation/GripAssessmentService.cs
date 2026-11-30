@@ -127,9 +127,12 @@ public sealed class GripAssessmentService
     private static List<BodyPartComponent> GetUsableHands(CreatureEntity creature)
     {
         var hands = new List<BodyPartComponent>();
+        var detached = creature.BodyParts.Any(p => p.IsSevered)
+            ? CreatureRigLayout.Build(creature.BodyParts).GetDetachedPartIds() : null;
         foreach (var part in creature.BodyParts)
         {
-            if (part.PartType == BodyPartType.Hand && !part.IsSevered)
+            if (part.PartType == BodyPartType.Hand && !part.IsSevered &&
+                detached?.Contains(part.ComponentId) != true)
                 hands.Add(part);
         }
         return hands;
