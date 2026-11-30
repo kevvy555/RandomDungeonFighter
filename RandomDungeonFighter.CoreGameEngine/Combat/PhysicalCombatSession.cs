@@ -31,6 +31,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private readonly List<PhysicalSoundCue> _soundCues=new();
     public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
     {
+        if(_soundCues.Count==0)return Array.Empty<PhysicalSoundCue>();
         var result=_soundCues.ToArray();_soundCues.Clear();return result;
     }
     private float _playerCooldown;
@@ -151,11 +152,12 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var attack=built?.Attack??new AttackDefinition{RawDamage=attacker.BaseDamage*attacker.BloodStrengthMultiplier,
             StrikeIntensity=attacker.BloodStrengthMultiplier,WeaponSurfaceHardness=attacker.SurfaceHardness,WeaponType=WeaponType.Blunt};
         var wasCorpse=hit.Creature.IsCorpseAttackable;
+        var damageApplied=false;
         var report=combat.ResolveCombat(new CombatTarget{Target=hit.Creature,Attack=attack,ForcedHitLocation=hit.Part},
             CombatSource.FromCreature(attacker.Id,attacker.Name),species.GetDefinition(hit.Creature.SpeciesId),
-            built?.WeaponId,built?.ContactPartId,r=>{if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
+            built?.WeaponId,built?.ContactPartId,r=>{damageApplied=r.DamageAfterArmour>0;if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
         _soundCues.Add(new(GameSoundId.WeaponHit,hit.Position));
-        if(!wasCorpse)_soundCues.Add(new(monster is null?GameSoundId.MonsterDamage:GameSoundId.PlayerDamage,
+        if(!wasCorpse&&damageApplied)_soundCues.Add(new(monster is null?GameSoundId.MonsterDamage:GameSoundId.PlayerDamage,
             monster is null?hit.Position:null));
         if(report is not null)PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds);
         if(hit.Creature is MonsterInstance target&&!wasCorpse){target.WasRecentlyHit=true;target.AttackCooldownRemaining=Math.Max(.15f,target.AttackCooldownRemaining);}
