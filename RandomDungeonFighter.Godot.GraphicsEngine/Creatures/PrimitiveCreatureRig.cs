@@ -102,6 +102,13 @@ public sealed class PrimitiveCreatureRig
         _equipment?.Refresh(_joints.Values.Select(j => (j.Layout, j.Node)));
     }
 
+    // Used only by the isolated limb-inspection preview. Hiding a primitive
+    // must not hide its children or alter the canonical joint visibility.
+    public void SetInspectionMeshVisible(EntityId id,bool visible)
+    {
+        if(_joints.TryGetValue(id,out var joint))joint.Mesh.Visible=visible;
+    }
+
     private void BuildJoint(RigPart part)
     {
         var node = new Node3D { Name = "Part_" + part.Part.ComponentId.Value.ToString("N"),
