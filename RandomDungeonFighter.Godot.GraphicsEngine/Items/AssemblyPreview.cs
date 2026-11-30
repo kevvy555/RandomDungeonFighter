@@ -26,10 +26,10 @@ public sealed class AssemblyPreview
         var world=new Node3D();viewport.AddChild(world);
         world.AddChild(_camera);world.AddChild(_orbit);_orbit.AddChild(_model);
         world.AddChild(new DirectionalLight3D{RotationDegrees=new Vector3(-35,-25,0),LightEnergy=1.4f});
-        world.AddChild(new WorldEnvironment{Environment=new Godot.Environment
+        world.AddChild(new WorldEnvironment{Environment=new global::Godot.Environment
         {
-            BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.10f,.14f),
-            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.5f
+            BackgroundMode=global::Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.10f,.14f),
+            AmbientLightSource=global::Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.5f
         }});
         _orbit.Rotation=new Vector3(-.2f,.45f,0);Root.GuiInput+=Input;
     }
