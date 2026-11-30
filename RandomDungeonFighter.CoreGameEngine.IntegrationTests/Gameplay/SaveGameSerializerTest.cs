@@ -19,9 +19,13 @@ public sealed class SaveGameSerializerTest
         var config=new SessionConfig(64,42,6,RoomCount:4,MinLevelCount:1,MaxLevelCount:1,
             MinDungeonWidth:1,MaxDungeonWidth:1,MinDungeonLength:1,MaxDungeonLength:1,
             MinDungeonHeight:1,MaxDungeonHeight:1,MaxDungeonSegments:1);
-        var session=GameSession.CreateWithSpatial(EntityId.New(),config);
-        var bodyId=Guid.NewGuid();var body=new CelestialBodyState();
-        session.SphereDigStates.Add(bodyId,body);
+        // A physical save needs a registered celestial region and canonical movement snapshot.
+        var session=GameSession.CreateOnCelestialBody(EntityId.New(),config,1,1);
+        var entry=session.SphereDigStates.First();var bodyId=entry.Key;var body=entry.Value;
+        session.LastControllerSnapshot=new ControllerSnapshot
+        {
+            Physical=new PhysicalMovementSnapshot(session.World.Player.Position,PhysicalMovementContext.Underground,bodyId,0,0,0,0,0)
+        };
         var position=VoxelAddress.FromAbsolute(-65,2,3,64).Center;
         var actor=new MonsterInstance{Id=EntityId.New(),SpeciesId="orc"};
         actor.SetPhysicalLocation(position,0,0,64);
