@@ -216,7 +216,11 @@ public partial class GameRoot : Node
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
                 _hud?.Refresh(character, physical.Player, weapon, motion?.SpeedTilesPerSecond,Services.PhysicalFrame?.LastAction);
-                if(motion is not null)RefreshDungeonStatus(motion.Session,physical.Player,(float)Math.Clamp(delta,0,.1));
+                if(motion is not null)
+                {
+                    _physicalPresentation.UpdateDiagnostics(motion,physical.Origin.Mapper,delta);
+                    RefreshDungeonStatus(motion.Session,physical.Player,(float)Math.Clamp(delta,0,.1));
+                }
                 if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
                     Services.App.Flow.GoToGameOver();
             }
@@ -736,6 +740,7 @@ public partial class GameRoot : Node
         var animation=new CreatureMotionFrame(seconds,controller.EffectiveSpeedTilesPerSecond,
             controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null);
         _physicalPresentation?.Refresh(physical.Player,physical.Origin.Mapper,run.Player,animation);
+        _physicalPresentation?.UpdateDiagnostics(controller,physical.Origin.Mapper,delta);
         if(_sound is { } sound&&_physicalPresentation is { } presentation)
         {
             sound.Advance(delta,physical.Origin.Mapper);
@@ -784,7 +789,8 @@ public partial class GameRoot : Node
             if (!_worldDiagnostics.Root.Visible) _physicalPresentation.CameraControls.Reset();
         }
         foreach(var action in new[]{InputAction.MasterDebugToggle,InputAction.CycleEnvironment,
-            InputAction.CycleCreatures,InputAction.CycleBlood,InputAction.CycleCorpses,InputAction.ToggleTileCoords})
+            InputAction.CycleCreatures,InputAction.CycleBlood,InputAction.CycleCorpses,InputAction.CycleCollision,
+            InputAction.CycleLos,InputAction.CycleCombatDebug,InputAction.ToggleTileCoords})
             if(DungeonInput.WasPressed(action)&&_physicalPresentation.RenderState.Apply(action)&&
                action==InputAction.ToggleTileCoords)
                 _worldDiagnostics.SetCoordinateInspection(_physicalPresentation.RenderState.ShowTileCoordinates);

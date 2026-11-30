@@ -31,6 +31,9 @@ public sealed class PhysicalRenderStateTest
         Assert.That(state.Environment,Is.EqualTo(ComponentRenderMode.Debug));
         Assert.That(state.Blood,Is.EqualTo(ComponentRenderMode.Debug));
         Assert.That(state.Corpses,Is.EqualTo(ComponentRenderMode.Debug));
+        Assert.That(state.Collision,Is.EqualTo(ComponentRenderMode.Debug));
+        Assert.That(state.Los,Is.EqualTo(ComponentRenderMode.Debug));
+        Assert.That(state.CombatDebug,Is.EqualTo(ComponentRenderMode.Debug));
         state.Apply(InputAction.ToggleTileCoords);
         Assert.That(state.ShowTileCoordinates,Is.True);
         state.Apply(InputAction.MasterDebugToggle);

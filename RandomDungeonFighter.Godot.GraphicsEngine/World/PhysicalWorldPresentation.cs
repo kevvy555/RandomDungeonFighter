@@ -40,6 +40,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     public PhysicalRenderState RenderState {get;}=new();
     private readonly Node3D _environmentRoot=new(){Name="EnvironmentGeometry"};
     private readonly Node3D _remoteRoot=new(){Name="RemoteCreatures"};
+    private readonly PhysicalDiagnosticsRenderer _diagnostics;
 
     public Node3D Root { get; } = new() { Name = "PhysicalWorld" };
 
@@ -50,6 +51,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _session=session;
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         Root.AddChild(_environmentRoot);Root.AddChild(_remoteRoot);
+        _diagnostics=new PhysicalDiagnosticsRenderer(Root);
         _bodies = new CelestialBodyRenderer(_environmentRoot,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
         _queries = stream.Queries;
@@ -142,6 +144,9 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _dungeonLight.OmniRange=8*mapper.UnitsPerTile;
         _environment.AmbientLightEnergy=player.Context==PhysicalMovementContext.Underground?.025f:.22f;
     }
+
+    public void UpdateDiagnostics(GameSessionController controller,RenderCoordinateMapper mapper,double seconds)
+        =>_diagnostics.Update(controller,_queries,mapper,RenderState,seconds);
 
     public void Dispose()
     {
