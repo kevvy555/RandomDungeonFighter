@@ -643,9 +643,9 @@ public partial class GameRoot : Node
         _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
         ShowWorld(_physicalPresentation.Root);
         Control? inspector=null;
-        if(Services.Characters.CurrentCharacter is { } current&&Services.Catalog is { } catalog)
+        if(Services.Characters.CurrentCharacter is { } current&&Services.Catalog is { } inspectorCatalog)
         {
-            var preview=new LimbInspectionPreview(current,catalog.SpeciesDefinitions.GetDefinition(current.SpeciesId),
+            var preview=new LimbInspectionPreview(current,inspectorCatalog.SpeciesDefinitions.GetDefinition(current.SpeciesId),
                 new TerrainMaterialPalette(colors),Services.Items.GetItem);
             _limbPreview=preview;
             inspector=LimbInspectorPanel.Create(preview.Root,preview.Parts,id=>preview.Selection=id,
