@@ -1,4 +1,5 @@
 using Godot;
+using AssemblyTransform=RandomDungeonFighter.CoreGameEngine.Items.Common.Transform3D;
 using System.Globalization;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
@@ -70,7 +71,7 @@ public sealed class AssemblyCanvasScreen
             saveTemplate(_name.Text,_draft.Item);
             _status.Text="Template saved.";
         }),"Save or replace a design with the same name; no material is consumed."));
-        actions.AddChild(GameControls.ActionButton("Back / discard draft",()=>{if(!_saving)_back();}));
+        actions.AddChild(GameControls.ActionButton("Back / discard draft",()=>{if(!_saving&&!_draft.Completed)_back();}));
         _parts.ItemSelected+=i=>{if(i>=0&&i<_partIds.Count)SelectPart(_partIds[(int)i]);};
         _snapOptions.ItemSelected+=_=>Render();
         var initial=initialPart.HasValue?library.GetPartById(initialPart.Value.Value):null;
@@ -146,7 +147,7 @@ public sealed class AssemblyCanvasScreen
         var p=SelectedDefinition()??throw new InvalidOperationException("Select a part definition.");
         if(_material.Selected<0||_material.Selected>=_materials.Count)throw new InvalidOperationException("No compatible material available.");
         var offset=_draft.Item.Parts.Count==0?0:_draft.Item.Parts.Values.Max(x=>x.Transform.X+x.Width*x.Transform.ScaleX/2)+p.DefaultWidth/2+2;
-        _selected=_draft.Add(p.Id,_materials[_material.Selected],Transform3D.Identity with{X=offset});
+        _selected=_draft.Add(p.Id,_materials[_material.Selected],AssemblyTransform.Identity with{X=offset});
         Refresh();
     }
     private void ApplyTransform()
