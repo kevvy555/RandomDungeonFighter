@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.Godot.UI.Controls;
@@ -25,7 +26,10 @@ public sealed class InventoryScreen
     private EntityId? _selectedLimb;
     private readonly VBoxContainer _details = GameControls.Stack(8);
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
-    private readonly Button _equip, _release, _drop, _back, _wear, _unwear, _delete;
+    private readonly Button _equip, _release, _drop, _back, _wear, _unwear, _delete, _map, _applyMapping, _unwearAll;
+    private readonly Label _mappingStatus=GameControls.Text("",14);
+    private readonly Dictionary<EntityId,EntityId> _mapping=new();
+    private EntityId? _mappingItem;
     private readonly ConfirmationDialog _confirm = new();
     private EntityId? _pendingDelete;
     private DefinitionId? _pendingMaterial;
@@ -80,6 +84,13 @@ public sealed class InventoryScreen
         _unwear=GameControls.ActionButton("Remove worn item",Unwear);
         right.AddChild(_wear);
         right.AddChild(_unwear);
+        _map=GameControls.ActionButton("Map component to body part",MapComponent);
+        _applyMapping=GameControls.ActionButton("Wear mapped item",ApplyMapping);
+        _unwearAll=GameControls.ActionButton("Remove whole worn item",UnwearAll);
+        right.AddChild(_map);
+        right.AddChild(_mappingStatus);
+        right.AddChild(_applyMapping);
+        right.AddChild(_unwearAll);
         _delete=GameControls.ActionButton("Delete selected",ConfirmDelete);
         right.AddChild(_delete);
         _confirm.Title="Confirm deletion";
@@ -278,7 +289,7 @@ public sealed class InventoryScreen
             foreach(var part in item.Parts.Values.OrderBy(p=>p.PartId.Value))
             {
                 _wearPartIds.Add(part.PartId);
-                _wearPart.AddItem(part.DefinitionId.Value);
+                _wearPart.AddItem(part.DefinitionId.Value+(_mapping.TryGetValue(part.PartId,out var mapped)&&_mappingItem==item.ItemId?" -> "+_character.BodyParts.FirstOrDefault(p=>p.ComponentId==mapped)?.PartType:""));
             }
             foreach(var body in _character.BodyParts.Where(p=>!p.IsOrgan&&!p.IsSevered))
             {
@@ -290,7 +301,14 @@ public sealed class InventoryScreen
         var partIndex=priorPart.HasValue?_wearPartIds.IndexOf(priorPart.Value):-1;
         if(_wearBodyIds.Count>0)_wearBody.Select(Math.Max(0,bodyIndex));
         if(_wearPartIds.Count>0)_wearPart.Select(Math.Max(0,partIndex));
-        _wear.Disabled=_saving is not null||item is not {IsWearable:true}||_wearPartIds.Count==0||_wearBodyIds.Count==0;
+        if(_mappingItem!=item?.ItemId){_mapping.Clear();_mappingItem=item?.ItemId;}
+        var multi=item is {IsWearable:true,EquipMode:not EquipMode.Individual,Parts.Count:>1};
+        _wear.Disabled=_saving is not null||item is not {IsWearable:true}||multi||_wearPartIds.Count==0||_wearBodyIds.Count==0;
+        _map.Visible=_applyMapping.Visible=_mappingStatus.Visible=multi;
+        _map.Disabled=_saving is not null||!multi||_wearPartIds.Count==0||_wearBodyIds.Count==0;
+        _applyMapping.Disabled=_saving is not null||!multi||item!.Parts.Values.Any(p=>p.Durability.Current01>0&&!_mapping.ContainsKey(p.PartId));
+        _mappingStatus.Text=multi?$"Mapped {_mapping.Count} of {item!.Parts.Values.Count(p=>p.Durability.Current01>0)} surviving components":"";
+        _unwearAll.Disabled=_saving is not null||item is null||!_character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId));
         _unwear.Disabled=_saving is not null||item is null||!_character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId));
         _wearBody.Disabled=_saving is not null||_wearBodyIds.Count==0;
         _wearPart.Disabled=_saving is not null||_wearPartIds.Count==0;
@@ -302,6 +320,27 @@ public sealed class InventoryScreen
             _wearBody.Selected<0||_wearBody.Selected>=_wearBodyIds.Count||
             _wearPart.Selected<0||_wearPart.Selected>=_wearPartIds.Count)return;
         Execute(new EquipItemCommand(_character.Id,id,_wearBodyIds[_wearBody.Selected].Value,_wearPartIds[_wearPart.Selected]));
+    }
+
+    private void MapComponent()
+    {
+        if(_saving is not null||_selectedItem is not { } id||_mappingItem!=id||
+            _wearPart.Selected<0||_wearPart.Selected>=_wearPartIds.Count||
+            _wearBody.Selected<0||_wearBody.Selected>=_wearBodyIds.Count)return;
+        _mapping[_wearPartIds[_wearPart.Selected]]=_wearBodyIds[_wearBody.Selected];
+        ShowSelection();
+    }
+
+    private void ApplyMapping()
+    {
+        if(_saving is not null||_selectedItem is not { } id||_mappingItem!=id)return;
+        Execute(new EquipItemCommand(_character.Id,id,ComponentMappings:new Dictionary<EntityId,EntityId>(_mapping)));
+    }
+
+    private void UnwearAll()
+    {
+        if(_saving is null&&_tabs.CurrentTab==0&&_selectedItem is { } id)
+            Execute(new UnequipItemCommand(_character.Id,ItemId:id,WholeItem:true));
     }
 
     private void Unwear()
