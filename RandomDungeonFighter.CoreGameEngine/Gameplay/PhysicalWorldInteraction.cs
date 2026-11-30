@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -38,9 +39,13 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         if(door is { } d)limit=Math.Min(limit,d.Distance);
         Target? best=null;
         var nearest=(float)limit;
-        foreach(var target in Targets(body,world.SegmentSize).OrderBy(t=>t.Id))
+        var targets=Targets(body,world.SegmentSize).GroupBy(t=>t.Id).OrderBy(g=>g.Key);
+        foreach(var group in targets)
         {
+            if(group.Key==Guid.Empty||group.Count()!=1)continue;
+            var target=group.Single();
             if(!TryTarget(world,body,view.Position,direction,target,nearest,out var distance))continue;
+            if(best is not null&&distance>=nearest)continue;
             nearest=distance;best=target;
         }
         if(best is not null)return best.Interact();
@@ -186,9 +191,10 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         foreach(var drop in body.DroppedItems.Where(d=>d.IsActive&&d.UsesPhysicalPosition))
         {
             var item=characters.GetItem(drop.ItemId);
-            if(item is null||!item.Parts.TryGetValue(item.RootPartId,out var part))continue;
-            var box=PhysicalObjectBox.FromDimensions(drop.Position,part.Width,part.Height,part.Depth);
-            yield return new(drop.Id.Value,drop.Position,0,()=>PickupItem(drop.ItemId,()=>body.DroppedItems.Remove(drop)),box);
+            var box=item is not null&&item.Parts.TryGetValue(item.RootPartId,out var part)
+                ?PhysicalObjectBox.FromDimensions(drop.Position,part.Width,part.Height,part.Depth)
+                :PhysicalObjectBox.FromDimensions(drop.Position,.15,.15,.15);
+            yield return new(drop.Id.Value,drop.Position,0,()=>PickupItem(body,drop.ItemId,()=>{drop.IsActive=false;body.DroppedItems.Remove(drop);}),box);
         }
         foreach(var chunk in body.ResourceChunks.Where(c=>c.IsActive&&c.Position.IsValid))
             yield return new(chunk.Id.Value,chunk.Position,0,()=>characters.AddResourceChunkToCurrentCharacter(chunk)
@@ -222,18 +228,24 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         }
         if(obj.Category.HasFlag(PlacedObjectCategory.Item)||
             obj.Category.HasFlag(PlacedObjectCategory.Container)&&obj.LinkedItemId.Value!=Guid.Empty)
-            return PickupItem(obj.LinkedItemId,()=>body.PlacedObjects.Remove(obj));
+            return PickupItem(body,obj.LinkedItemId,()=>{obj.IsActive=false;body.PlacedObjects.Remove(obj);});
         var detail=_examine?.Examine(obj);
         return detail is null?$"{obj.DisplayName} | {obj.Mass:F2} kg":
             $"{detail.FullName} | {detail.MaterialName} | {detail.Weight:F2} kg | {detail.PhysicalLifecycleState}";
     }
 
-    private string PickupItem(EntityId id,Action remove)
+    private string PickupItem(CelestialBodyState body,EntityId id,Action remove)
     {
         var item=characters.GetItem(id);
         if(item is null)return "Item unavailable";
         if(characters.GetCurrentCharacter()?.OwnsItem(id)==true)return "Item already owned";
         if(item.OwnerCharacterId.HasValue)return "World item has inconsistent ownership";
+        var containers=new ContainerService(characters.ItemStorage);
+        if(!containers.TryGetIndependentTree(item,out var tree))return "Invalid item contents";
+        var ids=tree.Select(i=>i.ItemId).ToHashSet();
+        var worldReferences=body.DroppedItems.Count(d=>d.IsActive&&ids.Contains(d.ItemId))+
+            body.PlacedObjects.Count(o=>o.IsActive&&ids.Contains(o.LinkedItemId));
+        if(worldReferences!=1)return "Conflicting world item references";
         if(!characters.TryStoreWorldItem(item))return "No space";
         remove();
         return $"Picked up {item.Name}";
