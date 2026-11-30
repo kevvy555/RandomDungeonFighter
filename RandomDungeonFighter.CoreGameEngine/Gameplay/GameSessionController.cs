@@ -3823,7 +3823,7 @@ public sealed class GameSessionController
     /// <summary>
     /// Gets the player's Strength stat (for jump distance scaling).
     /// </summary>
-    private double GetPlayerEffectiveStrength()=>_characterService?.GetCurrentCharacter() is { } actor
+    public double GetPlayerEffectiveStrength()=>_characterService?.GetCurrentCharacter() is { } actor
         ?actor.Strength*GetInjuryModifiers(actor).StrengthMultiplier:10.0;
 
     private double GetPlayerStrength()
