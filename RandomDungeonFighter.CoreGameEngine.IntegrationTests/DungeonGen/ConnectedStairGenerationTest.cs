@@ -33,4 +33,40 @@ public sealed class ConnectedStairGenerationTest
         Assert.That(SessionConfigSerializer.FromJson(SessionConfigSerializer.ToJson(config))!
             .UseConnectedPhysicalStairs, Is.True);
     }
+
+    [TestCase(CardinalDirection.North)]
+    [TestCase(CardinalDirection.East)]
+    [TestCase(CardinalDirection.South)]
+    [TestCase(CardinalDirection.West)]
+    public void PhysicalPreflightAcceptsFullyContainedStairsInEveryDirection(CardinalDirection direction)
+    {
+        var sphere=new SphereRegionShape(0,0,0,4);
+        const int size=8;
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(size,42,6),size,new Random(42));
+        Assert.That(StairGenerator.CanCarveConnectedStaircase(sphere,size,allocation,
+            0,0,3,0,3,direction),Is.True);
+    }
+
+    [Test]
+    public void PhysicalPreflightRejectsAnUnallocatedBridgeOrLanding()
+    {
+        var sphere=new SphereRegionShape(0,0,0,4);
+        const int size=8;
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(size,42,6),size,new Random(42));
+        Assert.That(StairGenerator.CanCarveConnectedStaircase(sphere,size,allocation,
+            6,0,3,0,1,CardinalDirection.East),Is.True);
+        allocation.AllocatedSegments.Remove(new SegmentAddress(1,0,0));
+        Assert.That(StairGenerator.CanCarveConnectedStaircase(sphere,size,allocation,
+            6,0,3,0,1,CardinalDirection.East),Is.False);
+    }
+
+    [Test]
+    public void PhysicalPreflightRejectsStairsThatLeaveTheSphere()
+    {
+        var sphere=new SphereRegionShape(0,0,0,4);
+        const int size=8;
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(size,42,6),size,new Random(42));
+        Assert.That(StairGenerator.CanCarveConnectedStaircase(sphere,size,allocation,
+            30,0,3,0,1,CardinalDirection.East),Is.False);
+    }
 }
