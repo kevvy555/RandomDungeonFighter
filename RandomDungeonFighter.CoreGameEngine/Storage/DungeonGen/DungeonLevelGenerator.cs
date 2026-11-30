@@ -422,7 +422,10 @@ public sealed class DungeonLevelGenerator
         for (var cy = minY; cy <= maxY; cy++)
         for (var cx = minX; cx <= maxX; cx++)
         {
-            _digState.SetDirection(cx, cy, _level.AbsZ, (byte)dir);
+            // A corridor can overlap a stair landing. In the physical
+            // generator the stair direction still owns vertical traversal.
+            if (!_config.UseConnectedPhysicalStairs || !_digState.IsStairs(cx, cy, _level.AbsZ))
+                _digState.SetDirection(cx, cy, _level.AbsZ, (byte)dir);
             _digState.SetStructureId(cx, cy, _level.AbsZ, id);
         }
 
