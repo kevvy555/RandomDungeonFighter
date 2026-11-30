@@ -24,7 +24,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private sealed record Swing(CreatureEntity Attacker,Guid BodyId,EntityId? WeaponId,
         Vector3 Direction,PhysicalSwingTimeline Timeline,EquippedGripAssessment? Grip);
     private readonly Dictionary<EntityId,Swing> _swings=new();
-    private readonly GripAssessmentService _grips=new(id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
+    private readonly GripAssessmentService _grips=new(resolveWeaponMass:item=>derived.ComputeItem(item,null,definitions).TotalMass);
     private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem);
     private readonly CombatAttackBuilder _builder=new(new CombatContactPartSelector(),derived);
     private readonly MiningDamageService _damage=new(definitions,derived);
