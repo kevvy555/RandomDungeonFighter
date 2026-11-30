@@ -1,0 +1,65 @@
+name: Godot migration validation
+
+on:
+  pull_request:
+    branches: [Development]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  managed-validation:
+    if: github.head_ref == 'feature/godot-3d-migration' || github.ref == 'refs/heads/feature/godot-3d-migration'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Confirm implementation gate
+        shell: pwsh
+        run: |
+          $m = Get-Content .github/workstreams/godot-3d-migration.json -Raw | ConvertFrom-Json
+          if ($m.stories.Count -ne 60 -or $m.implementationCompletePendingValidation.Count -ne 60 -or $m.inProgressStories.Count -ne 0 -or $m.status -ne 'implementation-complete-pending-validation') {
+            throw 'D10: implementation gate is not open'
+          }
+          $expected = @($m.stories | ForEach-Object { $_.id } | Sort-Object)
+          $actual = @($m.implementationCompletePendingValidation | Sort-Object)
+          if (Compare-Object $expected $actual) { throw 'Implementation story inventory mismatch' }
+          git rev-parse HEAD
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore and compile production solution
+        shell: pwsh
+        run: |
+          dotnet --info
+          dotnet restore RandomDungeonFighter.Godot.sln
+          if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
+          dotnet build RandomDungeonFighter.Godot.sln -c Debug --no-restore
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+      - name: Discover and execute managed migration regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = Join-Path $env:RUNNER_TEMP 'godot-validation'
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          git rev-parse HEAD | Set-Content (Join-Path $evidence 'sha.txt')
+          $failed = @()
+          $suites = @('RandomDungeonFighter.CoreGameEngine.IntegrationTests','RandomDungeonFighter.DAL.Tests','RandomDungeonFighter.Godot.Tests')
+          foreach ($suite in $suites) {
+            dotnet test "$suite/$suite.csproj" -c Debug --no-build --no-restore --list-tests | Tee-Object (Join-Path $evidence "$suite-discovery.txt")
+            if ($LASTEXITCODE -ne 0) { $failed += "$suite discovery"; continue }
+            dotnet test "$suite/$suite.csproj" -c Debug --no-build --no-restore --results-directory $evidence --logger "trx;LogFileName=$suite.trx"
+            if ($LASTEXITCODE -ne 0) { $failed += $suite }
+          }
+          if ($failed.Count -gt 0) { throw "Managed regression failed: $($failed -join ', ')" }
+      - name: Upload managed validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-managed-validation
+          path: ${{ runner.temp }}/godot-validation
+          if-no-files-found: ignore
