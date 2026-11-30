@@ -76,7 +76,7 @@ public sealed class InventoryScreen
         _tabs.AddChild(_limbs);
         var right = GameControls.Card(columns);
         right.AddChild(GameControls.Text("Inspection", 22));
-        if(previewControl is not null)right.AddChild(previewControl);
+        if(previewControl is not null)left.AddChild(previewControl);
         right.AddChild(GameControls.Scroll(_details));
         _equip = GameControls.ActionButton("Equip in main hand", Equip);
         _release = GameControls.ActionButton("Unequip main hand", Release);
