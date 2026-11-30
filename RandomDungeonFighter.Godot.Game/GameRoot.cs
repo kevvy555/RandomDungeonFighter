@@ -1,6 +1,8 @@
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 using RandomDungeonFighter.Godot.GraphicsEngine.Items;
@@ -32,6 +34,7 @@ public partial class GameRoot : Node
     private GameSession? _browserSession;
     private PhysicalDungeonId? _trackedEntrance;
     private DefinitionId? _selectedLibraryPart;
+    private DefinitionId? _assemblyInitialPart;
     private readonly HashSet<PhysicalDungeonId> _knownCompletedDungeons=new();
     private float _completionSeconds;
     private string _completionMessage=string.Empty;
@@ -249,7 +252,8 @@ public partial class GameRoot : Node
             var parts=Services.Catalog?.Parts??throw new InvalidOperationException("Part library unavailable.");
             var preview=new PartDefinitionPreview();
             return new PartLibraryScreen(parts,preview.Root,preview.SetPart,_selectedLibraryPart,
-                id=>_selectedLibraryPart=id,flow.ReturnToCraftingHub,authoring:flow.GoToPartAuthoring).Root;
+                id=>_selectedLibraryPart=id,flow.ReturnToCraftingHub,
+                assembly:id=>{_assemblyInitialPart=id;flow.GoToAssemblyCanvas();},authoring:flow.GoToPartAuthoring).Root;
         });
         Routes.Register(GameFlowScreen.PartAuthoring,_=>
         {
@@ -261,6 +265,7 @@ public partial class GameRoot : Node
             preview.SurfacePicked+=screen.AddAt;
             return screen.Root;
         });
+        Routes.Register(GameFlowScreen.AssemblyCanvas,CreateAssemblyScreen);
         Routes.Register(GameFlowScreen.Forge, _ => ForgeScreen.Create(flow));
         Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
             Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
@@ -278,6 +283,37 @@ public partial class GameRoot : Node
             card.AddChild(GameControls.ActionButton("Return to menu", flow.GoToMainMenu));
             return center;
         });
+    }
+
+    private Control CreateAssemblyScreen(GameFlowState state)
+    {
+        var flow=Services.App.Flow;
+        var catalog=Services.Catalog??throw new InvalidOperationException("Definitions unavailable.");
+        var character=Services.Characters.CurrentCharacter??throw new InvalidOperationException("Select a character before crafting.");
+        var crafting=Services.Crafting;
+        var draft=new PhysicalAssemblyDraft(character,catalog.Definitions,crafting.Fabrication,
+            crafting.Assembly,crafting.Queries,crafting.Validation);
+        var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
+        var initial=_assemblyInitialPart;_assemblyInitialPart=null;
+        var screen=new AssemblyCanvasScreen(draft,character,catalog.Definitions,catalog.Parts,crafting.Derived,
+            preview.Root,(item,selected,anchors,snap)=>preview.Show(item,catalog.Definitions,selected,anchors,snap),
+            StoreCraftedItem,()=>Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token),
+            flow.BackFromAssembly,initial);
+        preview.PartPicked+=screen.SelectPart;
+        return screen.Root;
+    }
+
+    private bool StoreCraftedItem(ItemInstance item)
+    {
+        if(Services.Characters.TryStorePickedUpItem(item))
+        {
+            Services.Items.FlushToDisk();
+            return true;
+        }
+        // Existing pickup stores an unowned record on failure. The draft
+        // retains its item, so remove that provisional record before retry.
+        Services.Items.RemoveItem(item.ItemId);
+        return false;
     }
 
     private void EnsureBrowserSession(GameSession session)
