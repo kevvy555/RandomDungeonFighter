@@ -14,6 +14,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 public sealed class PhysicalWorldInteraction(CharacterService characters)
 {
     private const float Reach=1.5f;
+    private const float DoorReach=1.8f;
     private sealed record Target(Guid Id,SpatialCoordinate Position,float Radius,Func<string> Interact);
 
     public string Interact(GameSessionController controller,Vector3 direction,Action<PhysicalSoundCue>? sound=null)
@@ -25,9 +26,10 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
             direction.LengthSquared()<.00001f)return string.Empty;
         direction=Vector3.Normalize(direction);
         var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
-        var door=PhysicalSight.FirstDoor(world,body.Doors,view.Position,direction,Reach);
-        var wall=VoxelRaycast.FirstSolid(world,view.Position,direction,Reach);
-        var limit=Math.Min(Reach,wall?.Distance??Reach);
+        var door=PhysicalSight.FirstDoor(world,body.Doors,view.Position,direction,DoorReach);
+        var wall=VoxelRaycast.FirstSolid(world,view.Position,direction,DoorReach);
+        var doorLimit=Math.Min(DoorReach,wall?.Distance??DoorReach);
+        var limit=Math.Min(Reach,doorLimit);
         if(door is { } d)limit=Math.Min(limit,d.Distance);
         Target? best=null;
         var nearest=(float)limit;
@@ -37,16 +39,24 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
             nearest=distance;best=target;
         }
         if(best is not null)return best.Interact();
-        if(door is { } panel&&panel.Distance<=limit)
+        if(door is { } panel&&panel.Distance<=doorLimit)
         {
             var leaf=panel.Door;
             if(leaf.IsLocked)
             {
-                if(leaf.LinkedKeyId is not { } key||!player.OwnsItem(key)||!body.Doors.UnlockDoor(leaf.DoorId,key))
+                if(leaf.LinkedKeyId is not { } key||!player.OwnsItem(key)||characters.GetItem(key) is null||!body.Doors.UnlockDoor(leaf.DoorId,key))
                     return "Locked - key required";
+                characters.RemoveItemFromInventory(key);
+                player.TryReleaseItem(key);
+                player.RemoveOwnedItem(key);
+                characters.ItemStorage.RemoveItem(key);
+                return "Door unlocked";
             }
-            if(leaf.State==Doors.DoorState.Open||leaf.State==Doors.DoorState.Opening)
+            if(leaf.State==Doors.DoorState.Open)
             {body.Doors.CloseDoor(leaf.DoorId);sound?.Invoke(new(GameSoundId.DoorClose));return "Door closing";}
+            if(leaf.State!=Doors.DoorState.Opening&&leaf.IsTwoWaySwing&&leaf.CurrentAngleDegrees<.5f)
+                leaf.SwingDirection=Doors.DoorSwingCalculator.IsPlayerOnFaceSide(leaf,view.Position,world.SegmentSize)
+                    ?Doors.DoorSwingDirection.Left:Doors.DoorSwingDirection.Right;
             body.Doors.OpenDoor(leaf.DoorId);sound?.Invoke(new(GameSoundId.DoorOpen));return "Door opening";
         }
         return "Nothing within reach";
