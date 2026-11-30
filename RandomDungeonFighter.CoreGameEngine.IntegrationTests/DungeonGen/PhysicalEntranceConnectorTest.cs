@@ -108,13 +108,14 @@ public sealed class PhysicalEntranceConnectorTest
         Assert.That(repeat.DigState.DugPositions,Is.EquivalentTo(result.DigState.DugPositions));
     }
 
-    [Test]
-    public void PhysicalGenerationPublishesReachableExteriorForSuccessfulDungeon()
+    [TestCase(1)]
+    [TestCase(3)]
+    public void PhysicalGenerationPublishesReachableExteriorForSuccessfulDungeon(int levels)
     {
         const int size=16;
         var sphere=new SphereRegionShape(0,0,0,3);
         var config=new SessionConfig(size,42,6,RoomCount:3,MinRoomCount:1,
-            MinDungeonLevels:1,MaxDungeonLevels:1){UseConnectedPhysicalStairs=true};
+            MinDungeonLevels:levels,MaxDungeonLevels:levels,StairChancePercent:100){UseConnectedPhysicalStairs=true};
         var result=SphereDungeonGenerator.Generate(sphere,config,size,42);
         Assert.That(result.Layout.Dungeons.Count,Is.EqualTo(1));
         var entry=result.Layout.SurfaceEntries.Single();
@@ -138,6 +139,14 @@ public sealed class PhysicalEntranceConnectorTest
         Assert.That(entrance,Is.Not.Null);
         var (ex,ey,ez)=entrance!.Value;
         Assert.That(reached,Does.Contain(VoxelAddress.FromAbsolute(ex,ey,ez,size)));
+        Assert.That(result.Layout.Levels.Count,Is.EqualTo(levels),
+            "The generous all-segment fixture should generate all requested levels.");
+        foreach(var landing in result.Layout.Junctions.Where(j=>j.Type==
+            RandomDungeonFighter.CoreGameEngine.DungeonGen.Models.JunctionType.CorridorToStairsBottom))
+        {
+            var level=result.Layout.Levels.Single(l=>l.DungeonIndex==landing.DungeonIndex&&l.Index==landing.LevelIndex);
+            Assert.That(reached,Does.Contain(VoxelAddress.FromAbsolute(landing.CenterAbsX,landing.CenterAbsY,level.AbsZ,size)));
+        }
         foreach(var room in result.Layout.Rooms)
         {
             var level=result.Layout.Levels.Single(l=>l.DungeonIndex==room.DungeonIndex&&l.Index==room.LevelIndex);
