@@ -102,3 +102,7 @@ S35/S37/S38/S56 progressed: authoritative worn identities survive severance repo
 ## Native inventory and equipment completion checkpoint
 
 S46 implementation complete pending validation: actual item, material group/chunk, body-part tabs, legacy summary stats and canonical 3D previews, hold/release, wear/component and multi-part mapping, ring/slot/layer checks, nested extraction, physical drop, confirmed safe delete, stable selection and save error reporting. S37/S38/S56 progressed through actual worn component coverage, nested ownership and full save binding. Ten regression cases authored, zero executed. Remaining interaction/corpse/armour visuals, broader combat and new-save atomicity tracked separately. See ImplementationCheckpoints.md (6ae3935..e651598).
+
+## Equipment and attack animation completion checkpoint
+
+S34 implementation complete pending validation: shared grip clip event timing and accepted action identity, exactly-once impact crossing, grip/weapon cancellation, held-repeat mining/attack input, legacy visual kick controls, unarmed monster pose, actual hand/worn/item/limb first-person projection and broken/severed geometry update. Baseline has no implemented combat-block mechanic or kick damage. No renderer damage or extra supporting-hand hit. S08/S35/S37/S56 progressed; orphan restored monster timers cleared without impact replay; complete action/RNG restoration remains S56. Ten authored regression cases, none executed. See ImplementationCheckpoints.md (bdfa364..81d03b8).
