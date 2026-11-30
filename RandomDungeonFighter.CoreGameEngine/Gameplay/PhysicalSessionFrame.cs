@@ -124,6 +124,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         if (!float.IsFinite(swingCooldownSeconds) || swingCooldownSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(swingCooldownSeconds));
         if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
+        if (characters.GetCurrentCharacter() is { IsDead: true }) controller.IsPlaying = false;
         if (!controller.IsPlaying || clock.IsPaused || seconds == 0)
         {
             ClearPendingActions();
@@ -172,7 +173,10 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         _maintenance.CompleteFrame(clock, _deathTimers, _decay, _scrap, living,
             body?.DeadMonsters.Where(m => m.UsesPhysicalPosition), body);
         if(playerWasAlive&&character is {IsDead:true})
+        {
             PhysicalMonsterLifecycle.StampDeath(character,clock.TotalGameSeconds,after.FacingAngle);
+            controller.IsPlaying = false;
+        }
         if(body is not null && _lifecycle is not null)
             _lifecycle.CompleteDeaths(body,new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,
                 controller.Session.CreateVolume),character,clock.TotalGameSeconds,_rewards);
