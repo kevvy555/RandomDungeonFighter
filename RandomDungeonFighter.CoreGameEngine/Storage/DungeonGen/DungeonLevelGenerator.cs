@@ -102,7 +102,7 @@ public sealed class DungeonLevelGenerator
     /// instead of <see cref="JunctionType.DungeonEntranceStairs"/>.
     /// </param>
     public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir, bool isSurfaceEntrance = true,
-        Func<long,long,bool>? entrancePreflight = null)
+        Func<long,long,bool>? entrancePreflight = null,Action? entranceAccepted=null)
     {
         _doorLevelConfig = DoorLevelConfig.Roll(_dungeonIndex, _level.Index, _rng, (DoorSwingMode)_config.DoorSwingMode);
 
@@ -160,7 +160,10 @@ public sealed class DungeonLevelGenerator
         // directly - only for the actual surface entrance (level 0) so that deeper
         // levels don't overwrite it with their stair landing coordinates.
         if (isSurfaceEntrance)
+        {
             _digState.SetDungeonEntrance(_dungeonIndex, ex, ey, _level.AbsZ);
+            entranceAccepted?.Invoke();
+        }
 
         // Enqueue corridor from entrance (use actual placed position)
         var outputs = PlacementGrid.GetJunctionOutputs(junctionType, entranceDir);

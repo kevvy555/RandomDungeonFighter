@@ -198,7 +198,7 @@ public static class SphereDungeonGenerator
                     var (cx,cy,cz)=cell.ToAbsolute(segSize);
                     return isolation?.IsReserved(cx,cy,cz)==true;
                 });
-            });
+            },entranceAccepted:()=>isolation?.ReserveEntrance(route,segSize,digState));
             if(digState.GetDungeonEntrance(di) is null)
             {
                 layout.Levels.Remove(level0);

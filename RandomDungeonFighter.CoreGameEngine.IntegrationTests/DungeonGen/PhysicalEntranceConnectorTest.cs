@@ -158,6 +158,29 @@ public sealed class PhysicalEntranceConnectorTest
     }
 
     [Test]
+    public void AcceptedEntranceReservesShaftAndOverlyingFloorButNotExistingJunctionPad()
+    {
+        const int size=8;
+        var body=new CelestialBodyState();
+        body.SetJunction(0,0,0,6);
+        var isolation=new PhysicalDungeonIsolation(body);
+        // In generation the isolation snapshot predates the new junction.
+        var fresh=new CelestialBodyState();
+        var current=new PhysicalDungeonIsolation(fresh);
+        fresh.SetJunction(0,0,0,6);
+        var route=new[]{VoxelAddress.FromAbsolute(0,0,0,size),
+            VoxelAddress.FromAbsolute(-1,0,0,size),VoxelAddress.FromAbsolute(-2,0,0,size)};
+        current.ReserveEntrance(route,size,fresh);
+        Assert.That(current.IsReserved(0,0,0),Is.False);
+        Assert.That(current.IsReserved(-1,0,0),Is.True);
+        Assert.That(current.IsReserved(-1,0,1),Is.True);
+        Assert.That(current.IsReserved(1,0,0),Is.False);
+        Assert.That(current.IsReserved(-1,1,0),Is.False);
+        Assert.That(fresh.DugCount,Is.EqualTo(1));
+        Assert.That(isolation.IsReserved(1,0,0),Is.True);
+    }
+
+    [Test]
     public void MissingCarvedEntranceDoesNotCreateAnUnconnectedTunnel()
     {
         var sphere=new SphereRegionShape(0,0,0,2);
