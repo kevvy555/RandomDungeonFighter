@@ -268,6 +268,7 @@
     "S20",
     "S21",
     "S22",
+    "S24",
     "S25",
     "S26",
     "S28",
@@ -292,13 +293,12 @@
     "S57",
     "S58"
   ],
-  "activeStory": "S24",
+  "activeStory": "S35",
   "testsExecuted": 0,
   "inProgressStories": [
     "S08",
     "S12",
     "S23",
-    "S24",
     "S27",
     "S30",
     "S34",
