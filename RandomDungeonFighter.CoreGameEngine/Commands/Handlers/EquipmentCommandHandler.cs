@@ -64,6 +64,8 @@ public sealed class EquipmentCommandHandler
         if(_resolveItem is not null&&(item is null||item.OwnerCharacterId!=character.Id||
             item.PhysicalLifecycleState==LifecycleState.Destroyed||item.LifecycleState==ItemLifecycleState.Broken))
             return Fail("Item is unavailable or damaged beyond use.");
+        if(cmd.ComponentMappings is not null)
+            return item is null?Fail("Equipment unavailable."):WearMapped(character,item,cmd.ComponentMappings);
         return cmd.BodyPartComponentId.HasValue
             ?Wear(character,cmd,item):Hold(character,cmd,item);
     }
@@ -103,23 +105,11 @@ public sealed class EquipmentCommandHandler
         if(character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==cmd.ItemId&&w.ItemPartId==component)))
             return body.WornItems.Any(w=>w.ItemId==cmd.ItemId&&w.ItemPartId==component)
                 ?new(true,null):Fail("Component is already worn on another body part.");
-        var category=cmd.MaterialCategory??string.Empty;
-        if(item is not null&&_definitions is not null)
-        {
-            if(!_definitions.TryGetMaterial(item.Parts[component].MaterialId,out var material))
-                return Fail("Equipment material is unavailable.");
-            category=material.CategoryGroup switch
-            {
-                MaterialCategoryGroup.LightLayer=>"Cloth",
-                MaterialCategoryGroup.MediumLayer=>"Leather",
-                MaterialCategoryGroup.HeavyLayer=>"Metal",
-                _=>string.Empty
-            };
-        }
+        var category=ResolveCategory(item,component,cmd.MaterialCategory);
+        if(category is null)return Fail("Equipment material is unavailable.");
         var caps=_resolveSpecies?.Invoke(character.SpeciesId)?.WearCapabilities;
         var result=_equipService.Equip(body,cmd.ItemId,component,category,caps);
         if(!result.Success)return Fail(result.Reason??"Cannot wear equipment.");
-        // Roll back precisely the newly added entry if extraction fails.
         if(item is not null&&_containers is not null&&!_containers.TryExtractForEquipment(character,item))
         {
             body.WornItems.RemoveAll(w=>w.ItemId==cmd.ItemId&&w.ItemPartId==component);
@@ -134,10 +124,76 @@ public sealed class EquipmentCommandHandler
         return new(true,null);
     }
 
+    private string? ResolveCategory(ItemInstance? item,EntityId component,string? fallback)
+    {
+        if(item is not null&&_definitions is not null)
+        {
+            if(!_definitions.TryGetMaterial(item.Parts[component].MaterialId,out var material))
+                return null;
+            return material.CategoryGroup switch
+            {
+                MaterialCategoryGroup.LightLayer=>"Cloth",
+                MaterialCategoryGroup.MediumLayer=>"Leather",
+                MaterialCategoryGroup.HeavyLayer=>"Metal",
+                _=>string.Empty
+            };
+        }
+        return fallback??string.Empty;
+    }
+
+    private EquipmentCommandResult WearMapped(Character character,ItemInstance item,
+        IReadOnlyDictionary<EntityId,EntityId> mappings)
+    {
+        if(!item.IsWearable||item.EquipMode==EquipMode.Individual||mappings.Count==0)
+            return Fail("A multi-part wearable item and mappings are required.");
+        if(mappings.Keys.Any(id=>!item.Parts.ContainsKey(id))||
+            item.Parts.Values.Any(p=>p.Durability.Current01>0&&!mappings.ContainsKey(p.PartId)))
+            return Fail("Map every surviving equipment component.");
+        if(character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId)))
+            return Fail("Remove existing worn components first.");
+        var detached=Detached(character);
+        var caps=_resolveSpecies?.Invoke(character.SpeciesId)?.WearCapabilities;
+        var added=new List<(BodyPartComponent Body,EntityId Part)>();
+        EquipmentCommandResult Rollback(string reason)
+        {
+            foreach(var (body,part) in added)body.WornItems.RemoveAll(w=>w.ItemId==item.ItemId&&w.ItemPartId==part);
+            return Fail(reason);
+        }
+        foreach(var (component,bodyId) in mappings.OrderBy(x=>x.Key.Value))
+        {
+            var part=item.Parts[component];
+            if(part.Durability.Current01<=0)
+            {
+                if(item.EquipMode==EquipMode.Inseparable)continue;
+                return Rollback("Equipment component is destroyed.");
+            }
+            var body=character.BodyParts.FirstOrDefault(p=>p.ComponentId==bodyId);
+            var category=ResolveCategory(item,component,null);
+            if(body is null||detached.Contains(bodyId)||category is null)
+                return Rollback("Body part or material is unavailable.");
+            var result=_equipService.Equip(body,item.ItemId,component,category,caps);
+            if(!result.Success)return Rollback(result.Reason??"Cannot wear equipment.");
+            added.Add((body,component));
+        }
+        if(added.Count==0)return Rollback("No surviving equipment components.");
+        if(_containers is not null&&!_containers.TryExtractForEquipment(character,item))
+            return Rollback("Item is in inaccessible or inconsistent storage.");
+        while(character.TryReleaseItem(item.ItemId)) { }
+        foreach(var (body,part) in added)_armourCoverageBuilder?.BuildCoverage(item,body,part);
+        _persist?.Invoke(item);
+        return new(true,null);
+    }
+
     public EquipmentCommandResult HandleUnequip(UnequipItemCommand cmd)
     {
         var character=_resolveCharacter(cmd.CharacterId);
         if(character is null||character.IsDead)return Fail("Character unavailable.");
+        if(cmd.WholeItem&&cmd.ItemId is { } whole)
+        {
+            if(!character.OwnsItem(whole))return Fail("Equipment is unavailable.");
+            var result=_equipService.UnequipMultiPart(character.BodyParts,whole,_resolveItem?.Invoke(whole)?.EquipMode??EquipMode.Individual);
+            return new(result.Success,result.Reason);
+        }
         if(cmd.BodyPartComponentId.HasValue&&cmd.ItemId.HasValue)
         {
             var body=character.BodyParts.FirstOrDefault(p=>p.ComponentId.Value==cmd.BodyPartComponentId);
