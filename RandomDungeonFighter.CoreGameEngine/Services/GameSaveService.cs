@@ -152,6 +152,8 @@ public sealed class GameSaveService
     /// Restores accumulated game time from a loaded save document.
     /// Call after <see cref="SaveGameSerializer.FromDocument"/> to resume the game clock.
     /// </summary>
+    public double TotalGameSeconds=>_gameTimeService?.TotalGameSeconds??0;
+
     public void RestoreGameTime(SaveGameDocument document)
     {
         if (_gameTimeService != null && document != null)
