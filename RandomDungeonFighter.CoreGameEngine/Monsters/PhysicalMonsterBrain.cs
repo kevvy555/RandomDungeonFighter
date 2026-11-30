@@ -27,55 +27,92 @@ internal sealed class PhysicalMonsterBrain
 
     internal void Decide(MonsterInstance m,PhysicalMonsterNavigation nav,SpatialCoordinate player,float dt,Random rng)
     {
+        if(m.State!=MonsterState.Alive||m.IsDead||!m.IsActive||m.Tier==SimulationTier.Dormant||m.Behavior==AiBehavior.Dead)return;
         var delta=nav.Difference(player,m.Position);
         var distance=delta.LengthSquared();
-        var angle=MathF.Atan2(delta.X,-delta.Y);
         var hit=m.WasRecentlyHit;
-        if(hit){m.WasRecentlyHit=false;m.FacingAngle=angle;}
-        var awareness=(float)Math.Clamp(nav.Injury(m).AwarenessMultiplier,0,1);
-        var see=distance<=m.VisionRange*m.VisionRange*awareness*awareness &&
-            Math.Abs(MonsterAI.NormalizeAngle(angle-m.FacingAngle))<=m.VisionArcDegrees*MathF.PI/360 &&
-            nav.Visible(m.Position,player);
-        if(see||hit)LastKnown=player;
+        var reactive=hit&&m.Behavior is AiBehavior.Idle or AiBehavior.Wander;
+        if(reactive&&delta.X*delta.X+delta.Y*delta.Y>.01f)
+            m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
+        var see=nav.CanSee(m,player);
         var low=m.StaminaCurrent<m.StaminaMax*MonsterAI.StaminaLowRatio;
         var recovered=m.StaminaCurrent>=m.StaminaMax*MonsterAI.StaminaRecoveryRatio;
-        if(m.Behavior==AiBehavior.CombatRecovery)
+        var previous=m.Behavior;
+        switch(previous)
         {
-            if(hit||recovered)Enter(m,see?AiBehavior.Chase:AiBehavior.Search);
-            else { if(!HasPath)Retreat(m,nav,player);return; }
+            case AiBehavior.Idle:
+            case AiBehavior.Wander:
+                if(hit)
+                {
+                    m.WasRecentlyHit=false;LastKnown=player;
+                    Enter(m,see?AiBehavior.Chase:AiBehavior.Search);
+                }
+                else if(see)Enter(m,AiBehavior.Chase);
+                else ChoosePath(m,nav,dt,rng);
+                break;
+            case AiBehavior.Investigate:
+                // Legacy stub: timeout or reacquisition only, no invented search route.
+                if(see)Enter(m,AiBehavior.Chase);
+                else if((m.StateTimer-=dt)<=0)Return(m);
+                break;
+            case AiBehavior.Chase:
+                if(see)
+                {
+                    LastKnown=player;m.StateTimer=MonsterAI.ChaseTimeout;
+                    if(distance<=m.AttackRange*m.AttackRange)Enter(m,AiBehavior.Attack);
+                }
+                else if((m.StateTimer-=dt)<=0)Enter(m,AiBehavior.Search);
+                if(low)Enter(m,AiBehavior.CombatRecovery);
+                break;
+            case AiBehavior.Attack:
+                if(!see)Enter(m,AiBehavior.Chase);
+                else
+                {
+                    LastKnown=player;
+                    if(distance>m.AttackRange*m.AttackRange)Enter(m,AiBehavior.Chase);
+                    if(low)Enter(m,AiBehavior.CombatRecovery);
+                }
+                break;
+            case AiBehavior.CombatRecovery:
+                if(hit||recovered)
+                {
+                    m.WasRecentlyHit=false;
+                    Enter(m,see?AiBehavior.Chase:AiBehavior.Search);
+                }
+                else if(see)LastKnown=player;
+                break;
+            case AiBehavior.Search:
+                if(see)
+                {
+                    LastKnown=player;
+                    if(recovered)Enter(m,AiBehavior.Chase);
+                }
+                else if((m.StateTimer-=dt)<=0)Return(m);
+                else ChoosePath(m,nav,dt,rng);
+                break;
+            case AiBehavior.Return:
+                if(see)Enter(m,AiBehavior.Chase);
+                else if(nav.Difference(nav.Origin(m).Center,m.Position).LengthSquared()<4)
+                {Enter(m,AiBehavior.Idle);_wander=MonsterAI.WanderInterval;}
+                break;
         }
-        if((m.Behavior is AiBehavior.Chase or AiBehavior.Attack)&&low)
+        if(m.Behavior==AiBehavior.Chase)
         {
-            Enter(m,AiBehavior.CombatRecovery);Retreat(m,nav,player);return;
+            if(see){LastKnown=player;m.EverActivated=true;}
+            ChoosePath(m,nav,dt,rng);
         }
-        if(see)
-        {
-            m.EverActivated=true;
-            if(distance<=m.AttackRange*m.AttackRange){Enter(m,AiBehavior.Attack);return;}
-            if(m.Behavior!=AiBehavior.Chase)Enter(m,AiBehavior.Chase);
-            m.StateTimer=MonsterAI.ChaseTimeout;
-        }
-        else if(hit)Enter(m,AiBehavior.Search);
-        else if(m.Behavior==AiBehavior.Attack)Enter(m,AiBehavior.Chase);
-        else if(m.Behavior==AiBehavior.Chase)
-        {
-            m.StateTimer-=dt;
-            if(m.StateTimer<=0)Enter(m,AiBehavior.Search);
-        }
-        else if(m.Behavior is AiBehavior.Search or AiBehavior.Investigate)
-        {
-            m.StateTimer-=dt;
-            if(m.StateTimer<=0)Enter(m,m.IsCorridorSpawn?AiBehavior.Wander:AiBehavior.Return);
-        }
-        ChoosePath(m,nav,dt,rng);
+        else if(m.Behavior==AiBehavior.CombatRecovery&&!HasPath)Retreat(m,nav,player);
+        else if(m.Behavior==AiBehavior.Return&&!HasPath)ChoosePath(m,nav,dt,rng);
     }
+
+    private void Return(MonsterInstance m)=>Enter(m,m.IsCorridorSpawn?AiBehavior.Wander:AiBehavior.Return);
 
     private bool HasPath=>_path is not null&&_next<_path.Length;
     private void Enter(MonsterInstance m,AiBehavior behavior)
     {
         if(m.Behavior==behavior)return;
         m.Behavior=behavior;_path=null;_next=0;_repath=0;
-        if(behavior==AiBehavior.Chase)m.StateTimer=MonsterAI.ChaseTimeout;
+        if(behavior==AiBehavior.Chase){m.StateTimer=MonsterAI.ChaseTimeout;m.EverActivated=true;}
         if(behavior==AiBehavior.Search)m.StateTimer=MonsterAI.SearchDuration;
     }
 
@@ -91,7 +128,6 @@ internal sealed class PhysicalMonsterBrain
                 }
                 break;
             case AiBehavior.Search:
-            case AiBehavior.Investigate:
                 if(_wander<=0&&LastKnown is { } last)
                 {
                     _wander=MonsterAI.WanderInterval*.5f;
@@ -107,7 +143,8 @@ internal sealed class PhysicalMonsterBrain
                 var roll=rng.NextDouble();
                 if(roll<.4)
                 {
-                    m.FacingAngle+= (rng.NextDouble()<.5?-1:1)*(MathF.PI/6+(float)rng.NextDouble()*MathF.PI*5/6);
+                    var arc=MathF.PI/6+(float)rng.NextDouble()*MathF.PI*5/6;
+                    m.FacingAngle+=(rng.NextDouble()<.5?-1:1)*arc;
                     _wander=1+(float)rng.NextDouble()*2;
                 }
                 else if(roll<.7){Enter(m,AiBehavior.Wander);_wander=.5f+(float)rng.NextDouble()*1.5f;}
@@ -118,11 +155,17 @@ internal sealed class PhysicalMonsterBrain
                 {
                     _wander=MonsterAI.WanderInterval+(float)rng.NextDouble()*2;
                     var radius=Math.Max(1,m.OriginRoomRadius);
-                    var origin=m.IsCorridorSpawn?nav.Cell(m.Position):nav.Origin(m);
-                    var goal=m.IsCorridorSpawn
-                        ?nav.Offset(origin,rng.Next(-1,2),rng.Next(-1,2))
-                        :nav.Offset(origin,rng.Next(-radius,radius+1),rng.Next(-radius,radius+1));
-                    SetPath(m,nav,goal,false);
+                    if(m.IsCorridorSpawn)
+                    {
+                        var path=nav.CorridorWander(m,rng);
+                        if(path is not null){_path=path;_next=1;}
+                    }
+                    else
+                    {
+                        var goal=nav.Offset(nav.Origin(m),rng.Next(-radius,radius+1),rng.Next(-radius,radius+1));
+                        var path=nav.Find(m,goal,false);
+                        if(path is not null){_path=path;_next=path.Length>1?1:0;}
+                    }
                 }
                 if(!HasPath){Enter(m,AiBehavior.Idle);_wander=.5f+(float)rng.NextDouble()*1.5f;}
                 break;
@@ -144,6 +187,7 @@ internal sealed class PhysicalMonsterBrain
 
     internal void Move(MonsterInstance m,PhysicalMonsterNavigation nav,SpatialCoordinate player,float radius,float seconds)
     {
+        if(m.IsDead||!m.IsActive||m.State!=MonsterState.Alive||m.Tier==SimulationTier.Dormant||m.Behavior==AiBehavior.Dead)return;
         m.AttackCooldownRemaining=Math.Max(0,m.AttackCooldownRemaining-seconds);
         if(m.HealthRegenPerSecond>0&&m.Health<m.MaxHealth)
             m.Health=Math.Min(m.MaxHealth,m.Health+m.HealthRegenPerSecond*seconds);
@@ -170,8 +214,9 @@ internal sealed class PhysicalMonsterBrain
         else
         {
             m.FootstepAccum=0;
-            if((m.Behavior is AiBehavior.Chase or AiBehavior.Search) && LastKnown is { } last)
-                nav.TryAttackDoor(m,last);
+            if((m.Behavior is AiBehavior.Chase or AiBehavior.Search)&&LastKnown is { } last&&nav.TryAttackDoor(m,last))return;
+            if(m.Behavior==AiBehavior.Chase&&LastKnown is { } target)
+                nav.TryDirectChase(m,target,player,radius,seconds);
         }
     }
 }
