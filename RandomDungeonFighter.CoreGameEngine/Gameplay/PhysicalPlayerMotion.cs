@@ -18,6 +18,7 @@ public sealed class PhysicalPlayerMotion
     private readonly PhysicalActorCollision _actors;
     private readonly PhysicalStairMotion _stairs;
     private readonly PhysicalSurfaceEntranceMotion _surfaceEntrance;
+    private readonly PhysicalConnectorMotion _connectorTurns;
     private readonly Func<Guid,CelestialBodyState?>? _getBodyState;
     private readonly Func<double> _strength;
     private readonly IReadOnlyList<(Region Region,SphereRegionShape Sphere)> _bodies;
@@ -54,6 +55,7 @@ public sealed class PhysicalPlayerMotion
         Navigation = new PhysicalPathfinder(queries,_actorClearance);
         _stairs=new PhysicalStairMotion(queries,_actorClearance);
         _surfaceEntrance=new PhysicalSurfaceEntranceMotion(queries,_actorClearance);
+        _connectorTurns=new PhysicalConnectorMotion(queries,_actorClearance);
         _bodies=spatial.FindAllSphereRegions();
         Context=restored?.Context??initial.Context;
         if(Context==PhysicalMovementContext.LegacyPlanar)
@@ -204,6 +206,14 @@ public sealed class PhysicalPlayerMotion
             UpdateGroundContext();
             return;
         }
+        var aligned=_connectorTurns.AlignForTurn(Position,new Vector3(direction.X,direction.Y,0),remaining,Radius);
+        if(aligned!=Position)
+        {
+            _gravity.Reset();
+            Commit(aligned);
+            UpdateGroundContext();
+            return;
+        }
         var stairPosition=_stairs.Advance(Position,direction,remaining,Radius,body);
         if(stairPosition==Position)return;
         _gravity.Reset();
@@ -279,6 +289,8 @@ public sealed class PhysicalPlayerMotion
                    !Navigation.TryGetWaypoint(cell,Radius,out _))break;
             }
             var next=_actorClearance.Sweep(current,delta,Radius,false);
+            if(next==current)
+                next=_connectorTurns.AlignForTurn(current,delta,delta.Length(),Radius);
             if(next==current)break;
             current=next;
             if(KindAt(current)==SegmentTileKind.Space)break;

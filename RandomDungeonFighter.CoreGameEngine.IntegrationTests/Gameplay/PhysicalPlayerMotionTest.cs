@@ -79,6 +79,38 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     [Test]
+    public void ShaftTurnsAcrossVerticalAndHorizontalFacesWithoutTeleport()
+    {
+        var body=new CelestialBodyState();
+        body.SetShaft(1,1,7);body.SetShaft(2,1,7);
+        body.SetShaft(2,1,8);body.SetShaft(2,2,8);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.MoveGround(InputState.None with {StrafeRight=true},0,.55f);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((2L,1L,7L)));
+        for(var i=0;i<20;i++)motion.AdjustVertical(.15);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((2L,1L,8L)));
+        for(var i=0;i<20;i++)motion.MoveGround(InputState.None with {Down=true},0,.15f);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((2L,2L,8L)));
+        for(var i=0;i<20;i++)motion.MoveGround(InputState.None with {Up=true},0,.15f);
+        for(var i=0;i<20;i++)motion.AdjustVertical(-.15);
+        for(var i=0;i<20;i++)motion.MoveGround(InputState.None with {StrafeLeft=true},0,.15f);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((1L,1L,7L)));
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+    }
+
+    [Test]
+    public void ShaftTurnCannotCreateAnOpeningThroughSolidRock()
+    {
+        var body=new CelestialBodyState();
+        body.SetShaft(1,1,7);body.SetShaft(2,1,7);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.MoveGround(InputState.None with {StrafeRight=true},0,.55f);
+        for(var i=0;i<20;i++)motion.AdjustVertical(.15);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((2L,1L,7L)));
+        Assert.That(body.IsDug(2,1,8),Is.False);
+    }
+
+    [Test]
     public void KnockbackSweepsAgainstWallAndDoesNotMoveForCoincidentSource()
     {
         var body=new CelestialBodyState();body.SetRoom(1,1,7);body.SetRoom(2,1,7);
