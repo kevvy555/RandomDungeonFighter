@@ -181,12 +181,14 @@ public sealed class GameFlowController
 
     public void GoToPartAuthoring()
     {
-        SetState(new GameFlowState(GameFlowScreen.PartAuthoring));
+        SetState(new GameFlowState(GameFlowScreen.PartAuthoring, _craftingReturn.CharacterId, _state.Screen==GameFlowScreen.PartLibrary?GameFlowScreen.PartLibrary:GameFlowScreen.CraftingHub));
     }
 
     public void BackFromPartAuthoring()
     {
-        ReturnToCraftingHub();
+        if(_state.Screen==GameFlowScreen.PartAuthoring&&_state.ReturnScreen==GameFlowScreen.PartLibrary)
+            GoToPartLibrary();
+        else ReturnToCraftingHub();
     }
 
     public void GoToForge()
