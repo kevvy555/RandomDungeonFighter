@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 {
@@ -84,6 +85,36 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 WarpedSeverity: null,
                 Yield: chunk.Yield
             );
+        }
+
+        /// <summary>Preserves the legacy workshop's input property scale, and
+        /// retains exact output state for subsequent processing steps.</summary>
+        public static MaterialInstance WorkshopInput(ResourceChunkEntity chunk,IDefinitionStore defs,double quantity)
+        {
+            var material=defs.GetAllMaterials().FirstOrDefault(m=>m.Id==chunk.MaterialId)
+                ??throw new InvalidOperationException("Material definition is unavailable.");
+            var b=material.BaseProps;
+            var state=chunk.ProcessingState;
+            return new MaterialInstance(chunk.MaterialId,state?.State??MaterialState.Solid,quantity,
+                state is null?Math.Round(Math.Clamp(chunk.Purity,0,1),2):chunk.Purity,
+                state?.ProcessedTier??0,state?.Tags??ProcessingTag.None,
+                state?.EffectiveProps??new ProcessedMaterialProps(b.Density,b.StructuralStrength*100,b.Durability*100,
+                    b.Flexibility*100,b.MagicalAffinity*100,b.MagicalConductivity*100,b.Stability,b.InherentEssence),
+                state?.WarpedSeverity,state is null?Math.Clamp(chunk.Yield,.01,1):chunk.Yield);
+        }
+
+        public static ResourceChunkEntity WorkshopOutput(MaterialInstance output,IDefinitionStore defs)
+        {
+            var material=defs.GetAllMaterials().FirstOrDefault(m=>m.Id==output.MaterialId)
+                ??throw new InvalidOperationException("Output material definition is unavailable.");
+            if(!double.IsFinite(output.Quantity)||output.Quantity<=0||!output.IsValidPurity||!output.IsValidYield||
+                !output.IsValidWarpedSeverity||!double.IsFinite(material.BaseProps.Density)||material.BaseProps.Density<=0)
+                throw new InvalidOperationException("Invalid physical output.");
+            var chunk=ResourceChunkService.CreateFromMass(output.MaterialId,output.Quantity,material.BaseProps.Density,
+                output.Purity,output.Yield);
+            chunk.ProcessingState=new MaterialProcessingState(output.State,output.ProcessedTier,output.Tags,
+                output.EffectiveProps,output.WarpedSeverity);
+            return chunk;
         }
     }
 }
