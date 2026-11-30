@@ -281,7 +281,7 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
             Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory,
             id => Services.PhysicalFrame is { } frame && Services.Session.Controller is { } controller
-                ? frame.DropHeldBodyPart(controller,id) : (false,"No active physical session."),
+                ? frame.DropInventoryObject(controller,id) : (false,"No active physical session."),
             SaveInventoryWorldAsync).Root);
         Routes.Register(GameFlowScreen.ControlTesting,_=>ControlTestingScreen.Create(flow.GoToMainMenu));
         Routes.Register(GameFlowScreen.CraftingHub, _ => CraftingHubScreen.Create(flow));
