@@ -109,4 +109,15 @@ public sealed class PhysicalSaveMapperTest
         Assert.That(state.BodyId,Is.EqualTo(doc.Session.PhysicalMovement.BodyId));
         Assert.That(state.VelocityX,Is.EqualTo(doc.Session.PhysicalMovement.VelocityX));
     }
+    [Test]
+    public void InactiveBodyAiRoundTripsAndDuplicateBodyCheckpointIsRejected()
+    {
+        var doc=Fixture();
+        var runtime=doc.Session.Runtime!;
+        runtime.InactiveAi.Add(runtime.Ai!);runtime.Ai=null;
+        var restored=PhysicalSaveMapper.Restore(JsonSerializer.Deserialize<PhysicalSaveDocument>(JsonSerializer.Serialize(doc))!);
+        Assert.That(restored.Session.SavedPhysicalRuntime!.InactiveAi.Single().RandomState,Is.EqualTo(789UL));
+        runtime.Ai=runtime.InactiveAi.Single();
+        Assert.Throws<InvalidDataException>(()=>PhysicalSaveMapper.Restore(doc));
+    }
 }
