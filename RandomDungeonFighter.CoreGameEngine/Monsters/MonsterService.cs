@@ -1110,15 +1110,21 @@ public sealed class MonsterService
         CelestialBodyState digState,
         SphereDungeonLayout layout,
         int depthLevel,
-        ItemStorageService itemStorage)
+        ItemStorageService itemStorage, int? dungeonIndex = null, int? seed = null,
+        Func<DroppedItemEntity,bool>? placeDrop = null)
     {
         var lockedDoors = new List<DoorInstance>();
         foreach (var door in digState.Doors.AllDoors)
         {
             if (!door.IsLocked || !door.LinkedKeyId.HasValue) continue;
-            var doorLevel = layout.ResolveLevelIndex(door.AbsZ);
-            if (doorLevel == depthLevel)
-                lockedDoors.Add(door);
+            var matches = layout.Levels.Where(l=>l.AbsZ==door.AbsZ && l.Index==depthLevel &&
+                (!dungeonIndex.HasValue || l.DungeonIndex==dungeonIndex.Value));
+            if (dungeonIndex.HasValue)
+            {
+                if (matches.Any() && layout.Doors.Any(d=>d.DungeonIndex==dungeonIndex.Value &&
+                    d.LevelIndex==depthLevel && d.AbsX==door.AbsX && d.AbsY==door.AbsY)) lockedDoors.Add(door);
+            }
+            else if (layout.ResolveLevelIndex(door.AbsZ)==depthLevel) lockedDoors.Add(door);
         }
 
         if (lockedDoors.Count == 0) return;
@@ -1126,18 +1132,19 @@ public sealed class MonsterService
         var levelRooms = new List<SphereDungeonLayout.RoomInfo>();
         foreach (var room in layout.Rooms)
         {
-            if (room.LevelIndex == depthLevel)
+            if (room.LevelIndex == depthLevel && (!dungeonIndex.HasValue || room.DungeonIndex==dungeonIndex.Value))
                 levelRooms.Add(room);
         }
 
         var eligibleMonsters = new List<MonsterInstance>();
         foreach (var m in _monsters)
         {
-            if (m.DepthLevel == depthLevel && m.State == MonsterState.Alive && !m.CarriedKeyId.HasValue)
+            if (m.DepthLevel == depthLevel && m.State == MonsterState.Alive && !m.CarriedKeyId.HasValue &&
+                (!dungeonIndex.HasValue || m.DungeonIndex==dungeonIndex.Value))
                 eligibleMonsters.Add(m);
         }
 
-        var rng = new Random(depthLevel * 7919 + System.Environment.TickCount);
+        var rng = new Random(seed ?? (depthLevel * 7919 + System.Environment.TickCount));
         var usedDropPositions = new HashSet<(int, int)>();
 
         foreach (var door in lockedDoors)
@@ -1159,7 +1166,7 @@ public sealed class MonsterService
             };
             keyItem.Tags.Add("key");
 
-            var keyGraphicIndex = Math.Abs(keyId.Value.GetHashCode()) % 3;
+            var keyGraphicIndex = (int)(unchecked((uint)keyId.Value.GetHashCode()) % 3);
             keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
 
             var keyScale = 0.12f + (float)(rng.NextDouble() * 0.07);
@@ -1174,13 +1181,12 @@ public sealed class MonsterService
                 width: 1.0, height: 1.0, depth: 1.0);
             keyItem.Parts[rootPartId] = keyPart;
 
-            itemStorage.StoreItem(keyItem);
-
             var placeOnMonster = eligibleMonsters.Count > 0 && rng.Next(2) == 0;
 
             if (placeOnMonster)
             {
                 var idx = rng.Next(eligibleMonsters.Count);
+                itemStorage.StoreItem(keyItem);
                 eligibleMonsters[idx].CarriedKeyId = keyId;
                 eligibleMonsters.RemoveAt(idx);
             }
@@ -1212,17 +1218,31 @@ public sealed class MonsterService
                 }
                 usedDropPositions.Add(tileKey);
 
-                LoadDroppedItems(new[]
+                var drop = new DroppedItemEntity
                 {
-                    new DroppedItemEntity
+                    X = dropX, Y = dropY, DepthLevel = depthLevel,
+                    DungeonIndex = dungeonIndex ?? 0, ItemId = keyId, SourceSpeciesId = "key"
+                };
+                if (placeDrop is not null && !placeDrop(drop))
+                {
+                    // Preserve the key by using an available carrier rather than
+                    // registering an inaccessible item in solid rock.
+                    if (eligibleMonsters.Count == 0)
                     {
-                        X = dropX,
-                        Y = dropY,
-                        DepthLevel = depthLevel,
-                        ItemId = keyId,
-                        SourceSpeciesId = "key"
+                        RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log(
+                            "No clear physical key placement; key generation deferred.");
+                        continue;
                     }
-                });
+                    var carrier = eligibleMonsters[0];
+                    itemStorage.StoreItem(keyItem);
+                    carrier.CarriedKeyId = keyId;
+                    eligibleMonsters.RemoveAt(0);
+                }
+                else
+                {
+                    itemStorage.StoreItem(keyItem);
+                    LoadDroppedItems(new[] { drop });
+                }
             }
         }
     }

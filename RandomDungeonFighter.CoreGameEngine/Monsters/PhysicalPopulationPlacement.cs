@@ -69,6 +69,25 @@ public sealed class PhysicalPopulationPlacement
         return false;
     }
 
+    public bool TryPlaceDrop(DroppedItemEntity drop)
+    {
+        var size = _world.SegmentSize;
+        var x = (long)Math.Floor(drop.X); var y = (long)Math.Floor(drop.Y);
+        var start = VoxelAddress.FromAbsolute(x,y,_level.AbsZ,size);
+        var candidates = _body.DungeonLayout!.Rooms
+            .Where(r=>r.DungeonIndex==_level.DungeonIndex && r.LevelIndex==_level.Index)
+            .Select(r=>VoxelAddress.FromAbsolute(r.CenterAbsX,r.CenterAbsY,_level.AbsZ,size));
+        foreach(var cell in new[] { start }.Concat(candidates))
+        {
+            if(PhysicalDungeonLevel.Resolve(_body,cell,size)!=_level ||
+               _world.IsVerticalConnector(cell) || !_navigation.TryGetWaypoint(cell,.05f,out var position))
+                continue;
+            drop.SetPhysicalLocation(position,_level.Index,_level.DungeonIndex,size);
+            return true;
+        }
+        return false;
+    }
+
     private bool Overlaps(SpatialCoordinate a, float ar, SpatialCoordinate b, float br)
     {
         var (x,y,z) = SpatialCoordinateMath.RelativeTo(a,b,_world.SegmentSize);

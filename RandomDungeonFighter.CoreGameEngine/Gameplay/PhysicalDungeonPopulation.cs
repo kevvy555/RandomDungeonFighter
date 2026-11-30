@@ -54,6 +54,8 @@ public sealed class PhysicalDungeonPopulation(SpeciesDefinitionStore species, ID
             layout.Corridors.Where(c=>c.DungeonIndex==level.DungeonIndex).ToArray(),
             level.Index,bossRoom?.Id,placement.TryPlace);
         body.Monsters.AddRange(service.Monsters);
+        service.SpawnKeysForLevel(body,layout,level.Index,items,level.DungeonIndex,seed,placement.TryPlaceDrop);
+        body.DroppedItems.AddRange(service.DroppedItems);
         body.PopulatedLevels.Add(key);
         return true;
     }

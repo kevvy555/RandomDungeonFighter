@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
@@ -48,11 +49,27 @@ public sealed class BloodSplatter
 /// </summary>
 public sealed class DroppedItemEntity : WorldEntity
 {
-    /// <summary>Dungeon depth level index.</summary>
+    private int _physicalDepthLevel;
+    public bool UsesPhysicalPosition { get; private set; }
+    public int DungeonIndex { get; set; }
+    /// <summary>Logical depth, independent of local Z in the physical world.</summary>
     public int DepthLevel
     {
-        get => (int)Z;
-        set => Z = value;
+        get => UsesPhysicalPosition ? _physicalDepthLevel : (int)Z;
+        set { if (UsesPhysicalPosition) _physicalDepthLevel = value; else Z = value; }
+    }
+
+    public void SetPhysicalLocation(SpatialCoordinate position,int level,int dungeon,int size)
+    {
+        Position = SpatialCoordinateMath.Normalize(position,size);
+        RestorePhysicalLevel(level,dungeon);
+    }
+
+    internal void RestorePhysicalLevel(int level,int dungeon)
+    {
+        UsesPhysicalPosition = true;
+        _physicalDepthLevel = level;
+        DungeonIndex = dungeon;
     }
 
     /// <summary>The item ID referencing the weapon in ItemStorageService.</summary>

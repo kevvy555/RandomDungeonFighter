@@ -8,7 +8,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
     {
         public string Id { get; set; } = string.Empty;
 
-        // Position (serialised as raw floats; SpatialCoordinate rebuilt on load)
+        public RandomDungeonFighter.CoreGameEngine.Models.SpatialCoordinateDto? Position { get; set; }
+        // Legacy raw coordinates retained for older saves
         public float X { get; set; }
         public float Y { get; set; }
         public float Z { get; set; }

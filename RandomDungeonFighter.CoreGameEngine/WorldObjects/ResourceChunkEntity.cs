@@ -56,6 +56,9 @@ public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPr
         DensityResolver = densityResolver;
     }
 
+    public void BindDensityResolver(Func<DefinitionId,double> resolver)
+        => DensityResolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
+
     // -- IDamageable --
     EntityId IDamageable.DamageableId => Id;
     double IDamageable.SurfaceHardness => ChunkSurfaceHardness;

@@ -575,6 +575,18 @@ public static class SaveGameSerializer
         {
             Id = m.Id.Value,
             SpeciesId = m.SpeciesId,
+            Name = m.Name,
+            MonsterTier = (int)m.MonsterTier,
+            CarriedKeyId = m.CarriedKeyId?.Value,
+            IsActive = m.IsActive,
+            AttackCooldownRemaining = m.AttackCooldownRemaining,
+            SwingTimer = m.SwingTimer,
+            SwingDuration = m.SwingDuration,
+            VisionRange = m.VisionRange,
+            VisionArcDegrees = m.VisionArcDegrees,
+            HealthRegenPerSecond = m.HealthRegenPerSecond,
+            OwnedItemIds = m.OwnedItemIds.Select(id => id.Value).ToList(),
+            ResourceChunks = m.ResourceChunks.Values.Select(SerializeResourceChunk).ToList(),
             UsesPhysicalPosition = m.UsesPhysicalPosition,
             DungeonIndex = m.DungeonIndex,
             Position = ToSpatialCoordinateDto(m.Position),
@@ -716,6 +728,13 @@ public static class SaveGameSerializer
         {
             Id = new EntityId(dto.Id),
             SpeciesId = dto.SpeciesId,
+            Name = dto.Name ?? dto.SpeciesId,
+            MonsterTier = (MonsterTier)(dto.MonsterTier ?? (int)MonsterTier.Normal),
+            CarriedKeyId = dto.CarriedKeyId is { } keyId ? new EntityId(keyId) : null,
+            IsActive = dto.IsActive ?? true,
+            AttackCooldownRemaining = dto.AttackCooldownRemaining ?? 0,
+            SwingTimer = dto.SwingTimer ?? 0,
+            SwingDuration = dto.SwingDuration ?? 0,
             DungeonIndex = dto.DungeonIndex,
             Position = dto.Position is { } p
                 ? FromSpatialCoordinateDto(p)
@@ -749,6 +768,11 @@ public static class SaveGameSerializer
             CollisionRadius = dto.CollisionRadius,
         };
 
+        if (dto.VisionRange is { } range) monster.VisionRange = range;
+        if (dto.VisionArcDegrees is { } arc) monster.VisionArcDegrees = arc;
+        if (dto.HealthRegenPerSecond is { } regen) monster.HealthRegenPerSecond = regen;
+        foreach (var id in dto.OwnedItemIds ?? new()) monster.AddOwnedItem(new EntityId(id));
+        foreach (var chunk in dto.ResourceChunks ?? new()) monster.AddResourceChunk(DeserializeResourceChunk(chunk));
         if (dto.UsesPhysicalPosition)
         {
             if (dto.Position is null) throw new InvalidOperationException("Physical monster save is missing its position.");
@@ -854,11 +878,11 @@ public static class SaveGameSerializer
             }
 
             // Restore death state
-            if (dto.IsDead)
+            if (dto.IsDead || dto.ActiveTimers is { Count: > 0 })
             {
                 var deathState = new DeathState
                 {
-                    IsDead = true,
+                    IsDead = dto.IsDead,
                     DeathGameTime = dto.DeathGameTime ?? 0.0,
                     Stage = (DecayStage)(dto.DecayStage ?? 0),
                     FacingAngleAtDeath = dto.FacingAngleAtDeath ?? 0f,
@@ -884,6 +908,7 @@ public static class SaveGameSerializer
                 }
 
                 monster.DeathState = deathState;
+                monster.IsDead = dto.IsDead;
             }
 
             return monster;
@@ -897,6 +922,8 @@ public static class SaveGameSerializer
         return new DroppedItemEntityDto
         {
             Id = d.Id.Value,
+            UsesPhysicalPosition = d.UsesPhysicalPosition,
+            DungeonIndex = d.DungeonIndex,
             Position = ToSpatialCoordinateDto(d.Position),
             X = d.X,
             Y = d.Y,
@@ -908,7 +935,7 @@ public static class SaveGameSerializer
 
     private static DroppedItemEntity DeserializeDroppedItem(DroppedItemEntityDto dto)
     {
-        return new DroppedItemEntity
+        var drop = new DroppedItemEntity
         {
             Id = new EntityId(dto.Id),
             Position = dto.Position is { } p
@@ -917,6 +944,12 @@ public static class SaveGameSerializer
             ItemId = new EntityId(dto.ItemId),
             SourceSpeciesId = dto.SourceSpeciesId,
         };
+        if (dto.UsesPhysicalPosition)
+        {
+            if (dto.Position is null) throw new InvalidDataException("Physical drop has no position.");
+            drop.RestorePhysicalLevel(dto.DepthLevel,dto.DungeonIndex);
+        }
+        return drop;
     }
 
     // ── Resource chunks ──
@@ -926,6 +959,7 @@ public static class SaveGameSerializer
         return new ResourceChunkEntityDto
         {
             Id = rc.Id.Value.ToString(),
+            Position = rc.Position.IsValid ? ToSpatialCoordinateDto(rc.Position) : null,
             X = rc.X,
             Y = rc.Y,
             Z = rc.Z,
@@ -943,9 +977,8 @@ public static class SaveGameSerializer
         return new ResourceChunkEntity
         {
             Id = Guid.TryParse(dto.Id, out var id) ? new EntityId(id) : EntityId.New(),
-            X = dto.X,
-            Y = dto.Y,
-            Z = dto.Z,
+            Position = dto.Position is { } p ? FromSpatialCoordinateDto(p) :
+                new SpatialCoordinate(SegmentAddress.Origin,new LocalPosition(dto.X,dto.Y,dto.Z)),
             Width = (float)dto.Width,
             Height = (float)dto.Height,
             Depth = (float)dto.Depth,

@@ -265,6 +265,18 @@ public sealed class MonsterInstanceDto
     public int DungeonIndex { get; set; }
     public Guid Id { get; set; }
     public string SpeciesId { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public int? MonsterTier { get; set; }
+    public Guid? CarriedKeyId { get; set; }
+    public bool? IsActive { get; set; }
+    public float? AttackCooldownRemaining { get; set; }
+    public float? SwingTimer { get; set; }
+    public float? SwingDuration { get; set; }
+    public float? VisionRange { get; set; }
+    public float? VisionArcDegrees { get; set; }
+    public float? HealthRegenPerSecond { get; set; }
+    public List<Guid>? OwnedItemIds { get; set; }
+    public List<ResourceChunkEntityDto>? ResourceChunks { get; set; }
     /// <summary>Canonical spatial position. If non-null, supersedes X/Y/DepthLevel during deserialization.</summary>
     public SpatialCoordinateDto? Position { get; set; }
     // Legacy flat fields — kept for migration from saves written before Position was added
@@ -331,6 +343,8 @@ public sealed class MonsterInstanceDto
 /// </summary>
 public sealed class DroppedItemEntityDto
 {
+    public bool UsesPhysicalPosition { get; set; }
+    public int DungeonIndex { get; set; }
     public Guid Id { get; set; }
     /// <summary>Canonical spatial position. If non-null, supersedes X/Y/DepthLevel during deserialization.</summary>
     public SpatialCoordinateDto? Position { get; set; }
