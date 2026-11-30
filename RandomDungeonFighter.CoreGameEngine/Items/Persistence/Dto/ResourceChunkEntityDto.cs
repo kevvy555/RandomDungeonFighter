@@ -23,5 +23,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string MaterialId { get; set; } = string.Empty;
         public double Purity { get; set; }
         public double Yield { get; set; }
+        public RandomDungeonFighter.CoreGameEngine.Items.Processing.Records.MaterialProcessingState? ProcessingState { get; set; }
     }
 }
