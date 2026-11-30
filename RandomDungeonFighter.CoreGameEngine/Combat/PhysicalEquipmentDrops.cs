@@ -15,7 +15,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 public static class PhysicalEquipmentDrops
 {
     public static void ApplyArmourDamage(CelestialBodyState body,PhysicalMeleeContact hit,
-        IEnumerable<EntityId> wornBefore,IEnumerable<ArmourBreakEntry> breaks,double gameSeconds,
+        IEnumerable<EntityId> wornBefore,IEnumerable<ArmourBreakEntry> breaks,int size,double gameSeconds,
         ItemStorageService items,Func<DefinitionId,double> density)
     {
         var ids=wornBefore.Distinct().ToArray();
@@ -25,7 +25,7 @@ public static class PhysicalEquipmentDrops
             var item=affected.FirstOrDefault(i=>i.Parts.ContainsKey(entry.BrokenPartId)&&
                 (entry.ArmourItemId.Value==Guid.Empty||entry.ArmourItemId==i.ItemId));
             if(item is not null)
-                BreakPart(body,hit,item,entry.BrokenPartId,gameSeconds,items,density);
+                BreakPart(body,hit,item,entry.BrokenPartId,size,gameSeconds,items,density);
         }
         // Coverage durability is mutated by the existing armour resolver even when no break occurs.
         if(affected.Length>0)items.StoreItems(affected);
@@ -47,7 +47,7 @@ public static class PhysicalEquipmentDrops
             {
                 // Coverage identifies actual armour; a material category alone does not make a ring armour.
                 if(item.ArmourCoverage?.Any(c=>c.ItemPartId==entry.ItemPartId)==true)
-                    BreakPart(body,hit,item,entry.ItemPartId,gameSeconds,items,density);
+                    BreakPart(body,hit,item,entry.ItemPartId,size,gameSeconds,items,density);
             }
             if(item.PhysicalLifecycleState!=LifecycleState.Destroyed&&
                 !creature.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId)||p.HeldItemId==item.ItemId))
@@ -56,7 +56,7 @@ public static class PhysicalEquipmentDrops
     }
 
     private static void BreakPart(CelestialBodyState body,PhysicalMeleeContact hit,ItemInstance item,
-        EntityId partId,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density)
+        EntityId partId,int size,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density)
     {
         if(!item.Parts.TryGetValue(partId,out var part)||part.Durability.Current01<=0)return;
         var creature=hit.Creature;
@@ -67,9 +67,10 @@ public static class PhysicalEquipmentDrops
             var seen=new HashSet<EntityId>{item.ItemId};
             foreach(var id in compartment.Contents)
                 if(items.GetItem(id) is not { } child||!trees.TryGetItemTree(child,out var tree)||
-                    tree.Any(e=>!seen.Add(e.ItemId)))return;
+                    tree.Any(e=>!seen.Add(e.ItemId)||e.OwnerCharacterId is { } owner&&owner!=creature.Id)||
+                    body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id))return;
             foreach(var id in compartment.Contents.ToArray())
-                DropItemTree(body,creature,id,hit.Position,1,items,createPlaced:true,gameSeconds:gameSeconds);
+                DropItemTree(body,creature,id,hit.Position,size,items);
             compartment.Contents.Clear();
             compartment.CurrentVolume=compartment.CurrentWeight=0;
         }
@@ -105,13 +106,12 @@ public static class PhysicalEquipmentDrops
 
     /// <summary>Release an intact item tree at a physical position, preserving all nested IDs.</summary>
     public static bool DropItemTree(CelestialBodyState body,CreatureEntity creature,EntityId id,
-        SpatialCoordinate position,int size,ItemStorageService items,bool createPlaced=false,double gameSeconds=0)
+        SpatialCoordinate position,int size,ItemStorageService items)
     {
         if(!position.IsValid||items.GetItem(id) is not { } item||
             !new ContainerService(items).TryGetItemTree(item,out var tree))return false;
         if(tree.Any(e=>e.OwnerCharacterId is { } owner&&owner!=creature.Id))return false;
         if(body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id))return false;
-        if(createPlaced&&!item.Parts.ContainsKey(item.RootPartId))return false;
         foreach(var entry in tree)
         {
             creature.RemoveOwnedItem(entry.ItemId);
@@ -120,25 +120,10 @@ public static class PhysicalEquipmentDrops
             entry.OwnerCharacterId=null;entry.WorldPresence=null;
         }
         items.StoreItems(tree);
-        if(createPlaced)
-        {
-            var root=item.Parts[item.RootPartId];
-            body.PlacedObjects.Add(new PlacedObject
-            {
-                ObjectId=id.Value,LinkedItemId=id,Category=PlacedObjectCategory.Item,
-                Location=PlacedLocationContext.Dungeon,PhysicalPosition=position,
-                MaterialId=root.MaterialId,PhysicalWidth=root.Width,PhysicalHeight=root.Height,
-                PhysicalDepth=root.Depth,Mass=(float)tree.Sum(e=>e.Parts.Values.Sum(p=>p.Mass)),
-                DisplayName=item.Name,GameSecondsCreated=gameSeconds,PhysicalLifecycleState=item.PhysicalLifecycleState
-            });
-        }
-        else
-        {
-            var monster=creature as MonsterInstance;
-            var drop=new DroppedItemEntity{ItemId=id,SourceSpeciesId=creature.SpeciesId};
-            drop.SetPhysicalLocation(position,monster?.DepthLevel??0,monster?.DungeonIndex??0,size);
-            body.DroppedItems.Add(drop);
-        }
+        var monster=creature as MonsterInstance;
+        var drop=new DroppedItemEntity{ItemId=id,SourceSpeciesId=creature.SpeciesId};
+        drop.SetPhysicalLocation(position,monster?.DepthLevel??0,monster?.DungeonIndex??0,size);
+        body.DroppedItems.Add(drop);
         return true;
     }
 }
