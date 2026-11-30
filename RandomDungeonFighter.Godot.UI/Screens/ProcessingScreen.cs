@@ -32,6 +32,8 @@ public sealed class ProcessingScreen
     private IReadOnlyList<ProcessingRecipeDef> _recipeRows=[];
     private EntityId? _selected;
     private bool _busy,_savePending,_worldChanged;
+    private readonly ProcessingDebugState _debug = new();
+    private readonly Label _debugLabel = GameControls.Text("",14,GameTheme.Muted);
     public Control Root {get;}
     public bool CanLeave=>!_busy&&!_savePending;
 
@@ -64,6 +66,8 @@ public sealed class ProcessingScreen
         controls.AddChild(GameControls.ActionButton("Predict outcome",()=>Try(Predict)));
         _execute=GameControls.ActionButton("Process",()=>_=ProcessAsync());controls.AddChild(_execute);
         _result.AutowrapMode=TextServer.AutowrapMode.WordSmart;controls.AddChild(_result);
+        layout.AddChild(_debugLabel);
+        _debugLabel.Text = _debug.Description;
         layout.AddChild(_status);
         var actions=new HBoxContainer();layout.AddChild(actions);
         _retry=GameControls.ActionButton("Retry save",()=>_=RetryAsync());actions.AddChild(_retry);
@@ -73,6 +77,13 @@ public sealed class ProcessingScreen
         _scrap.ItemSelected+=i=>Try(()=>{if(i>=0&&i<_scrapRows.Count){var o=_scrapRows[(int)i];_detail.Text=$"{o.DisplayName}\nMass: {o.Mass:F3} kg\nRecovery: {o.Mass*.9:F3} kg";_preview(o.MaterialId,o.Mass);}});
         _recipes.ItemSelected+=_=>UpdateRecipe();
         Refresh();
+    }
+
+    public bool ApplyDebugShortcut(int functionKey)
+    {
+        if (!_debug.Apply(functionKey)) return false;
+        _debugLabel.Text = _debug.Description;
+        return true;
     }
 
     private void Refresh()
