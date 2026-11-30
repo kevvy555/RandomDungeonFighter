@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -11,6 +12,18 @@ internal sealed class PhysicalMonsterBrain
     private VoxelAddress[]? _path;
     private int _next;
     private float _repath,_wander,_blockedTime;
+
+    internal PhysicalBrainSave Capture(Guid actorId)=>new()
+    {
+        ActorId=actorId,LastKnown=LastKnown,Path=_path?.ToArray(),Next=_next,
+        Repath=_repath,Wander=_wander,BlockedTime=_blockedTime
+    };
+
+    internal static PhysicalMonsterBrain Restore(PhysicalBrainSave state)=>new()
+    {
+        LastKnown=state.LastKnown,_path=state.Path?.ToArray(),_next=state.Next,
+        _repath=state.Repath,_wander=state.Wander,_blockedTime=state.BlockedTime
+    };
 
     internal void Decide(MonsterInstance m,PhysicalMonsterNavigation nav,SpatialCoordinate player,float dt,Random rng)
     {
