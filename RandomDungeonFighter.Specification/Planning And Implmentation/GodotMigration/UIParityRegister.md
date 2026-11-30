@@ -72,3 +72,7 @@ Baseline two actions (Start Game and Explore Planet) now both appear in native g
 
 ## Terminal screen and floor blood parity repair (2026-11-30)
 GameOverScreen is native UI only; application observes real terminal save progress and errors, retry enabled after failure, menu/keyboard return and normal window close gated until success. Earlier saved world is preserved but cannot revive dead/deleted profile. Blood/floor visibility controls now affect world-floor deposits as well as existing creature/corpse visuals. Native focus, retry, close, layout and blood visibility checks deferred. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/9c047687fbb6918c5b60983211a4f980ead4da05...d0d7da179bfe92e4849e8097df5002731fa7c8f2).
+
+
+## Final native route and workshop audit
+All 21 declared game-flow screens registered exactly once. ScreenRoutes.RequireCompleteRegistration guards future omissions; outgoing mount identity clears before transition. Restored baseline ProcessingScene F1–F9 diagnostic label and assembly Delete/R/T shortcuts via existing draft commands. Native key repeat replaces frame-rate rotation; processing background drawing was disabled in baseline. Native layout/keyboard focus/hold behavior requires validation; no gameplay rules added. See FinalParityMatrix.md. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/1451efd079bf44d1e05c8bbe50faa6db085284fb...60a6dad3a3335d6b869b2b6428decdc3d00d7aad).
