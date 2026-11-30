@@ -99,15 +99,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // ── Step 2: Stamina drain ──────────────────────────────────
 
-            var complexityPenalty = 1.0 + stats.ComplexityScore * _tuning.ComplexityMultiplierScale;
-            var handlingPenalty = 1.0 / Math.Max(_tuning.MinHandlingPenaltyCap, handlingRatio);
-
-            // Encumbrance scaling: compute encumbrance from wielder
-            var encumbrance = _derived.ComputeEncumbrance(wielder, Enumerable.Empty<ItemInstance>(), _defs);
-            var encumbranceScale = 1.0 + encumbrance.EncumbranceRatio * _tuning.EncumbranceCostScale;
-
-            var staminaCost = _tuning.BaseStaminaCostPerSwing * complexityPenalty * handlingPenalty * encumbranceScale;
-            staminaCost = Math.Max(staminaCost, _tuning.MinStaminaCostPerSwing);
+            var staminaCost = SwingStaminaCost.Compute(wielder,stats,_derived,_defs,_tuning);
 
             if (!_stamina.CanAfford(wielder, staminaCost))
                 return Blocked(SwingBlockReason.InsufficientStamina, wielder, weapon, events);

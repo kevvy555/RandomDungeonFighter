@@ -234,7 +234,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         {
             foreach (var part in _bodyParts)
             {
-                if (part.PartType == BodyPartType.Hand && part.HeldItemId is not null)
+                if (part.PartType == BodyPartType.Hand && !part.IsSevered && part.HeldItemId is not null)
                     return part.HeldItemId;
             }
             return null;
@@ -543,8 +543,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
 
             // Track newly severed parts for limb-projectile effects
             if (report.HitBodyPart is not null &&
-                report.WoundSeverityResult == WoundSeverity.Severed &&
-                !report.HitBodyPart.IsSevered)
+                report.NewlySevered)
             {
                 _recentlySeveredParts ??= new List<SeveredLimbInfo>(1);
                 _recentlySeveredParts.Add(new SeveredLimbInfo(

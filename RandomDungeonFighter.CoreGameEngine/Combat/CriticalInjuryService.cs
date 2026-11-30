@@ -148,6 +148,10 @@ public sealed class CriticalInjuryService
             return;
         }
 
+        // An already failing vital-organ group has one countdown; further hits
+        // must not add parallel copies or restart its remaining time.
+        if (creature.DeathState?.ActiveTimers.Exists(t => t.OrganType == organTypeStr) == true)
+            return;
         var timer = new DeathTimer
         {
             OrganType = organTypeStr,

@@ -27,5 +27,6 @@ public sealed class WoundStep : IPipelineStep
             context.Damage.WeaponType);
 
         report.WoundSeverityResult = result.NewSeverity;
+        report.NewlySevered = result.AppliedWoundType == RandomDungeonFighter.CoreGameEngine.Physical.Components.WoundSeverity.Severed;
     }
 }

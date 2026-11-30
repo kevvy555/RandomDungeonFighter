@@ -66,7 +66,8 @@ public sealed class CombatService
         CombatSource source,
         SpeciesDefinition? speciesDefinition = null,
         EntityId? attackerWeaponId = null,
-        EntityId? contactPartId = null)
+        EntityId? contactPartId = null,
+        Action<DamageReport>? observeResult = null)
     {
         var damage = target.Attack.ToDamagePacket(source.AttackerId);
 
@@ -91,6 +92,7 @@ public sealed class CombatService
         ApplyWeaponWear(attackerWeaponId, contactPartId, target);
 
         // Notify subscribers before the report is recycled
+        observeResult?.Invoke(report);
         CombatResolved?.Invoke(report, target, source);
 
         // Return report to pool
@@ -188,6 +190,7 @@ public sealed class CombatService
             targetHardness,
             0);
 
-        _durabilityService.ApplyWear(weapon, request, _defs);
+        var result = _durabilityService.ApplyWear(weapon, request, _defs);
+        _itemStorage.StoreItem(result.UpdatedItem);
     }
 }

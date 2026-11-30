@@ -132,9 +132,23 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
 
     public void BindRestoredResources(CelestialBodyState body)
     {
+        foreach(var creature in body.Monsters.Concat(body.DeadMonsters)) BindCreatureMaterials(creature);
         double Density(DefinitionId id)=>definitions.TryGetMaterial(id,out var mat)?mat.BaseProps.Density:0;
         foreach(var chunk in body.ResourceChunks.Concat(body.Monsters.Concat(body.DeadMonsters)
             .SelectMany(m=>m.ResourceChunks.Values)))
             if(!chunk.HasDensityResolver) chunk.BindDensityResolver(Density);
+    }
+    public void BindCreatureMaterials(CreatureEntity creature)
+    {
+        double Density(DefinitionId id)=>definitions.TryGetMaterial(id,out var mat)?mat.BaseProps.Density:0;
+        foreach(var part in creature.BodyParts)
+            if(!part.HasDensityResolver)part.BindDensityResolver(Density);
+        foreach(var chunk in creature.ResourceChunks.Values)
+            if(!chunk.HasDensityResolver)chunk.BindDensityResolver(Density);
+        creature.ResolveSurfaceHardness(definitions);
+        // New saves retain the saved blood state. Only repair a never-initialized
+        // living anatomy whose mass was unavailable before its definitions were bound.
+        if(!creature.IsDead&&creature.BodyParts.Count>0&&creature.Blood.TotalVolume<=0&&creature.Mass>0)
+            creature.RecalculateBlood();
     }
 }

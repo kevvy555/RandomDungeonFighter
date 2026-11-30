@@ -23,6 +23,9 @@ public sealed class DamageReport
     /// <summary>Wound severity resulting from the hit (from Wound step).</summary>
     public WoundSeverity WoundSeverityResult { get; set; }
 
+    /// <summary>True only on the hit that changed an attached part to severed.</summary>
+    public bool NewlySevered { get; set; }
+
     /// <summary>Tissue penetration depth (from TissueDepth step).</summary>
     public PenetrationDepth PenetrationDepthResult { get; set; }
 
@@ -52,6 +55,7 @@ public sealed class DamageReport
         HitBodyPart = null;
         DamageAfterArmour = 0.0;
         WoundSeverityResult = WoundSeverity.None;
+        NewlySevered = false;
         PenetrationDepthResult = PenetrationDepth.None;
         OrgansHit.Clear();
         InjuryEffectsTriggered.Clear();

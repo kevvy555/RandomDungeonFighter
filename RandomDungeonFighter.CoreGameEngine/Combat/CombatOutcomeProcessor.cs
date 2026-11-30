@@ -55,18 +55,19 @@ public sealed class CombatOutcomeProcessor
             target.IsDead = true;
             target.Health = 0f;
 
-            target.DeathState = new DeathState
-            {
-                IsDead = true,
-                CauseOfDeath = $"Killed by {source.AttackerName}"
-            };
+            // The pipeline may already have recorded a specific organ failure,
+            // or the target may be a corpse. Never reset its original death metadata.
+            var death = target.DeathState ??= new DeathState();
+            death.IsDead = true;
+            death.CauseOfDeath ??= $"Killed by {source.AttackerName}";
         }
 
         // Delegate severance if wound severity is Severed
         SeveranceReport? severanceReport = null;
-        if (report.WoundSeverityResult == WoundSeverity.Severed &&
-            !report.HitBodyPart.IsSevered)
+        if (report.NewlySevered || (report.WoundSeverityResult == WoundSeverity.Severed &&
+            !report.HitBodyPart.IsSevered))
         {
+            report.HitBodyPart.IsSevered = true;
             severanceReport = _severanceService.ProcessSeverance(
                 target, report.HitBodyPart, speciesDefinition);
         }

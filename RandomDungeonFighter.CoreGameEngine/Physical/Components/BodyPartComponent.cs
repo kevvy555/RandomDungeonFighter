@@ -205,6 +205,9 @@ public sealed class BodyPartComponent : ComponentObject
         }
     }
 
+    public void BindDensityResolver(Func<DefinitionId,double> resolver)
+        => DensityResolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
+
     public BodyPartComponent(
         EntityId componentId,
         DefinitionId definitionId,
