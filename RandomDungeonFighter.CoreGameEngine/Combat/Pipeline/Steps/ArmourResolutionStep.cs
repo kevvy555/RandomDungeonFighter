@@ -54,7 +54,7 @@ public sealed class ArmourResolutionStep : IPipelineStep
         System.Collections.Generic.List<ArmourPartCoverage>? coverages = null;
 
         // Iterate worn items on the hit body part
-        foreach (var worn in hitPart.WornItems)
+        foreach (var worn in hitPart.WornItems.OrderBy(w=>w.LayerIndex))
         {
             var item = context.ItemStorage.GetItem(worn.ItemId);
             if (item?.ArmourCoverage == null)
@@ -62,7 +62,8 @@ public sealed class ArmourResolutionStep : IPipelineStep
 
             foreach (var coverage in item.ArmourCoverage)
             {
-                if (coverage.BodyPartId != hitPart.ComponentId || coverage.IsDestroyed)
+                if (coverage.BodyPartId != hitPart.ComponentId || coverage.ItemPartId!=worn.ItemPartId ||
+                    !item.Parts.ContainsKey(coverage.ItemPartId) || coverage.IsDestroyed)
                     continue;
 
                 coverages ??= new System.Collections.Generic.List<ArmourPartCoverage>();
