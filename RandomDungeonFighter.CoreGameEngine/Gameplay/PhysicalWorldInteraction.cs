@@ -67,6 +67,47 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         return "Nothing within reach";
     }
 
+    public (bool Success,string Message) DropInventoryObject(GameSessionController controller,EntityId id,double gameSeconds)
+    {
+        var player=characters.GetCurrentCharacter();
+        if(player is null||player.IsDead||!player.OwnsItem(id))return (false,"Object is not carried");
+        if(player.HeldBodyParts.ContainsKey(id))return DropHeldBodyPart(controller,id);
+        var body=controller.CurrentDigState;
+        var view=controller.GetPhysicalPlayerView();
+        if(body is null||view.BodyId is null||
+            view.Context is not (PhysicalMovementContext.Surface or PhysicalMovementContext.Underground))
+            return (false,"No physical location for dropping an item");
+        var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
+        var direction=new Vector3(MathF.Sin(view.FacingAngle),-MathF.Cos(view.FacingAngle),0);
+        if(player.GetResourceChunk(id) is { IsActive:true } chunk)
+        {
+            if(body.ResourceChunks.Any(c=>c.Id==id))return (false,"Resource already exists in world");
+            if(!TryFindDropPosition(world,body,view.Position,direction,chunk.Width,chunk.Height,chunk.Depth,out var position))
+                return (false,"No clear space to drop resource");
+            if(!player.RemoveResourceChunk(id))return (false,"Resource is no longer carried");
+            chunk.Position=position;
+            body.ResourceChunks.Add(chunk);
+            return (true,"Dropped resource");
+        }
+        if(characters.GetItem(id) is not { } item||!item.Parts.TryGetValue(item.RootPartId,out var root))
+            return (false,"Item geometry unavailable");
+        if(body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id||o.ObjectId==id.Value))
+            return (false,"Item already exists in world");
+        if(!TryFindDropPosition(world,body,view.Position,direction,root.Width,root.Height,root.Depth,out var itemPosition))
+            return (false,"No clear space to drop item");
+        if(!characters.TryReleaseItemForDrop(id))
+            return (false,"Unequip the item or empty its container before dropping");
+        body.PlacedObjects.Add(new PlacedObject
+        {
+            ObjectId=id.Value,LinkedItemId=id,Category=PlacedObjectCategory.Item,
+            Location=view.Context==PhysicalMovementContext.Surface?PlacedLocationContext.Surface:PlacedLocationContext.Dungeon,
+            PhysicalPosition=itemPosition,PhysicalWidth=root.Width,PhysicalHeight=root.Height,PhysicalDepth=root.Depth,
+            MaterialId=root.MaterialId,Mass=(float)item.Parts.Values.Sum(p=>p.Mass),DisplayName=item.Name,
+            PhysicalLifecycleState=item.PhysicalLifecycleState,IsScrap=item.IsScrap,GameSecondsCreated=gameSeconds
+        });
+        return (true,"Dropped "+item.Name);
+    }
+
     public (bool Success,string Message) DropHeldBodyPart(GameSessionController controller,EntityId id)
     {
         var player=characters.GetCurrentCharacter();
