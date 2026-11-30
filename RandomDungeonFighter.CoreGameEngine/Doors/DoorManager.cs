@@ -421,6 +421,83 @@ public sealed class DoorManager
         }
     }
 
+    /// <summary>Advance physical leaves in bounded arc increments. Paired leaves
+    /// share each accepted increment; a blocked leaf cannot advance its mate.</summary>
+    public void UpdatePhysicalSwingAnimations(float seconds,Func<DoorInstance,float,bool> canRotate)
+    {
+        if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
+        ArgumentNullException.ThrowIfNull(canRotate);
+        var visited=new HashSet<EntityId>();
+        foreach(var door in _doors.Values.OrderBy(d=>d.DoorId.Value))
+        {
+            if(!visited.Add(door.DoorId)||!IsMoving(door))continue;
+            var pair=MovingPair(door);
+            if(pair is not null)visited.Add(pair.DoorId);
+            var target=door.State==DoorState.Closing?0:door.TargetAngleDegrees;
+            var budget=Math.Min(door.SwingSpeedDegreesPerSecond,pair?.SwingSpeedDegreesPerSecond??float.MaxValue)*seconds;
+            AdvancePhysical(door,pair,target,budget,canRotate);
+            CompletePhysicalSwing(door);
+            if(pair is not null)CompletePhysicalSwing(pair);
+        }
+    }
+
+    /// <summary>Push motion uses the existing angle mapping and the same swept
+    /// clearance as timed animation. Returns the last safe angle.</summary>
+    public float PushPhysicalDoor(EntityId id,float target,Func<DoorInstance,float,bool> canRotate)
+    {
+        if(!_doors.TryGetValue(id,out var door)||!door.IsAlive||door.IsLocked||door.IsClickOpening)
+            return 0;
+        if(!float.IsFinite(target))throw new ArgumentOutOfRangeException(nameof(target));
+        var pair=door.IsDoubleLeaf&&door.PairedDoorId is { } pid&&
+            _doors.TryGetValue(pid,out var p)&&p.IsAlive&&!p.IsLocked&&!p.IsClickOpening?p:null;
+        target=Math.Clamp(target,door.CurrentAngleDegrees,door.MaxSwingDegrees);
+        if(pair is not null)target=Math.Min(target,pair.MaxSwingDegrees);
+        AdvancePhysical(door,pair,target,Math.Max(0,target-door.CurrentAngleDegrees),canRotate);
+        door.TargetAngleDegrees=door.CurrentAngleDegrees;
+        door.State=door.CurrentAngleDegrees<.5f?DoorState.Closed:
+            door.CurrentAngleDegrees>=door.MaxSwingDegrees-.5f?DoorState.Open:DoorState.Opening;
+        if(pair is not null)
+        {
+            pair.TargetAngleDegrees=pair.CurrentAngleDegrees;
+            pair.State=pair.CurrentAngleDegrees<.5f?DoorState.Closed:
+                pair.CurrentAngleDegrees>=pair.MaxSwingDegrees-.5f?DoorState.Open:DoorState.Opening;
+        }
+        return door.CurrentAngleDegrees;
+    }
+
+    private DoorInstance? MovingPair(DoorInstance door)
+        =>door.IsDoubleLeaf&&door.PairedDoorId is { } id&&_doors.TryGetValue(id,out var pair)&&
+            IsMoving(pair)&&pair.State==door.State?pair:null;
+
+    private static bool IsMoving(DoorInstance door)=>door.IsAlive&&!door.IsLocked&&
+        (door.State==DoorState.Closing||door.State==DoorState.Opening&&door.IsClickOpening);
+
+    private void AdvancePhysical(DoorInstance door,DoorInstance? pair,float target,float budget,
+        Func<DoorInstance,float,bool> canRotate)
+    {
+        // At most 0.05 tile of tip motion per sample, also for wide leaves.
+        var step=Math.Min(5f, .05f*180f/(MathF.PI*Math.Max(door.Width,pair?.Width??1)));
+        while(budget>0&&Math.Abs(target-door.CurrentAngleDegrees)>.0001f)
+        {
+            var delta=MathF.CopySign(Math.Min(Math.Min(step,budget),Math.Abs(target-door.CurrentAngleDegrees)),
+                target-door.CurrentAngleDegrees);
+            var next=door.CurrentAngleDegrees+delta;
+            var pairedNext=pair is null?0:Math.Clamp(pair.CurrentAngleDegrees+delta,0,pair.MaxSwingDegrees);
+            if(!canRotate(door,next)||pair is not null&&!canRotate(pair,pairedNext))break;
+            door.CurrentAngleDegrees=next;
+            if(pair is not null)pair.CurrentAngleDegrees=pairedNext;
+            IsDirty=true;budget-=Math.Abs(delta);
+        }
+    }
+
+    private static void CompletePhysicalSwing(DoorInstance door)
+    {
+        var target=door.State==DoorState.Closing?0:door.TargetAngleDegrees;
+        if(Math.Abs(door.CurrentAngleDegrees-target)>.0001f)return;
+        door.State=target<.5f?DoorState.Closed:DoorState.Open;
+        door.IsClickOpening=false;
+    }
+
     private static void StepAngleToward(DoorInstance door, float target, float deltaSeconds)
     {
         var speed = door.SwingSpeedDegreesPerSecond * deltaSeconds;
