@@ -278,11 +278,7 @@ public partial class GameRoot : Node
                 target=>_trackedEntrance=target,flow.BackFromDungeonBrowser,
                 controller.GetPhysicalPlayerView(),controller.TryTravelToPhysicalSurfaceEntry).Root;
         });
-        Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
-            Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory,
-            id => Services.PhysicalFrame is { } frame && Services.Session.Controller is { } controller
-                ? frame.DropInventoryObject(controller,id) : (false,"No active physical session."),
-            SaveInventoryWorldAsync).Root);
+        Routes.Register(GameFlowScreen.Inventory,_=>CreateInventoryScreen());
         Routes.Register(GameFlowScreen.ControlTesting,_=>ControlTestingScreen.Create(flow.GoToMainMenu));
         Routes.Register(GameFlowScreen.CraftingHub, _ => CraftingHubScreen.Create(flow));
         Routes.Register(GameFlowScreen.PartLibrary,_=>
@@ -346,6 +342,35 @@ public partial class GameRoot : Node
             }
             else await Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token);
         },flow.ReturnToCraftingHub).Root;
+    }
+
+    private Control CreateInventoryScreen()
+    {
+        var catalog=Services.Catalog;
+        var flow=Services.App.Flow;
+        var drop=(EntityId id)=>Services.PhysicalFrame is { } frame&&Services.Session.Controller is { } controller
+            ?frame.DropInventoryObject(controller,id):(false,"No active physical session.");
+        if(catalog is null)return new InventoryScreen(Services.Characters,null,flow.BackFromInventory,drop,SaveInventoryWorldAsync).Root;
+        var palette=new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions));
+        var assembly=new AssemblyPreview(palette);
+        assembly.Root.CustomMinimumSize=new Vector2(300,200);
+        var physical=new MaterialChunkPreview(catalog.Definitions,palette);
+        var previews=new VBoxContainer();
+        previews.AddChild(assembly.Root);previews.AddChild(physical.Root);
+        return new InventoryScreen(Services.Characters,catalog.Definitions,flow.BackFromInventory,drop,SaveInventoryWorldAsync,
+            Services.Crafting.Derived,previews,(item,chunk,limb)=>
+            {
+                assembly.Root.Visible=item is not null;physical.Root.Visible=chunk is not null||limb is not null;
+                if(item is not null)
+                {
+                    if(item.Parts.ContainsKey(item.RootPartId))assembly.Show(item,catalog.Definitions,null,false,null);
+                    else assembly.Clear();
+                }
+                else assembly.Clear();
+                if(chunk is not null)physical.ShowPhysical(chunk.MaterialId,chunk.Width,chunk.Height,chunk.Depth);
+                else if(limb is not null)physical.ShowPhysical(limb.PrimaryMaterialId,limb.Width,limb.Height,limb.Depth);
+                else physical.Show(null,0);
+            }).Root;
     }
 
     private async Task SaveInventoryWorldAsync()
