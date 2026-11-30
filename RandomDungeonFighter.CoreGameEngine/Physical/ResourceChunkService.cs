@@ -51,7 +51,7 @@ public static class ResourceChunkService
             target.Yield = (target.Yield * targetMass + source.Yield * sourceMass) / totalMass;
 
         // Recalculate cubic dimensions from combined volume
-        var side = (float)Math.Cbrt(combinedVolume);
+        var side = Math.Cbrt(combinedVolume);
         target.Width = side;
         target.Height = side;
         target.Depth = side;
@@ -71,7 +71,7 @@ public static class ResourceChunkService
         var consumed = Math.Min(requestedMass, currentMass);
         var remainingMass = currentMass - consumed;
 
-        if (remainingMass < 0.001)
+        if (remainingMass <= 0.0)
         {
             // Fully consumed
             chunk.Width = 0f;
@@ -84,7 +84,7 @@ public static class ResourceChunkService
             // Shrink proportionally (maintain cubic shape)
             var ratio = remainingMass / currentMass;
             var volumeRatio = ratio; // mass ∝ volume (same density)
-            var sideRatio = (float)Math.Cbrt(volumeRatio);
+            var sideRatio = Math.Cbrt(volumeRatio);
             chunk.Width *= sideRatio;
             chunk.Height *= sideRatio;
             chunk.Depth *= sideRatio;
