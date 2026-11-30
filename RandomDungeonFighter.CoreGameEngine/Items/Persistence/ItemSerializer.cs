@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -142,16 +143,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                     ScaleZ = part.Transform.ScaleZ
                 })
             {
-                Compartment = part.Compartment is { } c ? new CompartmentDto
-                {
-                    MaxVolume = c.MaxVolume,
-                    MaxWeight = c.MaxWeight,
-                    CurrentVolume = c.CurrentVolume,
-                    CurrentWeight = c.CurrentWeight,
-                    AccessSpeed = c.AccessSpeed,
-                    IsDetachable = c.IsDetachable,
-                    ContentIds = c.Contents.Select(id => id.Value.ToString()).ToList(),
-                } : null,
+                Compartment = part.Compartment is { } c ? DtoMapping.ToCompartmentDto(c) : null,
             };
         }
 
@@ -173,24 +165,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
 
             // Restore compartment
             if (dto.Compartment is { } cd)
-            {
-                var compartment = new Compartment
-                {
-                    SourcePartId = part.PartId,
-                    MaxVolume = cd.MaxVolume,
-                    MaxWeight = cd.MaxWeight,
-                    CurrentVolume = cd.CurrentVolume,
-                    CurrentWeight = cd.CurrentWeight,
-                    AccessSpeed = cd.AccessSpeed,
-                    IsDetachable = cd.IsDetachable,
-                };
-                foreach (var idStr in cd.ContentIds)
-                {
-                    if (Guid.TryParse(idStr, out var g))
-                        compartment.Contents.Add(new EntityId(g));
-                }
-                part.Compartment = compartment;
-            }
+                part.Compartment = DtoMapping.FromCompartmentDto(cd, part.PartId);
 
             return part;
         }
