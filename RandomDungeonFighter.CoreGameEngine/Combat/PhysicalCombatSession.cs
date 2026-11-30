@@ -72,7 +72,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     {
         if(swing.Attacker.IsDead||!swing.Attacker.IsActive)return false;
         if(swing.WeaponId is { } id&&(swing.Attacker.MainHandItemId!=id||
-            items.GetItem(id) is not {LifecycleState:not ItemLifecycleState.Broken}))return false;
+            items.GetItem(id) is not {LifecycleState:not ItemLifecycleState.Broken,PhysicalLifecycleState:not Items.LifecycleState.Destroyed}))return false;
         return GripAssessmentService.Matches(swing.Grip,AssessGrip(swing.Attacker,swing.WeaponId));
     }
 
@@ -163,7 +163,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var delta=PhysicalSight.Difference(target,m.Position,size);
         if(delta.LengthSquared()<.00001f||m.StaminaCurrent<MonsterAI.AttackStaminaCost)return;
         var weapon=m.MainHandItemId is { } id?items.GetItem(id):null;
-        var weaponId=weapon?.LifecycleState==ItemLifecycleState.Broken?null:weapon?.ItemId;
+        var weaponId=weapon is {LifecycleState:not ItemLifecycleState.Broken,PhysicalLifecycleState:not Items.LifecycleState.Destroyed}?weapon.ItemId:(EntityId?)null;
         var grip=AssessGrip(m,weaponId);
         if(weaponId.HasValue&&grip is null)return;
         var timing=SwingClipFactory.Timing(grip?.Style??GripStyle.OneHandMedium);
