@@ -41,7 +41,7 @@ public sealed class AssemblyCanvasScreen
     public AssemblyCanvasScreen(PhysicalAssemblyDraft draft,Character character,IDefinitionStore definitions,
         StubPartDefinitionService library,IDerivedStatsService derived,Control preview,
         Action<ItemInstance,EntityId?,bool,PhysicalSnapCandidate?> updatePreview,
-        Func<ItemInstance,bool> store,Func<Task> persist,Action back,DefinitionId? initialPart=null)
+        Func<ItemInstance,bool> store,Func<Task> persist,Action back,DefinitionId? initialPart=null,Action<string,ItemInstance>? saveTemplate=null)
     {
         _draft=draft;_character=character;_definitions=definitions;_library=library;_derived=derived;
         _preview=updatePreview;_store=store;_persist=persist;_back=back;
@@ -64,12 +64,19 @@ public sealed class AssemblyCanvasScreen
         var actions=new HBoxContainer();stack.AddChild(actions);actions.AddChild(_name);
         _name.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;
         actions.AddChild(GameControls.ActionButton("Finalize item",()=>_=FinalizeAsync()));
+        if(saveTemplate is not null)actions.AddChild(GameControls.ActionButton("Save template",()=>Try(()=>
+        {
+            _draft.ValidateReady(_name.Text);
+            saveTemplate(_name.Text,_draft.Item);
+            _status.Text="Template saved.";
+        }),"Save or replace a design with the same name; no material is consumed."));
         actions.AddChild(GameControls.ActionButton("Back / discard draft",()=>{if(!_saving)_back();}));
         _parts.ItemSelected+=i=>{if(i>=0&&i<_partIds.Count)SelectPart(_partIds[(int)i]);};
         _snapOptions.ItemSelected+=_=>Render();
         var initial=initialPart.HasValue?library.GetPartById(initialPart.Value.Value):null;
         _category.Select(initial is null?0:(int)initial.Category);
         RebuildDefinitions(initialPart);
+        _name.Text=_draft.Item.Name;
         Refresh();
     }
 
@@ -217,7 +224,7 @@ public sealed class AssemblyCanvasScreen
     private void Try(Action action)
     {
         if(_saving||_draft.Completed)return;
-        try{action();_status.Text="";}catch(Exception e){GD.PushError(e.ToString());_status.Text=e.Message;}
+        try{_status.Text="";action();}catch(Exception e){GD.PushError(e.ToString());_status.Text=e.Message;}
     }
     private EntityId Selected()=>_selected??throw new InvalidOperationException("Select a part.");
     private double Number(string key)=>double.TryParse(_transform[key].Text,NumberStyles.Float,CultureInfo.InvariantCulture,out var value)&&double.IsFinite(value)
