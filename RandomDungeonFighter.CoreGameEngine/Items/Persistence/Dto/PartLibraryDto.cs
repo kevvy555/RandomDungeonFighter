@@ -21,6 +21,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public List<AnchorDefinitionDto> Anchors { get; set; } = new();
         public string CombatDamageType { get; set; } = "Blunt";
         public double ContactWeight { get; set; } = 0.2;
+        public double Thickness { get; set; }
     }
 
     public sealed class AnchorDefinitionDto
@@ -29,6 +30,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string Kind { get; set; } = string.Empty;
         public double NormalizedX { get; set; }
         public double NormalizedY { get; set; }
+        public double NormalizedZ { get; set; } = 0.5;
         public bool AllowsMultipleChildren { get; set; }
         public int MaxChildren { get; set; }
         public double SnapRotationDeg { get; set; }
@@ -36,5 +38,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string? Label { get; set; }
         public double? ChildLocalSnapX { get; set; }
         public double? ChildLocalSnapY { get; set; }
+        public double? ChildLocalSnapZ { get; set; }
     }
 }
