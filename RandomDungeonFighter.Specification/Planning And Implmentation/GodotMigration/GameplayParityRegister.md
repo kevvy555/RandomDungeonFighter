@@ -147,3 +147,7 @@ S23 implementation complete pending validation: physical level separation, early
 
 ## Terminal persistence and floor blood checkpoint (2026-11-30)
 S08 implementation complete pending validation: one authoritative frame, no further terminal ticks, native game-over persistence with explicit retry and guarded return, earlier world preserved but dead/deleted character cannot resume. PhysicalBloodMarks/PhysicalBloodRenderer restore baseline session floor splatter and quarter-second bleeding trail functionality using sparse body-local supported cells; aggregate intensity and primitive appearance replace random planar splats, no gameplay state or disk save addition. Prior S35/S45/S56 completion statuses retained pending validation. S12 direct-start canonical position fixed, old AABB topology divergence still open. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/9c047687fbb6918c5b60983211a4f980ead4da05...d0d7da179bfe92e4849e8097df5002731fa7c8f2). No tests executed.
+
+
+## Final source sign-off (S59)
+See FinalParityMatrix.md for the consolidated source-to-production mapping, evidence and validation scenario for each feature family. All implementation stories complete pending validation; D18 resolves standalone AABB distribution by retaining both entry choices in the single physical generator. No test/runtime proof at this stage. Reopen owning scope if validation finds defects.
