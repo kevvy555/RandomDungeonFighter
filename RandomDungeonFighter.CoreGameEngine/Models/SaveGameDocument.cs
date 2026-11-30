@@ -331,6 +331,7 @@ public sealed class MonsterInstanceDto
     public string? CauseOfDeath { get; set; }
     public int? StackHeight { get; set; }
     public int? HitCount { get; set; }
+    public double? CorpseIntegrity { get; set; }
 
     /// <summary>
     /// Active death countdown timers at save time.

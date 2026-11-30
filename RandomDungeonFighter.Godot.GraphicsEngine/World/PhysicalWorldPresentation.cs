@@ -20,6 +20,8 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly SurfaceEntryRenderer _entries;
     private readonly DoorPanelRenderer _doors;
     private readonly CreatureWorldRenderer _creatures;
+    private readonly PhysicalDropRenderer _drops;
+    private readonly GameSession _session;
     private readonly RemotePlayerRenderer _remotePlayers;
     private readonly WorldVolumeQueries _queries;
     private readonly TerrainChangeSubscription _changes;
@@ -38,12 +40,14 @@ public sealed class PhysicalWorldPresentation : IDisposable
         MaterialColorLookup? colors, ISpeciesDefinitionService? species = null,
         Func<EntityId, ItemInstance?>? resolveItem = null, Func<EntityId,PhysicalRigSnapshot?>? resolvePose = null)
     {
+        _session=session;
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
         _queries = stream.Queries;
         _remotePlayers = new RemotePlayerRenderer(Root);
         _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem,resolvePose);
+        _drops=new PhysicalDropRenderer(Root,palette,resolveItem);
         _doors = new DoorPanelRenderer(Root,session,palette);
         _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
         _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);
@@ -98,6 +102,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _entries.Update(player,mapper);
         _doors.Update(player.Position,mapper);
         _creatures.Refresh(player, character, mapper, nearest, frame, _queries);
+        _drops.Refresh(player.BodyId is { } activeBody?_session.GetDigState(activeBody):null,player.Position,mapper);
         _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<PlayerState>());
         var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
         _camera.Fov = CameraControls.FieldOfView;
@@ -115,6 +120,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _changes.Dispose();
         _terrain.Clear();
         _creatures.Clear();
+        _drops.Clear();
         _remotePlayers.Clear();
         _disposed = true;
     }

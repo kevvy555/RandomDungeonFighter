@@ -26,8 +26,8 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
     {
         var radius=Radius(m);
         var door=DoorAt(next);
-        if(door is { IsAlive:true,IsLocked:false } && door.IsBlocking &&
-            m.Behavior is AiBehavior.Chase or AiBehavior.Search)
+        if(door is { IsAlive:true,IsLocked:false } && (door.State is DoorState.Closed or DoorState.Closing) &&
+            (m.Behavior is AiBehavior.Chase or AiBehavior.Search))
             body.Doors.OpenDoor(door.DoorId);
         var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
         var nav=new PhysicalPathfinder(world,terrain);

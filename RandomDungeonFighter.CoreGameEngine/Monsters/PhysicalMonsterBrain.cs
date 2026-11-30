@@ -10,7 +10,7 @@ internal sealed class PhysicalMonsterBrain
     internal SpatialCoordinate? LastKnown {get;private set;}
     private VoxelAddress[]? _path;
     private int _next;
-    private float _repath,_wander;
+    private float _repath,_wander,_blockedTime;
 
     internal void Decide(MonsterInstance m,PhysicalMonsterNavigation nav,SpatialCoordinate player,float dt,Random rng)
     {
@@ -144,12 +144,19 @@ internal sealed class PhysicalMonsterBrain
         }
         if(HasPath)
         {
-            if(nav.TryMove(m,_path![_next],player,radius,seconds))_next++;
+            var before=m.Position;
+            if(nav.TryMove(m,_path![_next],player,radius,seconds)){_next++;_blockedTime=0;}
+            else if(nav.Difference(before,m.Position).LengthSquared()<.000001f)
+            {
+                _blockedTime+=seconds;
+                if(_blockedTime>1.5f){_path=null;_next=0;_repath=0;_wander=0;_blockedTime=0;}
+            }
+            else _blockedTime=0;
         }
         else
         {
             m.FootstepAccum=0;
-            if(m.Behavior is AiBehavior.Chase or AiBehavior.Search && LastKnown is { } last)
+            if((m.Behavior is AiBehavior.Chase or AiBehavior.Search) && LastKnown is { } last)
                 nav.TryAttackDoor(m,last);
         }
     }

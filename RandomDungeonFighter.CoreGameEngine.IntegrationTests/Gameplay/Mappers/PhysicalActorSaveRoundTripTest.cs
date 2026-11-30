@@ -28,6 +28,7 @@ public sealed class PhysicalActorSaveRoundTripTest
             CarriedKeyId=key,DeathState=new DeathState(),IsDead=false
         };
         boss.SetPhysicalLocation(position,2,1,8);
+        boss.DeathState!.CorpseIntegrity=27;
         boss.DeathState.ActiveTimers.Add(new DeathTimer
         {
             OrganType="Heart",Cause="Test",RemainingGameSeconds=37
@@ -37,7 +38,7 @@ public sealed class PhysicalActorSaveRoundTripTest
             { Position=position };
         boss.AddResourceChunk(chunk);
         body.Monsters.Add(boss);
-        var drop=new DroppedItemEntity { ItemId=EntityId.New(),SourceSpeciesId="orc" };
+        var drop=new RandomDungeonFighter.CoreGameEngine.Monsters.DroppedItemEntity { ItemId=EntityId.New(),SourceSpeciesId="orc" };
         drop.SetPhysicalLocation(position,2,1,8);
         body.DroppedItems.Add(drop);
         var world=JsonSerializer.Deserialize<WorldSaveDocument>(
@@ -53,6 +54,7 @@ public sealed class PhysicalActorSaveRoundTripTest
         Assert.That(actor.CarriedKeyId,Is.EqualTo(key));
         Assert.That(actor.OwnedItemIds,Does.Contain(key));
         Assert.That(actor.IsDead,Is.False);
+        Assert.That(actor.DeathState!.CorpseIntegrity,Is.EqualTo(27));
         Assert.That(actor.DeathState!.ActiveTimers.Single().RemainingGameSeconds,Is.EqualTo(37));
         Assert.That(actor.ResourceChunks.Values.Single().Position,Is.EqualTo(position));
         var restoredDrop=restored.DroppedItems.Single(d=>d.ItemId==drop.ItemId);

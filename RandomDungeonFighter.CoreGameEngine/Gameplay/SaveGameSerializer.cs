@@ -709,6 +709,7 @@ public static class SaveGameSerializer
             dto.CauseOfDeath = ds.CauseOfDeath;
             dto.StackHeight = ds.StackHeight;
             dto.HitCount = ds.HitCount;
+            dto.CorpseIntegrity = ds.CorpseIntegrity;
 
             if (ds.ActiveTimers.Count > 0)
             {
@@ -894,6 +895,7 @@ public static class SaveGameSerializer
                     CauseOfDeath = dto.CauseOfDeath,
                     StackHeight = dto.StackHeight ?? 1,
                     HitCount = dto.HitCount ?? 0,
+                    CorpseIntegrity = dto.CorpseIntegrity ?? 50,
                 };
 
                 // Restore death timers

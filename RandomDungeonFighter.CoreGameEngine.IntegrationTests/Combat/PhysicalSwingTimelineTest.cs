@@ -1,3 +1,4 @@
+using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;

@@ -55,7 +55,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         if(player is {IsDead:false}&&body is not null&&view.BodyId is { } bodyId)
         {
             if(_request is { } aim&&_playerCooldown<=0&&!_swings.ContainsKey(player.Id))
-                BeginPlayer(player,bodyId,aim);
+                BeginPlayer(player,bodyId,aim,controller.GetPlayerInjuryAttackSpeedMultiplier());
             foreach(var monster in attackers)
                 if(!_swings.ContainsKey(monster.Id)&&!monster.IsDead)
                     BeginMonster(monster,bodyId,view.Position,controller.Session.Config.SegmentSizeTiles);
@@ -80,7 +80,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             _swings.Remove(id);
     }
 
-    private void BeginPlayer(Character player,Guid bodyId,Vector3 aim)
+    private void BeginPlayer(Character player,Guid bodyId,Vector3 aim,float injurySpeed)
     {
         var weapon=player.MainHandItemId is { } id?items.GetItem(id):null;
         if(weapon is null){LastAction="Equip a weapon first.";return;}
@@ -90,7 +90,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         {LastAction="Weapon is too heavy to handle.";return;}
         if(player.StaminaCurrent<SwingStaminaCost.Compute(player,stats,derived,definitions,CombatTuning.Default))
         {LastAction="Not enough stamina.";return;}
-        _playerCooldown=_damage.ComputeSwingInterval(weapon,player);
+        _playerCooldown=_damage.ComputeSwingInterval(weapon,player)/Math.Max(.05f,injurySpeed);
         _swings[player.Id]=new(player,bodyId,weapon.ItemId,aim,new(Math.Min(.25f,_playerCooldown)));
         LastAction="Swing";
     }
@@ -133,8 +133,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             attacker.StaminaCurrent-=cost;
         }
         if(contact is not { } hit||monster is not null&&hit.Creature!=player)return;
-        if(!hit.Creature.IsDead&&_random.NextDouble()>HitChanceCalculator.Compute(attacker.Strength,
-            attacker.Dexterity,hit.Creature.Dexterity,attacker.BloodStrengthMultiplier,built?.DerivedStats.HandlingDemand??0))
+        if(!hit.Creature.IsDead&&_random.NextDouble()>Math.Clamp(HitChanceCalculator.Compute(attacker.Strength,
+            attacker.Dexterity,hit.Creature.Dexterity,attacker.BloodStrengthMultiplier,built?.DerivedStats.HandlingDemand??0)-hit.Part.AimedStrikePenalty,.05,.95))
         {if(monster is null)LastAction="Miss";return;}
         var attack=built?.Attack??new AttackDefinition{RawDamage=attacker.BaseDamage*attacker.BloodStrengthMultiplier,
             StrikeIntensity=attacker.BloodStrengthMultiplier,WeaponSurfaceHardness=attacker.SurfaceHardness,WeaponType=WeaponType.Blunt};

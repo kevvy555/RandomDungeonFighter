@@ -31,7 +31,8 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             return "Miss";
         }
         var material=hitDoor?door!.Value.Door.MaterialId:world.GetSolidMaterial(voxel!.Value.Cell);
-        var result=_mining.ExecuteSwing(new(player,weapon,material,_damage.GetOreHardness(material),tick));
+        if(material is not { } materialId)return "Unknown target material";
+        var result=_mining.ExecuteSwing(new(player,weapon,materialId,_damage.GetOreHardness(materialId),tick));
         if(!result.Succeeded)return result.BlockReason.ToString();
         items.StoreItem(result.UpdatedWeapon);
         PhysicalCombatDrops.PlaceDetachedParts(body,origin,result,items,gameSeconds);
@@ -39,10 +40,11 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
         {
             var panel=door!.Value.Door;
             panel.ApplyDamage(result.EffectiveDamage);
-            if(!panel.IsAlive)body.Doors.DestroyDoor(panel.DoorId);
+            if(!panel.IsAlive)body.Doors.DestroyDoor(panel.DoorId,body);
             return panel.IsAlive?"Door damaged":"Door destroyed";
         }
-        var mined=controller.HitPhysicalVoxel(voxel!.Value.Cell,result.EffectiveDamage,_damage.ComputeOreResistance(material));
+        if(!double.IsFinite(result.EffectiveDamage)||result.EffectiveDamage<=0)return "No effective damage";
+        var mined=controller.HitPhysicalVoxel(voxel!.Value.Cell,result.EffectiveDamage,_damage.ComputeOreResistance(materialId));
         if(_yield.CreateChunkYield(mined) is { } chunk)
         {chunk.Position=origin;chunk.IsActive=true;body.ResourceChunks.Add(chunk);}
         return mined.Success?"Terrain struck":"No terrain impact";

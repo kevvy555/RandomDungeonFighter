@@ -23,7 +23,7 @@ internal static class PhysicalCombatDrops
         {
             part.HeldItemId=null;
             hit.Creature.RemoveOwnedItem(held);
-            var drop=new DroppedItemEntity{ItemId=held,SourceSpeciesId=hit.Creature.SpeciesId};
+            var drop=new Monsters.DroppedItemEntity{ItemId=held,SourceSpeciesId=hit.Creature.SpeciesId};
             var m=hit.Creature as MonsterInstance;
             drop.SetPhysicalLocation(hit.Position,m?.DepthLevel??0,m?.DungeonIndex??0,size);
             body.DroppedItems.Add(drop);
@@ -37,7 +37,7 @@ internal static class PhysicalCombatDrops
         {
             var part=snapshot.Part;
             var item=new ItemInstance(result.UpdatedWeapon.SchemaVersion,result.UpdatedWeapon.DefinitionVersion,
-                EntityId.New(),snapshot.PartId){Name="Detached weapon part",LifecycleState=ItemLifecycleState.Crafted};
+                EntityId.New(),snapshot.PartId){Name="Detached weapon part",LifecycleState=ItemLifecycleState.Finalized};
             item.Parts.Add(snapshot.PartId,part);
             items.StoreItem(item);
             body.PlacedObjects.Add(new PlacedObject{ObjectId=Guid.NewGuid(),Category=PlacedObjectCategory.Item,
