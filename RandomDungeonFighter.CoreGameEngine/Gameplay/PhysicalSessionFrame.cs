@@ -48,11 +48,14 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private string? _interactionMessage;
     public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
     {
+        if(clock.IsPaused||!controller.IsPlaying)return;
         _interactionMessage=_interaction.Interact(controller,direction,_soundCues.Add);
+        if(characters.GetCurrentCharacter() is { } player)CharacterCarryState.Refresh(player,characters.GetItem,derived,definitions);
         if(!string.IsNullOrWhiteSpace(_interactionMessage))_feedback.Add(new(_interactionMessage,PhysicalFeedbackKind.Information));
     }
     public (bool Success,string Message) DropInventoryObject(GameSessionController controller,Items.Common.EntityId id)
     {
+        if(clock.IsPaused||!controller.IsPlaying)return (false,"Game is paused");
         var result=_interaction.DropInventoryObject(controller,id,clock.TotalGameSeconds);
         if(result.Success&&characters.GetCurrentCharacter() is { } character)
             CharacterCarryState.Refresh(character,characters.GetItem,derived,definitions);
