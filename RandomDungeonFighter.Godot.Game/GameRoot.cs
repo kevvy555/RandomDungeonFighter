@@ -202,6 +202,7 @@ public partial class GameRoot : Node
                     if (Services.Characters.CurrentCharacter?.IsDead == true)
                     {
                         controller.IsPlaying = false;
+                        _deathSaved = false;
                         ResetInput();
                         Services.App.Flow.GoToGameOver();
                         return;
@@ -263,7 +264,7 @@ public partial class GameRoot : Node
 
         if (_services?.App.Flow.State.Screen == GameFlowScreen.GameOver && !_deathSaved)
         {
-            if (_deathSave is null) BeginDeathSave();
+            if (_gameOverScreen is not null && _deathSave is null) BeginDeathSave();
             return;
         }
 
