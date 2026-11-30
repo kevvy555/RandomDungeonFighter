@@ -130,3 +130,5 @@ S27 implementation complete pending validation. Shared terrain/door/actor sweeps
 ## Monster movement and AI completion checkpoint
 
 S30 implementation complete pending validation. Original state transitions, stamina gates, movement/decision cadence, distance tiers, reactive facing, room/corridor navigation and ally obstruction retained in canonical physical world. Live path revalidation, swept direct chase, intended door strikes and accepted attack floor/ally checks connected. Earlier seeded population/boss/key/loot and lifecycle paths retained. Active and inactive body AI checkpoints preserve path and random continuation. Twenty-one new regression cases authored, none executed. See ImplementationCheckpoints.md (3b47b36..7619f10).
+
+S23/S12 progressed: exact physical exterior marker and same-body travel, inward face alignment with canonical swept clearance, child stair landing preservation, deterministic sparse-generation retries and exact integer segment allocation. Generated one-/three-level topology and movement fixture cases authored. No full generated player traversal claim. See ImplementationCheckpoints.md; no validation executed.
