@@ -27,6 +27,8 @@ public sealed class WorldDebugOverlay
     private readonly List<EntityId> _ids=new();
     private readonly Label _layer=GameControls.Text("Z +0",14);
     private int _offset;
+    private bool _showClearance;
+    private readonly Label _clearance=GameControls.Text("",14);
     private double _elapsed;
     private EntityId? _selected;
 
@@ -46,6 +48,7 @@ public sealed class WorldDebugOverlay
         sliceButtons.AddChild(GameControls.ActionButton("Z +",()=>Adjust(1)));
         sliceButtons.AddChild(GameControls.ActionButton("Reset",()=>{_offset=0;Adjust(0);}));
         layout.AddChild(_slice);_slice.Visible=false;
+        layout.AddChild(_clearance);_clearance.Visible=false;
         _slice.AddThemeFontOverride("font",new SystemFont{FontNames=new[]{"Consolas","Courier New","monospace"}});
         _showSlice.Toggled+=v=>{_slice.Visible=v;_elapsed=1;};
         layout.AddChild(GameControls.Text("Live anatomical pose",16,GameTheme.Gold));layout.AddChild(_limbs);layout.AddChild(_joint);
@@ -95,6 +98,13 @@ public sealed class WorldDebugOverlay
         _elapsed=1;
     }
 
+    public void SetClearanceInspection(bool visible)
+    {
+        _showClearance=visible;_clearance.Visible=visible;
+        if(visible){Root.Visible=true;_tabs.CurrentTab=0;}
+        _elapsed=1;
+    }
+
     private void Adjust(int step)
     {
         _offset=Math.Clamp(_offset+step,-32,32);_layer.Text=$"Z {_offset:+0;-0;0}";_elapsed=1;
@@ -122,6 +132,8 @@ public sealed class WorldDebugOverlay
                 return volume;
             })+"# rock | . open | space | ? nonresident";
         }
+        if(_showClearance)
+            _clearance.Text=$"Terrain clearance radius: {PhysicalVoxelInspection.ClearanceRadius(stream.Queries,p):F2} tiles (cap 3)";
         UpdateRig(rig);
         var entries=DebugLog.GetSnapshot().Where(e=>e.Severity switch
         {

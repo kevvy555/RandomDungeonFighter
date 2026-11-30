@@ -12,6 +12,10 @@ public sealed class VoxelPatchRenderer
     private readonly Func<SegmentAddress, ISegmentVolume> _getVolume;
     private readonly Func<DefinitionId?, Color> _getColor;
     private readonly StandardMaterial3D _material = new() { VertexColorUseAsAlbedo = true, Roughness = 1 };
+    private readonly StandardMaterial3D _contourMaterial=new()
+    {ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,AlbedoColor=new Color(.25f,.9f,1)};
+    private VoxelFaceVisibility _visibility=VoxelFaceVisibility.All;
+    private bool _contours;
     private readonly Dictionary<VoxelPatch, MeshInstance3D?> _built = new();
     private readonly HashSet<VoxelPatch> _dirty = new();
     private IReadOnlyList<VoxelPatch> _desired = Array.Empty<VoxelPatch>();
@@ -29,6 +33,12 @@ public sealed class VoxelPatchRenderer
     public int BuiltCount => _built.Count;
     public void SetDebug(bool debug)=>_material.ShadingMode=debug
         ?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
+
+    public void SetOptions(VoxelFaceVisibility visibility,bool contours)
+    {
+        if(_visibility==visibility&&_contours==contours)return;
+        _visibility=visibility;_contours=contours;InvalidateAll();
+    }
 
     public void Update(SpatialCoordinate focus, RenderCoordinateMapper mapper, int radius = 2, int buildsPerFrame = 4)
     {
@@ -95,7 +105,7 @@ public sealed class VoxelPatchRenderer
 
     private void Rebuild(VoxelPatch patch, RenderCoordinateMapper mapper)
     {
-        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor);
+        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor,_visibility);
         Remove(patch);
         if (geometry.FaceCount == 0)
         {
@@ -110,13 +120,32 @@ public sealed class VoxelPatchRenderer
         arrays[(int)Mesh.ArrayType.Index] = geometry.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.SurfaceSetMaterial(0,_material);
+        if(_contours)AddContours(mesh,geometry);
         var node = new MeshInstance3D
         {
-            Mesh = mesh, MaterialOverride = _material,
+            Mesh = mesh,
             Position = mapper.ToRender(patch.Origin),
             Scale = Vector3.One * mapper.UnitsPerTile
         };
         _root.AddChild(node);
         _built[patch] = node;
+    }
+
+    private void AddContours(ArrayMesh mesh,VoxelMeshData geometry)
+    {
+        var vertices=new Vector3[geometry.FaceCount*8];
+        for(var face=0;face<geometry.FaceCount;face++)
+        for(var edge=0;edge<4;edge++)
+        {
+            var start=face*4;
+            var offset=geometry.Normals[start]*.002f;
+            vertices[face*8+edge*2]=geometry.Vertices[start+edge]+offset;
+            vertices[face*8+edge*2+1]=geometry.Vertices[start+(edge+1)%4]+offset;
+        }
+        var lines=new Godot.Collections.Array();
+        lines.Resize((int)Mesh.ArrayType.Max);lines[(int)Mesh.ArrayType.Vertex]=vertices;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines,lines);
+        mesh.SurfaceSetMaterial(1,_contourMaterial);
     }
 }

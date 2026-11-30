@@ -14,6 +14,12 @@ public sealed class PhysicalRenderState
     public ComponentRenderMode Los {get;private set;}
     public ComponentRenderMode CombatDebug {get;private set;}
     public bool ShowTileCoordinates {get;private set;}
+    public bool ShowContours {get;private set;}
+    public bool ShowContourMask {get;private set;}
+    public bool ShowDistanceField {get;private set;}
+    public bool ShowFloor {get;private set;}=true;
+    public bool ShowInteriorWalls {get;private set;}=true;
+    public bool ShowExteriorWalls {get;private set;}=true;
 
     public bool Apply(InputAction action)
     {
@@ -34,6 +40,12 @@ public sealed class PhysicalRenderState
             case InputAction.CycleLos:Los=Cycle(Los);break;
             case InputAction.CycleCombatDebug:CombatDebug=Cycle(CombatDebug);break;
             case InputAction.ToggleTileCoords:ShowTileCoordinates=!ShowTileCoordinates;break;
+            case InputAction.ToggleContours:ShowContours=!ShowContours;break;
+            case InputAction.ToggleContourMask:ShowContourMask=!ShowContourMask;break;
+            case InputAction.ToggleDistanceField:ShowDistanceField=!ShowDistanceField;break;
+            case InputAction.ToggleFloor:ShowFloor=!ShowFloor;break;
+            case InputAction.ToggleInteriorWalls:ShowInteriorWalls=!ShowInteriorWalls;break;
+            case InputAction.ToggleExteriorWalls:ShowExteriorWalls=!ShowExteriorWalls;break;
             default:return false;
         }
         return true;

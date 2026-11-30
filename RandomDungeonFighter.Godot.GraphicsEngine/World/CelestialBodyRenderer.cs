@@ -57,6 +57,11 @@ public sealed class CelestialBodyRenderer
 
     public IEnumerable<CelestialBodyVisual> Bodies => _nodes.Values.Select(x => x.Data);
 
+    public void SetExteriorVisible(bool visible)
+    {
+        foreach(var body in _nodes.Values)body.Node.Visible=visible;
+    }
+
     public void SetDebug(bool debug)
     {
         foreach(var body in _nodes.Values)body.Material.SetShaderParameter("debug_enabled",debug);

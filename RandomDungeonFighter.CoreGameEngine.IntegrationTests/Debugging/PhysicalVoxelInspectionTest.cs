@@ -29,6 +29,18 @@ public sealed class PhysicalVoxelInspectionTest
     }
 
     [Test]
+    public void ClearanceUsesActualThreeDimensionalRockRatherThanPlanarDistance()
+    {
+        var body=new CelestialBodyState();body.SetDug(2,2,2);
+        var shape=new SphereRegionShape(0,0,0,5);
+        var queries=new WorldVolumeQueries(8,a=>new CelestialSegmentVolume(a,8,shape,body));
+        var center=VoxelAddress.FromAbsolute(2,2,2,8).Center;
+        Assert.That(PhysicalVoxelInspection.ClearanceRadius(queries,center),Is.EqualTo(.5).Within(.004));
+        Assert.That(PhysicalVoxelInspection.ClearanceRadius(queries,VoxelAddress.FromAbsolute(2,2,3,8).Center),Is.Zero);
+        Assert.That(body.DugCount,Is.EqualTo(1));
+    }
+
+    [Test]
     public void OversizedSliceRequestsAreRejectedBeforeAccess()
     {
         var player=new SpatialCoordinate(SegmentAddress.Origin,new LocalPosition(.5f,.5f,.5f));

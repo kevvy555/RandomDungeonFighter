@@ -35,6 +35,23 @@ public sealed class VoxelPatchMesherTest
     }
 
     [Test]
+    public void PhysicalFaceFiltersDistinguishFloorInteriorAndExteriorWithoutChangingVoxels()
+    {
+        var body=new CelestialBodyState();body.SetDug(3,3,3);
+        var sphere=new SphereRegionShape(.5,.5,.5,4);
+        var patch=new VoxelPatch(new VoxelAddress(SegmentAddress.Origin,0,0,0));
+        ISegmentVolume Volume(SegmentAddress address)=>new CelestialSegmentVolume(address,8,sphere,body);
+        var floor=VoxelPatchMesher.Build(patch,8,Volume,_=>Colors.Gray,new VoxelFaceVisibility(true,false,false));
+        var walls=VoxelPatchMesher.Build(patch,8,Volume,_=>Colors.Gray,new VoxelFaceVisibility(false,true,false));
+        var exterior=VoxelPatchMesher.Build(patch,8,Volume,_=>Colors.Gray,new VoxelFaceVisibility(false,false,true));
+        Assert.That(floor.FaceCount,Is.EqualTo(1));
+        Assert.That(floor.Normals.All(n=>n==Vector3.Up),Is.True);
+        Assert.That(walls.FaceCount,Is.EqualTo(5));
+        Assert.That(exterior.FaceCount,Is.Zero);
+        Assert.That(body.IsDug(3,3,3),Is.True);
+    }
+
+    [Test]
     public void ExcavatingSingleInteriorCellCreatesSixFacesWithMaterialColour()
     {
         var body = new CelestialBodyState();

@@ -6,6 +6,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Debugging;
 /// residency acquisition, movement or simulation state changes.</summary>
 public static class PhysicalVoxelInspection
 {
+    /// <summary>Largest centered terrain-clearance cube radius, using the actual
+    /// movement terrain query. Bounded diagnostic, not a planar distance field.</summary>
+    public static double ClearanceRadius(WorldVolumeQueries world,SpatialCoordinate position)
+    {
+        if(world.IsSolid(position))return 0;
+        double low=0,high=3;
+        bool Clear(double radius)=>world.HasClearance(
+            SpatialCoordinateMath.Translate(position,world.SegmentSize,-radius,-radius,-radius),
+            2*radius,2*radius,2*radius);
+        if(Clear(high))return high;
+        for(var i=0;i<10;i++)
+        {
+            var mid=(low+high)/2;
+            if(Clear(mid))low=mid;else high=mid;
+        }
+        return low;
+    }
+
     public static string Read(SpatialCoordinate position,int size,int zOffset,int radius,
         Func<SegmentAddress,ISegmentVolume?> resident)
     {

@@ -11,13 +11,26 @@ public sealed record VoxelMeshData(Vector3[] Vertices, Vector3[] Normals, Color[
     public int FaceCount => Indices.Length / 6;
 }
 
+/// <summary>Presentation filters for exposed rock faces. No terrain is removed.</summary>
+public readonly record struct VoxelFaceVisibility(bool Floor,bool InteriorWalls,bool ExteriorWalls)
+{
+    public static VoxelFaceVisibility All=>new(true,true,true);
+    public bool Includes(SegmentTileKind neighbor,int normalZ)=>neighbor switch
+    {
+        SegmentTileKind.Rock=>false,
+        SegmentTileKind.Space=>ExteriorWalls,
+        _=>normalZ==1?Floor:InteriorWalls
+    };
+}
+
 public static class VoxelPatchMesher
 {
     private static readonly (int X, int Y, int Z)[] Directions =
         [(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)];
 
     public static VoxelMeshData Build(VoxelPatch patch, int segmentSize,
-        Func<SegmentAddress, ISegmentVolume> getVolume, Func<DefinitionId?, Color> getColor)
+        Func<SegmentAddress, ISegmentVolume> getVolume, Func<DefinitionId?, Color> getColor,
+        VoxelFaceVisibility? visibility=null)
     {
         ArgumentNullException.ThrowIfNull(getVolume);
         ArgumentNullException.ThrowIfNull(getColor);
@@ -33,7 +46,8 @@ public static class VoxelPatchMesher
             }
             return volume;
         }
-        bool Solid(VoxelAddress cell) => Volume(cell).GetKind(cell.X, cell.Y, cell.Z) == SegmentTileKind.Rock;
+        SegmentTileKind Kind(VoxelAddress cell)=>Volume(cell).GetKind(cell.X,cell.Y,cell.Z);
+        var faces=visibility??VoxelFaceVisibility.All;
 
         var vertices = new List<Vector3>();
         var normals = new List<Vector3>();
@@ -44,12 +58,12 @@ public static class VoxelPatchMesher
         for (var x = 0; x < VoxelPatch.Size; x++)
         {
             var cell = patch.Minimum.Offset(x, y, z, segmentSize);
-            if (!Solid(cell)) continue;
+            if (Kind(cell)!=SegmentTileKind.Rock) continue;
             Color? color = null;
             foreach (var (dx,dy,dz) in Directions)
             {
                 var neighbor = cell.Offset(dx,dy,dz,segmentSize);
-                if (Solid(neighbor)) continue;
+                if (!faces.Includes(Kind(neighbor),dz)) continue;
                 color ??= getColor(Volume(cell).GetSolidMaterial(cell.X,cell.Y,cell.Z));
                 var center = RenderCoordinateMapper.DirectionToRender(new Vector3(x+.5f,y+.5f,z+.5f));
                 var normal = RenderCoordinateMapper.DirectionToRender(new Vector3(dx,dy,dz));

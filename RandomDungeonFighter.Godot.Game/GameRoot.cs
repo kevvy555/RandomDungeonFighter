@@ -790,10 +790,17 @@ public partial class GameRoot : Node
         }
         foreach(var action in new[]{InputAction.MasterDebugToggle,InputAction.CycleEnvironment,
             InputAction.CycleCreatures,InputAction.CycleBlood,InputAction.CycleCorpses,InputAction.CycleCollision,
-            InputAction.CycleLos,InputAction.CycleCombatDebug,InputAction.ToggleTileCoords})
-            if(DungeonInput.WasPressed(action)&&_physicalPresentation.RenderState.Apply(action)&&
-               action==InputAction.ToggleTileCoords)
-                _worldDiagnostics.SetCoordinateInspection(_physicalPresentation.RenderState.ShowTileCoordinates);
+            InputAction.CycleLos,InputAction.CycleCombatDebug,InputAction.ToggleTileCoords,
+            InputAction.ToggleContours,InputAction.ToggleContourMask,InputAction.ToggleDistanceField,
+            InputAction.ToggleFloor,InputAction.ToggleInteriorWalls,InputAction.ToggleExteriorWalls})
+            if(DungeonInput.WasPressed(action)&&_physicalPresentation.RenderState.Apply(action))
+            {
+                var state=_physicalPresentation.RenderState;
+                if(action is InputAction.ToggleTileCoords or InputAction.ToggleContourMask)
+                    _worldDiagnostics.SetCoordinateInspection(state.ShowTileCoordinates||state.ShowContourMask);
+                if(action==InputAction.ToggleDistanceField)
+                    _worldDiagnostics.SetClearanceInspection(state.ShowDistanceField);
+            }
         if (!_worldDiagnostics.Root.Visible) return;
         if(_worldDiagnostics.LimbPreviewActive)
         {

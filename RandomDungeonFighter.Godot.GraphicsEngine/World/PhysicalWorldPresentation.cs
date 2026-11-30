@@ -108,6 +108,9 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _remoteRoot.Visible=RenderState.Creatures!=ComponentRenderMode.Invisible;
         _bodies.SetDebug(RenderState.Environment==ComponentRenderMode.Debug);
         _terrain.SetDebug(RenderState.Environment==ComponentRenderMode.Debug);
+        _terrain.SetOptions(new(RenderState.ShowFloor,RenderState.ShowInteriorWalls,RenderState.ShowExteriorWalls),
+            RenderState.ShowContours);
+        _bodies.SetExteriorVisible(RenderState.ShowExteriorWalls);
         _creatures.RenderState=RenderState;
         _firstPerson.RenderState=RenderState;
         _bodies.UpdateOrigin(mapper);
