@@ -33,7 +33,7 @@ public sealed class PhysicalPopulationPlacement
     }
 
     private static float Radius(MonsterInstance actor) =>
-        actor.CollisionRadius > 0 ? Math.Min(actor.CollisionRadius, .49f) : .35f;
+        PhysicalActorCollision.Radius(actor.CollisionRadius);
 
     public bool TryPlace(MonsterInstance actor)
     {
