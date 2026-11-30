@@ -41,7 +41,7 @@ public sealed class PhysicalEnvironmentImpactTest
                 new ArenaConfig(PlayerStrength:100,PlayerStaminaMax:1000,PlayerWeaponArchetype:"Long Sword"),EntityId.New());
             var weapon=items.GetItem(player.MainHandItemId!.Value)!;
             Assert.That(weapon,Is.Not.Null);
-            if(broken)weapon.LifecycleState=RandomDungeonFighter.CoreGameEngine.Items.Instances.ItemLifecycleState.Broken;
+            if(broken)weapon.LifecycleState=ItemLifecycleState.Broken;
             var session=CreateFixture(player.Id);
             var body=session.SphereDigStates.Single().Value;
             using var network=new MultiplayerManager();
