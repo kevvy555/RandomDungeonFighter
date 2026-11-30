@@ -381,7 +381,8 @@ public sealed class DungeonLevelGenerator
         var (dirX, dirY) = RoomShapeGenerator.DirectionOffset(job.Direction);
         var bottomX = job.AbsX + dirX * dZ;
         var bottomY = job.AbsY + dirY * dZ;
-        var ascending = _config.UseConnectedPhysicalStairs && next.AbsZ > _level.AbsZ;
+        // The carver always receives the upper landing first, even when generation grows upward.
+        var ascending = next.AbsZ > _level.AbsZ;
         var upperX = ascending ? bottomX : job.AbsX;
         var upperY = ascending ? bottomY : job.AbsY;
         var downDirection = ascending ? PlacementGrid.Opposite(job.Direction) : job.Direction;
