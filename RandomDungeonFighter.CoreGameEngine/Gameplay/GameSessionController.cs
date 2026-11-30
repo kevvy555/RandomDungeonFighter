@@ -371,6 +371,7 @@ public sealed class GameSessionController
         {
             World.Player.Position = physical.Position;
             FacingAngle = physical.FacingAngle;
+            IsExhausted=_characterService?.GetCurrentCharacter() is {StaminaCurrent:<=0};
             IsJumping=physical.Jump is not null;
             if(physical.Jump is { } jump)
             {
