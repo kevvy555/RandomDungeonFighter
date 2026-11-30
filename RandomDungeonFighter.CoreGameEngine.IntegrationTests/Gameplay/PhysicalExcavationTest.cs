@@ -17,15 +17,18 @@ public sealed class PhysicalExcavationTest
         body.SetMaterialId(-1,0,0,material);
         var world=new WorldVolumeQueries(8,a=>new CelestialSegmentVolume(a,8,sphere,body));
         var mining=new PhysicalExcavation(world);
-        var id=Guid.NewGuid();
-        var first=mining.Hit(id,body,sphere,target,3,10);
+        var first=mining.Hit(body,sphere,target,3,10);
         Assert.That(first.VoxelBroken,Is.False);
         Assert.That(first.MaterialId,Is.EqualTo(material));
         Assert.That(world.IsSolid(target),Is.True);
-        var last=mining.Hit(id,body,sphere,target,100,10);
+        // A new controller/volume-query lifetime must not reset already mined HP.
+        mining=new PhysicalExcavation(world);
+        Assert.That(mining.RemainingFraction(body,target),Is.EqualTo(.7).Within(1e-12));
+        var last=mining.Hit(body,sphere,target,100,10);
         Assert.That(last.VoxelBroken,Is.True);
         Assert.That(world.IsSolid(target),Is.False);
+        Assert.That(body.Geometry.PartialDamage,Is.Empty);
         Assert.That(first.RemovedVolume+last.RemovedVolume,Is.EqualTo(Math.Pow(1d/8,3)).Within(1e-12));
-        Assert.That(mining.Hit(id,body,sphere,target,100,10).Success,Is.False);
+        Assert.That(mining.Hit(body,sphere,target,100,10).Success,Is.False);
     }
 }
