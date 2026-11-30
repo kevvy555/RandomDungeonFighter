@@ -132,6 +132,22 @@ public sealed class PhysicalPlayerMotion
         Commit(next.Position);
     }
 
+    /// <summary>Legacy knockback distance, swept against physical terrain, doors and actors.
+    /// Forced movement never pushes other actors or opens doors.</summary>
+    public bool ApplyKnockback(SpatialCoordinate source,float distance)
+    {
+        if(Context!=PhysicalMovementContext.Underground||!source.IsValid||!float.IsFinite(distance)||distance<=0)return false;
+        var away=PhysicalSight.Difference(Position,source,Size);away.Z=0;
+        if(away.LengthSquared()<=.0001f)return false;
+        var start=Position;
+        var candidate=_actorClearance.Sweep(start,Vector3.Normalize(away)*distance,Radius,false);
+        if(candidate==start)return false;
+        ReleaseDoorPush();
+        Commit(candidate);
+        UpdateGroundContext();
+        return true;
+    }
+
     public void MoveGround(InputState input,float facing,float distance)
     {
         if(Context==PhysicalMovementContext.Space)throw new InvalidOperationException("Player is in space.");
