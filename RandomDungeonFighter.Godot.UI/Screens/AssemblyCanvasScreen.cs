@@ -18,6 +18,7 @@ public sealed class AssemblyCanvasScreen
     private readonly Character _character;
     private readonly IDefinitionStore _definitions;
     private readonly IDerivedStatsService _derived;
+    private readonly IAssemblyAnalysisService _analysis;
     private readonly StubPartDefinitionService _library;
     private readonly Action<ItemInstance,EntityId?,bool,PhysicalSnapCandidate?> _preview;
     private readonly Func<ItemInstance,bool> _store;
@@ -40,11 +41,11 @@ public sealed class AssemblyCanvasScreen
     public Control Root {get;}
 
     public AssemblyCanvasScreen(PhysicalAssemblyDraft draft,Character character,IDefinitionStore definitions,
-        StubPartDefinitionService library,IDerivedStatsService derived,Control preview,
+        StubPartDefinitionService library,IDerivedStatsService derived,IAssemblyAnalysisService analysis,Control preview,
         Action<ItemInstance,EntityId?,bool,PhysicalSnapCandidate?> updatePreview,
         Func<ItemInstance,bool> store,Func<Task> persist,Action back,DefinitionId? initialPart=null,Action<string,ItemInstance>? saveTemplate=null)
     {
-        _draft=draft;_character=character;_definitions=definitions;_library=library;_derived=derived;
+        _draft=draft;_character=character;_definitions=definitions;_library=library;_derived=derived;_analysis=analysis;
         _preview=updatePreview;_store=store;_persist=persist;_back=back;
         var margin=new MarginContainer();Root=margin;margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         foreach(var side in new[]{"left","right","top","bottom"})margin.AddThemeConstantOverride("margin_"+side,16);
@@ -205,6 +206,13 @@ public sealed class AssemblyCanvasScreen
             $"Condition: {stats.ConditionLabel}\nInstability: {stats.InstabilityRiskIndicator}\n"+
             $"Magic dependent: {stats.IsMagicDependent}\nPassive drain: {stats.EstimatedPassiveDrainPerMinute:F2}\n"+
             $"MQ/AQ: {(_draft.Item.Parts.Count==0?0:_draft.Item.Parts.Values.Average(p=>p.MQ)):F1} / {(_draft.Item.Parts.Count==0?0:_draft.Item.Parts.Values.Average(p=>p.AQ)):F1}";
+        var analysis=_analysis.Analyze(_draft.Item,_character,_definitions);
+        _summary.Text+=$"\n\nDesign analysis\nStress rating: {analysis.StressRating}\nGravity stress: {analysis.GravityStress:F2}\nDesign load: {analysis.DesignLoadStress:F2}"+
+            $"\nTolerance: {analysis.PhysicalTolerance:F2}\nHeadroom: {analysis.StressHeadroom:F2}\nInstability: {analysis.InstabilityRating}"+
+            $"\nMagic joints: {analysis.MagicDependentJointCount}\nReinforcement cost/hit: {analysis.EstimatedReinforcementCostPerHit:F2}"+
+            $"\nCarry load: {_character.CurrentCarryMass:F2}/{_character.MaxCarryMass:F2} kg";
+        foreach(var joint in analysis.ConnectionStresses)
+            _summary.Text+=$"\n{joint.ParentPartName} -> {joint.ChildPartName}: {joint.Rating}";
         _events.Text=string.Join("\n",_draft.Events.TakeLast(12));
     }
     private void Render()=>_preview(_draft.Item,_selected,_anchors.ButtonPressed,
