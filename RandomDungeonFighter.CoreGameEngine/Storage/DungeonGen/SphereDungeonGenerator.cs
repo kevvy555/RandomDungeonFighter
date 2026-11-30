@@ -84,8 +84,9 @@ public static class SphereDungeonGenerator
         var normal = ComputeSurfaceEntryNormal(di, dungeonCount, effectiveSeed);
 
         // Carve surface voxel markers (the visible entry on the sphere surface)
-        CarveSurfaceVoxels(sphere, segSize, digState, layout, di,
-            normal.Phi, normal.Theta, normal.Nx, normal.Ny, normal.Nz);
+        if (!config.UseConnectedPhysicalStairs)
+            CarveSurfaceVoxels(sphere, segSize, digState, layout, di,
+                normal.Phi, normal.Theta, normal.Nx, normal.Ny, normal.Nz);
 
         // Level 0 starts at or near the surface Z — generation starts right at
         // the entrance. If the cross-section at surfaceAbsZ is too narrow for
@@ -158,9 +159,27 @@ public static class SphereDungeonGenerator
             sphere, config, segSize, rng, digState, layout, allocation,
             level0, di, remainingLevels, minAbsZ, maxAbsZ, zDirection);
 
-        levelGen.Generate(entranceAbsX, entranceAbsY, outwardDir);
-        if (config.UseConnectedPhysicalStairs && !PhysicalEntranceConnector.TryConnect(sphere, segSize, digState, allocation, di))
-            RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log($"[GEN] Physical entrance {di} could not be connected within allocation.", RandomDungeonFighter.CoreGameEngine.Debugging.DebugLogSeverity.Warning);
+        if (config.UseConnectedPhysicalStairs)
+        {
+            var surface=VoxelAddress.FromAbsolute((long)Math.Floor(surfaceWorldX*segSize),
+                (long)Math.Floor(surfaceWorldY*segSize),(long)Math.Round(surfaceWorldZ*segSize),segSize);
+            levelGen.Generate(entranceAbsX,entranceAbsY,outwardDir,entrancePreflight:(x,y)=>
+                PhysicalEntranceConnector.TryPlan(sphere,segSize,allocation,
+                    VoxelAddress.FromAbsolute(x,y,level0AbsZ,segSize),surface,normal.Theta,normal.Phi,out _));
+            if(digState.GetDungeonEntrance(di) is null)
+            {
+                layout.Levels.Remove(level0);
+                RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log(
+                    $"[GEN] No connected physical entrance {di} fits the selected allocation.",
+                    RandomDungeonFighter.CoreGameEngine.Debugging.DebugLogSeverity.Warning);
+                return;
+            }
+            CarveSurfaceVoxels(sphere,segSize,digState,layout,di,normal.Phi,normal.Theta,
+                normal.Nx,normal.Ny,normal.Nz,allocation);
+            if(!PhysicalEntranceConnector.TryConnect(sphere,segSize,digState,allocation,di))
+                throw new InvalidOperationException($"Preflighted physical entrance {di} could not be connected.");
+        }
+        else levelGen.Generate(entranceAbsX, entranceAbsY, outwardDir);
 
         // Count final rooms and levels
         var totalRooms = layout.Rooms.Count(r => r.DungeonIndex == di);
@@ -203,7 +222,7 @@ public static class SphereDungeonGenerator
         SphereRegionShape sphere, int segSize,
         CelestialBodyState digState, SphereDungeonLayout layout, int dungeonIndex,
         double entryPhi, double entryTheta,
-        double entryNx, double entryNy, double entryNz)
+        double entryNx, double entryNy, double entryNz, SegmentAllocation? allocation = null)
     {
         var R = sphere.Radius;
         var tileUnit = 1.0 / segSize;
@@ -242,6 +261,12 @@ public static class SphereDungeonGenerator
             var absY = segY * segSize + tileY;
             var absZ = (long)Math.Round(voxWorldZ * segSize);
 
+            if(allocation is not null)
+            {
+                var cell=VoxelAddress.FromAbsolute(absX,absY,absZ,segSize);
+                if(!allocation.IsSegmentAllocated(cell.Segment)||
+                   !sphere.ContainsVoxel(cell.Segment,segSize,cell.X,cell.Y,cell.Z))continue;
+            }
             digState.SetSurfaceDug(gPhi, gTheta, absX, absY, absZ);
             digState.SetSurfaceEntry(gPhi, gTheta);
         }

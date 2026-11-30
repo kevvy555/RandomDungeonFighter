@@ -15,29 +15,9 @@ public static class PhysicalEntranceConnector
         var entry=entries[0];
         var start=VoxelAddress.FromAbsolute(entrance.X,entrance.Y,entrance.Z,size);
         var surface=VoxelAddress.FromAbsolute(entry.AbsX,entry.AbsY,entry.AbsZ,size);
-        var nx=Math.Sin(entry.Theta)*Math.Cos(entry.Phi);
-        var ny=Math.Sin(entry.Theta)*Math.Sin(entry.Phi);
-        var nz=Math.Cos(entry.Theta);
-        // Extend a few cells beyond the analytic surface to ensure the tunnel reaches actual void.
-        var outside=VoxelAddress.FromPosition(SpatialCoordinateMath.Translate(surface.Center,size,
-            4*nx,4*ny,4*nz),size);
-        // The generated surface marker is a real waypoint, not merely a
-        // direction hint. Route through it before extending to the exterior.
-        // A direct line to the extended point can miss a narrow marked mouth.
         if(!body.IsDug(entrance.X,entrance.Y,entrance.Z)||
-           !sphere.ContainsVoxel(start.Segment,size,start.X,start.Y,start.Z)||
-           sphere.ContainsVoxel(outside.Segment,size,outside.X,outside.Y,outside.Z))
+           !TryPlan(sphere,size,allocation,start,surface,entry.Theta,entry.Phi,out var rockCells))
             return false;
-        var path=FaceConnectedLine(start,surface,size)
-            .Concat(FaceConnectedLine(surface,outside,size).Skip(1));
-        var rockCells=new List<VoxelAddress>();
-        foreach(var cell in path)
-        {
-            if(!sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z))break;
-            if(!allocation.IsSegmentAllocated(cell.Segment))return false;
-            rockCells.Add(cell);
-        }
-        if(rockCells.Count==0)return false;
         foreach(var cell in rockCells)
         {
             var (x,y,z)=cell.ToAbsolute(size);
@@ -52,6 +32,36 @@ public static class PhysicalEntranceConnector
                 body.SetShaft(x,y,z);
         }
         return true;
+    }
+
+    /// <summary>Check the same route before committing the entrance junction.
+    /// No voxel or layout mutation occurs here.</summary>
+    public static bool TryPlan(SphereRegionShape sphere,int size,SegmentAllocation allocation,
+        VoxelAddress start,VoxelAddress surface,double theta,double phi,out IReadOnlyList<VoxelAddress> rockCells)
+    {
+        rockCells=Array.Empty<VoxelAddress>();
+        if(!double.IsFinite(theta)||!double.IsFinite(phi)||
+           !sphere.ContainsVoxel(start.Segment,size,start.X,start.Y,start.Z))return false;
+        var nx=Math.Sin(theta)*Math.Cos(phi);
+        var ny=Math.Sin(theta)*Math.Sin(phi);
+        var nz=Math.Cos(theta);
+        var outside=VoxelAddress.FromPosition(SpatialCoordinateMath.Translate(surface.Center,size,
+            4*nx,4*ny,4*nz),size);
+        if(sphere.ContainsVoxel(outside.Segment,size,outside.X,outside.Y,outside.Z))return false;
+        var path=FaceConnectedLine(start,surface,size)
+            .Concat(FaceConnectedLine(surface,outside,size).Skip(1));
+        var candidate=new List<VoxelAddress>();
+        foreach(var cell in path)
+        {
+            if(!sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z))
+            {
+                rockCells=candidate;
+                return candidate.Count>0;
+            }
+            if(!allocation.IsSegmentAllocated(cell.Segment))return false;
+            candidate.Add(cell);
+        }
+        return false;
     }
 
     public static IReadOnlyList<VoxelAddress> FaceConnectedLine(VoxelAddress start,VoxelAddress end,int size)

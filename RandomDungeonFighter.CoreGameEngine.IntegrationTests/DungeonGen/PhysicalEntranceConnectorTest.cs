@@ -57,6 +57,41 @@ public sealed class PhysicalEntranceConnectorTest
     }
 
     [Test]
+    public void EntrancePreflightRejectsUnallocatedIntermediateSegmentWithoutCarving()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,3);
+        var body=new CelestialBodyState();
+        body.SetDug(5,0,0);
+        body.SetDungeonEntrance(0,5,0,0);
+        body.AddSurfaceEntryPosition(Math.PI/2,0,24,0,0,0);
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(size,42,6),size,new Random(42));
+        allocation.AllocatedSegments.Remove(new SegmentAddress(1,0,0));
+        Assert.That(PhysicalEntranceConnector.TryPlan(sphere,size,allocation,
+            VoxelAddress.FromAbsolute(5,0,0,size),VoxelAddress.FromAbsolute(24,0,0,size),
+            Math.PI/2,0,out var route),Is.False);
+        Assert.That(route,Is.Empty);
+        Assert.That(PhysicalEntranceConnector.TryConnect(sphere,size,body,allocation,0),Is.False);
+        Assert.That(body.DugCount,Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SparsePhysicalGenerationDoesNotPublishUnallocatedGeometryOrPhantomEntrance()
+    {
+        const int size=16;
+        var sphere=new SphereRegionShape(0,0,0,3);
+        var config=new SessionConfig(size,42,6,RoomCount:3,MinRoomCount:1,
+            MinDungeonLevels:1,MaxDungeonLevels:1,AllSegments:false,RandomSegments:true,
+            MinSegments:1,MaxSegments:1){UseConnectedPhysicalStairs=true};
+        var result=SphereDungeonGenerator.Generate(sphere,config,size,42);
+        foreach(var (x,y,z) in result.DigState.DugPositions)
+            Assert.That(result.Layout.AllocatedSegments,Does.Contain(VoxelAddress.FromAbsolute(x,y,z,size).Segment));
+        Assert.That(result.Layout.SurfaceEntries.Count,Is.EqualTo(result.Layout.Dungeons.Count));
+        foreach(var dungeon in result.Layout.Dungeons)
+            Assert.That(result.DigState.GetDungeonEntrance(dungeon.Index),Is.Not.Null);
+    }
+
+    [Test]
     public void MissingCarvedEntranceDoesNotCreateAnUnconnectedTunnel()
     {
         var sphere=new SphereRegionShape(0,0,0,2);

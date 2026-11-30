@@ -99,7 +99,8 @@ public sealed class DungeonLevelGenerator
     /// that their landing junction is marked <see cref="JunctionType.CorridorToStairsBottom"/>
     /// instead of <see cref="JunctionType.DungeonEntranceStairs"/>.
     /// </param>
-    public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir, bool isSurfaceEntrance = true)
+    public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir, bool isSurfaceEntrance = true,
+        Func<long,long,bool>? entrancePreflight = null)
     {
         _doorLevelConfig = DoorLevelConfig.Roll(_dungeonIndex, _level.Index, _rng, (DoorSwingMode)_config.DoorSwingMode);
 
@@ -126,8 +127,11 @@ public sealed class DungeonLevelGenerator
 
         for (var nudge = 0; nudge < 32 && entranceJunction == null; nudge++)
         {
+            // Check physical entry connectivity before writing any junction cells.
+            // A rejected location can still try the next inward candidate.
+            var connected = entrancePreflight?.Invoke(ex,ey) ?? true;
             // Try decreasing sizes at each nudge position
-            for (var sz = entranceSize; sz >= 1 && entranceJunction == null; sz--)
+            for (var sz = entranceSize; connected && sz >= 1 && entranceJunction == null; sz--)
             {
                 entranceJunction = TryPlaceJunction(
                     ex, ey, sz,
@@ -1098,6 +1102,17 @@ public sealed class DungeonLevelGenerator
                 return false;
         }
 
+        if (_config.UseConnectedPhysicalStairs)
+        {
+            for (var y=minY;y<=maxY;y++)
+            for (var x=minX;x<=maxX;x++)
+            {
+                var voxel=VoxelAddress.FromAbsolute(x,y,_level.AbsZ,_segSize);
+                if(!_allocation.IsSegmentAllocated(voxel.Segment)||
+                   !_sphere.ContainsVoxel(voxel.Segment,_segSize,voxel.X,voxel.Y,voxel.Z))
+                    return false;
+            }
+        }
         return true;
     }
 
