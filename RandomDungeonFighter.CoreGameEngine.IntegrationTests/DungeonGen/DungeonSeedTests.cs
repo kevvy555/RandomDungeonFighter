@@ -86,10 +86,12 @@ public class DungeonSeedTests
         var result1 = RunGeneration(sphere: smallSphere, config: config);
         var result2 = RunGeneration(sphere: largeSphere, config: config);
 
-        // Different sphere sizes must produce different output
-        // (the generation depends on sphere bounds even with the same seed)
-        Assert.That(result2.DigState.DugCount, Is.Not.EqualTo(result1.DigState.DugCount),
-            "Same DungeonSeed with different sphere radii should produce different dug counts.");
+        // Equal counts are possible for equally sized rooms at different absolute positions.
+        // Compare the actual geometry, not an incidental count.
+        Assert.That(result1.DigState.DugCount, Is.GreaterThan(0));
+        Assert.That(result2.DigState.DugCount, Is.GreaterThan(0));
+        Assert.That(result2.DigState.DugPositions, Is.Not.EquivalentTo(result1.DigState.DugPositions),
+            "Same DungeonSeed with different sphere radii must produce different absolute dug geometry.");
     }
 
     [Test]
