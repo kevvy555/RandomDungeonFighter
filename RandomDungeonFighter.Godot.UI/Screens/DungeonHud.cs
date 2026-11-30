@@ -33,7 +33,7 @@ public sealed class DungeonHud
     private readonly ProgressBar _staminaBar = GameControls.StatusBar(GameTheme.Gold);
     private readonly ProgressBar _bloodBar = GameControls.StatusBar(GameTheme.Red);
 
-    public DungeonHud(Action pause, Action crafting, Action anatomy, Action inventory, IDefinitionStore? definitions = null, Action? browser = null)
+    public DungeonHud(Action pause, Action crafting, Action anatomy, Action inventory, IDefinitionStore? definitions = null, Action? browser = null,bool arena=false)
     {
         _definitions = definitions;
         Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -79,6 +79,11 @@ public sealed class DungeonHud
         actions.OffsetRight = -16;
         actions.OffsetBottom = -16;
         actions.MouseFilter = Control.MouseFilterEnum.Ignore;
+        if(arena)
+        {
+            actions.AddChild(GameControls.ActionButton("Quit fight (Esc)",pause));
+            return;
+        }
         if (browser is not null) actions.AddChild(GameControls.ActionButton("Dungeons", browser));
         actions.AddChild(GameControls.ActionButton("Inventory (I)", inventory));
         actions.AddChild(GameControls.ActionButton("Body & injuries", anatomy));
