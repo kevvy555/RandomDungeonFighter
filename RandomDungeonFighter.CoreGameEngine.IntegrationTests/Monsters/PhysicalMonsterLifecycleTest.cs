@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -141,6 +142,27 @@ public sealed class PhysicalMonsterLifecycleTest
         Assert.That(child.OwnerCharacterId,Is.Null);
         Assert.That(compartment.Contents,Does.Contain(child.ItemId));
         Assert.That(actor.OwnedItemIds,Is.Empty);
+    }
+
+    [Test]
+    public void HeldLimbDropsWithIdentityAtDeathAndIsNotDuplicatedAtDestruction()
+    {
+        var actor=DeadActor(-1);actor.IsDead=false;
+        var hand=new BodyPartComponent(EntityId.New(),new("hand"),BodyPartType.Hand,.1,.1,.1);
+        actor.SetBodyParts(new[]{hand});
+        var limb=new HeldBodyPart{ObjectId=EntityId.New(),PartType=BodyPartType.Hand,PrimaryMaterialId=new("mat_iron"),
+            Width=.1,Height=.2,Depth=.1,DetachedMass=2,GameSecondsCreated=5};
+        Assert.That(actor.TryHoldBodyPart(limb),Is.True);
+        actor.IsDead=true;
+        var body=new CelestialBodyState();body.Monsters.Add(actor);
+        var world=World(body);var rng=new Random(1);
+        _lifecycle.CompleteDeaths(body,world,null,10,rng);
+        Assert.That(body.PlacedObjects.Single().ObjectId,Is.EqualTo(limb.ObjectId.Value));
+        Assert.That(body.PlacedObjects.Single().Mass,Is.EqualTo(2));
+        Assert.That(actor.HeldBodyParts,Is.Empty);
+        actor.IsActive=false;_lifecycle.CompleteDeaths(body,world,null,20,rng);
+        Assert.That(body.DeadMonsters,Is.Empty);
+        Assert.That(body.PlacedObjects,Has.Count.EqualTo(1));
     }
 
     private static MonsterInstance DeadActor(long x)
