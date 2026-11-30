@@ -50,9 +50,9 @@ public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPr
         Func<DefinitionId, double>? densityResolver = null)
     {
         MaterialId = materialId;
-        base.Width = (float)width;
-        base.Height = (float)height;
-        base.Depth = (float)depth;
+        base.Width = width;
+        base.Height = height;
+        base.Depth = depth;
         Purity = purity;
         Yield = yield;
         DensityResolver = densityResolver;
