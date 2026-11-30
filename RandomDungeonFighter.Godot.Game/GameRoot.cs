@@ -249,7 +249,17 @@ public partial class GameRoot : Node
             var parts=Services.Catalog?.Parts??throw new InvalidOperationException("Part library unavailable.");
             var preview=new PartDefinitionPreview();
             return new PartLibraryScreen(parts,preview.Root,preview.SetPart,_selectedLibraryPart,
-                id=>_selectedLibraryPart=id,flow.ReturnToCraftingHub).Root;
+                id=>_selectedLibraryPart=id,flow.ReturnToCraftingHub,authoring:flow.GoToPartAuthoring).Root;
+        });
+        Routes.Register(GameFlowScreen.PartAuthoring,_=>
+        {
+            var parts=Services.Catalog?.Parts??throw new InvalidOperationException("Part library unavailable.");
+            var preview=new PartDefinitionPreview();
+            var screen=new PartAuthoringScreen(new RandomDungeonFighter.CoreGameEngine.Items.Definitions.PartAuthoringEditor(parts),
+                preview.Root,preview.SetPart,_selectedLibraryPart,id=>_selectedLibraryPart=id,flow.BackFromPartAuthoring);
+            preview.AnchorPicked+=screen.SelectAnchor;
+            preview.SurfacePicked+=screen.AddAt;
+            return screen.Root;
         });
         Routes.Register(GameFlowScreen.Forge, _ => ForgeScreen.Create(flow));
         Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
