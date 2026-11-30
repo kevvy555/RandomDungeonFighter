@@ -18,13 +18,53 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
     internal Vector3 Difference(SpatialCoordinate a,SpatialCoordinate b)=>PhysicalSight.Difference(a,b,Size);
     internal bool Visible(SpatialCoordinate from,SpatialCoordinate to)=>PhysicalSight.IsClear(world,body.Doors,from,to)&&!PhysicalCorpseStacks.BlocksRay(body,from,to,Size);
 
+    internal bool CanSee(MonsterInstance m,SpatialCoordinate player)
+    {
+        var delta=Difference(player,m.Position);
+        var awareness=(float)Math.Clamp(Injury(m).AwarenessMultiplier,0,1);
+        var range=m.VisionRange*awareness;
+        return awareness>0&&delta.LengthSquared()<=range*range&&
+            Math.Abs(MonsterAI.NormalizeAngle(MathF.Atan2(delta.X,-delta.Y)-m.FacingAngle))<=m.VisionArcDegrees*MathF.PI/360&&
+            Visible(m.Position,player);
+    }
+
+    internal bool AllyBlocks(MonsterInstance m,SpatialCoordinate target)
+    {
+        var delta=Difference(target,m.Position);var length=delta.Length();
+        if(length<.01f)return false;
+        var direction=delta/length;
+        foreach(var ally in body.Monsters)
+        {
+            if(ally==m||!ally.UsesPhysicalPosition||!ally.IsActive||ally.IsDead||
+                ally.State!=MonsterState.Alive||ally.DungeonIndex!=m.DungeonIndex||ally.DepthLevel!=m.DepthLevel)continue;
+            var offset=Difference(ally.Position,m.Position);
+            var projection=Vector3.Dot(offset,direction);
+            if(projection<.3f||projection>length-.3f)continue;
+            if((offset-direction*projection).LengthSquared()<.64f)return true;
+        }
+        return false;
+    }
+
+    internal VoxelAddress[]? CorridorWander(MonsterInstance m,Random rng)
+    {
+        var current=Cell(m.Position);
+        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalCorpseStacks.BlocksVolume(body,p,r,Size)||
+            PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
+        var path=new PhysicalPathfinder(world,terrain);
+        var candidates=new[]{Offset(current,1,0),Offset(current,-1,0),Offset(current,0,1),Offset(current,0,-1)}
+            .Where(next=>path.IsValidLink(current,next,Radius(m),true)).ToArray();
+        return candidates.Length==0?null:new[]{current,candidates[rng.Next(candidates.Length)]};
+    }
+
     internal VoxelAddress[]? Find(MonsterInstance m,VoxelAddress goal,bool alert)
     {
         var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalCorpseStacks.BlocksVolume(body,p,r,Size)||body.Doors.AllDoors.Any(d=>d.IsAlive&&
             (!alert||d.IsLocked)&&PhysicalDoorPanel.FromDoor(d,Size).Overlaps(p,r,Size)));
         var path=new PhysicalPathfinder(world,terrain);
         var blocked=PhysicalCorpseStacks.BlockingCells(body,Size).ToHashSet();
-        return path.FindPath(Cell(m.Position),goal,Radius(m),true,blocked.Contains);
+        var start=Cell(m.Position);
+        if(start.Segment.SegZ!=goal.Segment.SegZ||start.Z!=goal.Z)return null;
+        return path.FindPath(start,goal,Radius(m),true,blocked.Contains);
     }
 
     internal void RecoverOverlap(MonsterInstance m,SpatialCoordinate player,float radius,double strength)
@@ -49,9 +89,25 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
         var nav=new PhysicalPathfinder(world,terrain);
         if(!nav.TryGetWaypoint(next,radius,out var target))return false;
+        return MoveToward(m,target,player,playerRadius,seconds,terrain);
+    }
+
+    internal bool TryDirectChase(MonsterInstance m,SpatialCoordinate target,SpatialCoordinate player,float radius,float seconds)
+    {
+        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||
+            world.IsVerticalConnector(Cell(p)));
+        var path=new PhysicalPathfinder(world,terrain);
+        var cell=Cell(target);var start=Cell(m.Position);
+        if(cell.Segment.SegZ!=start.Segment.SegZ||cell.Z!=start.Z||!path.TryGetWaypoint(cell,Radius(m),out var waypoint))return false;
+        return MoveToward(m,waypoint,player,radius,seconds,terrain);
+    }
+
+    private bool MoveToward(MonsterInstance m,SpatialCoordinate target,SpatialCoordinate player,float playerRadius,float seconds,TerrainMotionSolver terrain)
+    {
         var delta=Difference(target,m.Position);
+        var radius=Radius(m);
         var length=delta.Length();
-        if(length<=.015f)return true;
+        if(length*length<MonsterAI.WaypointReachedSq)return true;
         var angle=MathF.Atan2(delta.X,-delta.Y);
         m.FacingAngle=MonsterAI.LerpAngle(m.FacingAngle,angle,MonsterAI.TurnSpeedRadiansPerSec*seconds);
         var injury=Injury(m);
@@ -68,19 +124,19 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             m.FootstepAccum+=travelled;
         }
         else m.FootstepAccum=0;
-        return Difference(target,m.Position).LengthSquared()<.015f*.015f;
+        return Difference(target,m.Position).LengthSquared()<MonsterAI.WaypointReachedSq;
     }
 
     internal bool TryAttackDoor(MonsterInstance m,SpatialCoordinate target)
     {
-        if(m.AttackCooldownRemaining>0||m.StaminaCurrent<MonsterAI.AttackStaminaCost)return false;
+        if(m.SwingTimer>0||m.AttackCooldownRemaining>0||m.StaminaCurrent<MonsterAI.AttackStaminaCost)return false;
         var from=m.Position;
         var targetDelta=Difference(target,from);
-        foreach(var door in body.Doors.AllDoors.Where(d=>d.IsAlive&&d.IsLocked))
+        foreach(var door in body.Doors.AllDoors.Where(d=>d.IsAlive&&d.IsLocked).OrderBy(d=>Difference(VoxelAddress.FromAbsolute(d.AbsX,d.AbsY,d.AbsZ,Size).Center,from).LengthSquared()).ThenBy(d=>d.DoorId.Value))
         {
             var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,Size).Center;
             var delta=Difference(center,from);
-            if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||
+            if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||AllyBlocks(m,center)||
                 (!PhysicalSight.IsClear(world,body.Doors,from,center,door)||PhysicalCorpseStacks.BlocksRay(body,from,center,Size)))continue;
             m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
             sound?.Invoke(new(GameSoundId.MonsterSwing,from));
@@ -89,7 +145,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             if(!door.IsAlive)body.Doors.DestroyDoor(door.DoorId,body);
             m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
             m.AttackCooldownRemaining=m.AttackCooldownDuration;
-            m.SwingTimer=m.SwingDuration=.25f;
+            // Door damage is immediate in the original AI; do not create a second accepted swing or orphan timer.
             return true;
         }
         return false;
