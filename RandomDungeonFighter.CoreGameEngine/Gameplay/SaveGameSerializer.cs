@@ -986,9 +986,9 @@ public static class SaveGameSerializer
             Id = Guid.TryParse(dto.Id, out var id) ? new EntityId(id) : EntityId.New(),
             Position = dto.Position is { } p ? FromSpatialCoordinateDto(p) :
                 new SpatialCoordinate(SegmentAddress.Origin,new LocalPosition(dto.X,dto.Y,dto.Z)),
-            Width = (float)dto.Width,
-            Height = (float)dto.Height,
-            Depth = (float)dto.Depth,
+            Width = dto.Width,
+            Height = dto.Height,
+            Depth = dto.Depth,
             MaterialId = new DefinitionId(dto.MaterialId),
             Purity = dto.Purity,
             Yield = dto.Yield,
