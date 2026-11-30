@@ -19,6 +19,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string? OwnerCharacterId { get; set; }
 
         public string LifecycleState { get; set; } = "Draft";
+        public ItemStressDto? Stress {get;set;}
+        public ItemMagicDto? Magic {get;set;}
 
         // ── Placement ────────────────────────────────────────────────
         public bool IsPlaceable { get; set; }
@@ -37,6 +39,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
         // ── Armour Coverage (Phase 6) ────────────────────────────────
         public List<ArmourPartCoverageDto>? ArmourCoverage { get; set; }
+    }
+
+    public sealed class ItemStressDto
+    {
+        public double CurrentStress {get;set;}
+        public double MaxTolerance {get;set;}=100;
+        public Dictionary<string,double> ConnectionStress {get;set;}=new();
+    }
+    public sealed class ItemMagicDto
+    {
+        public double CurrentEnergy {get;set;}
+        public double MaxEnergy {get;set;}=100;
+        public double InstabilityLevel {get;set;}
+        public List<string> MagicDependentJoints {get;set;}=new();
+        public bool IsMagicDependent {get;set;}
+        public double PassiveDrainPerMinuteEstimate {get;set;}
     }
 
     public sealed class PartDto
