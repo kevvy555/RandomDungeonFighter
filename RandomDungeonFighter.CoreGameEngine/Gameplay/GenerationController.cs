@@ -533,9 +533,9 @@ public sealed class GenerationController
         return config;
     }
 
-    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed, bool connectedPhysicalStairs = false)
+    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed, bool connectedPhysicalStairs = false, bool startInDungeon = false)
     {
-        var config = (BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs,
+        var config = (BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs, StartInPhysicalDungeon = startInDungeon,
             PhysicalMinPlanetRadius = MinPlanetSize, PhysicalMaxPlanetRadius = MaxPlanetSize }).WithPhysicalLevelSpacing();
         GameSessionStore.StartOnCelestialBody(characterId, config, MinPlanetSize, MaxPlanetSize);
         return config;
