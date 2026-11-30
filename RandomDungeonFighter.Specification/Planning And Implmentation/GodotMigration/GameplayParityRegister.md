@@ -90,3 +90,7 @@ S24 implementation complete pending validation for actual baseline runtime: fixe
 
 ## Detached grip and contact checkpoint
 S35/S37/S38 progressed: canonical anatomical descendant grips released, surviving shared grip retained, physical drop ownership persisted and duplicate report guarded; hand selection and grip assessment reject lost descendants; stale sampled pose cannot target a severed branch. Worn equipment, held limb persistence, manual drop and full corpse/interaction parity remain open. Three authored cases; none executed. See ImplementationCheckpoints.md.
+
+## Physical inventory, container and persistence checkpoint
+
+S35/S38/S46/S56 progressed: stable typed held-limb payload, actual usable-hand pickup, repeat severance drop, carry mass and save mapping; native item/resource/limb inspection/drop connected to Core clearance checks and full save. Capacity-aware compartment placement, nested ownership pickup/drop, ancestor load correction, graph rejection, persisted compartments/armour metadata and related item snapshots implemented. Worn/scrap/corpse pathways, nested equip/explicit transfer parity, remaining native inventory controls and split-file atomicity remain open. Seventeen authored regression cases, zero executed. See ImplementationCheckpoints.md (99aa974..6c8d5d1).
