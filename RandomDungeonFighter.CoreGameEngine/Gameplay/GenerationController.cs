@@ -547,8 +547,13 @@ public sealed class GenerationController
     /// </summary>
     public DungeonPreviewData GeneratePreview(int seed, bool connectedPhysicalStairs = false)
     {
-        var config = BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs };
-        var bodies = CelestialSystemBlueprint.Create(config,MinPlanetSize,MaxPlanetSize).Bodies;
+        return GeneratePreview(BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs,
+            PhysicalMinPlanetRadius=MinPlanetSize,PhysicalMaxPlanetRadius=MaxPlanetSize });
+    }
+
+    public static DungeonPreviewData GeneratePreview(SessionConfig config)
+    {
+        var bodies = CelestialSystemBlueprint.Create(config,config.PhysicalMinPlanetRadius,config.PhysicalMaxPlanetRadius).Bodies;
 
         var preview = new DungeonPreviewData { SegmentSize = config.SegmentSizeTiles };
 
