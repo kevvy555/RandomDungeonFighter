@@ -1,6 +1,7 @@
 using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Animation.Clips;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -20,14 +21,17 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     ISpeciesDefinitionService species,ItemStorageService items,CombatService combat)
 {
     private sealed record Swing(CreatureEntity Attacker,Guid BodyId,EntityId? WeaponId,
-        Vector3 Direction,PhysicalSwingTimeline Timeline);
+        Vector3 Direction,PhysicalSwingTimeline Timeline,EquippedGripAssessment? Grip);
     private readonly Dictionary<EntityId,Swing> _swings=new();
+    private readonly GripAssessmentService _grips=new();
     private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem);
     private readonly CombatAttackBuilder _builder=new(new CombatContactPartSelector(),derived);
     private readonly MiningDamageService _damage=new(definitions,derived);
     private readonly PhysicalEnvironmentImpact _environment=new(definitions,derived,items);
     private Random _random=new(0);
     private Vector3? _request;
+    private int? _kickRequest;
+    private (EntityId Creature,Guid Body,int Side,float Elapsed)? _kick;
     private readonly List<PhysicalSoundCue> _soundCues=new();
     private readonly List<PhysicalCombatFeedback> _feedback=new();
     public IReadOnlyList<PhysicalCombatFeedback> DrainFeedback()
@@ -47,13 +51,37 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
 
     public void Reset(int seed)
     {
-        _swings.Clear();_poses.Clear();_soundCues.Clear();_feedback.Clear();_request=null;_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
+        _swings.Clear();_poses.Clear();_soundCues.Clear();_feedback.Clear();_request=null;_kickRequest=null;_kick=null;_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
     }
 
     public void RequestPlayerAttack(Vector3 direction)
     {
         if(float.IsFinite(direction.LengthSquared())&&direction.LengthSquared()>.00001f)
             _request=Vector3.Normalize(direction);
+    }
+
+    public void RequestPlayerKick(int side)
+    {
+        if(side is 0 or 1)_kickRequest=side;
+    }
+
+    private EquippedGripAssessment? AssessGrip(CreatureEntity creature,EntityId? weapon) =>
+        weapon.HasValue?_grips.AssessEquipped(creature,items.GetItem):_grips.AssessUnarmed(creature);
+
+    private bool IsSwingValid(Swing swing)
+    {
+        if(swing.Attacker.IsDead||!swing.Attacker.IsActive)return false;
+        if(swing.WeaponId is { } id&&(swing.Attacker.MainHandItemId!=id||
+            items.GetItem(id) is not {LifecycleState:not ItemLifecycleState.Broken}))return false;
+        return GripAssessmentService.Matches(swing.Grip,AssessGrip(swing.Attacker,swing.WeaponId));
+    }
+
+    private static bool CanKick(CreatureEntity creature,int side)
+    {
+        var layout=CreatureRigLayout.Build(creature.BodyParts);
+        var detached=layout.GetDetachedPartIds();
+        return layout.Parts.Any(p=>p.Part.PartType==Physical.Components.BodyPartType.UpperLeg&&
+            p.PoseIndex==side&&!detached.Contains(p.Part.ComponentId));
     }
 
     public void Advance(GameSessionController controller,Character? player,
@@ -63,17 +91,30 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var body=controller.CurrentDigState;
         _playerCooldown=Math.Max(0,_playerCooldown-seconds);
         foreach(var pair in _swings.ToArray())
-            if(pair.Value.BodyId!=view.BodyId||pair.Value.Attacker.IsDead||!pair.Value.Attacker.IsActive)
+            if(pair.Value.BodyId!=view.BodyId||!IsSwingValid(pair.Value))
+            {
+                pair.Value.Timeline.Cancel();
+                if(pair.Value.Attacker is MonsterInstance invalid)invalid.SwingTimer=0;
                 _swings.Remove(pair.Key);
+            }
         if(player is {IsDead:false}&&body is not null&&view.BodyId is { } bodyId)
         {
             if(_request is { } aim&&_playerCooldown<=0&&!_swings.ContainsKey(player.Id))
                 BeginPlayer(player,bodyId,aim,controller.GetPlayerInjuryAttackSpeedMultiplier());
+            if(_kickRequest is { } side&&CanKick(player,side)&&_kick is null)
+                _kick=(player.Id,bodyId,side,0);
             foreach(var monster in attackers)
                 if(!_swings.ContainsKey(monster.Id)&&!monster.IsDead)
                     BeginMonster(monster,bodyId,view.Position,controller.Session.Config.SegmentSizeTiles);
         }
-        _request=null;
+        _request=null;_kickRequest=null;
+        if(_kick is { } kick)
+        {
+            if(player is null||player.IsDead||kick.Creature!=player.Id||kick.Body!=view.BodyId||
+                !CanKick(player,kick.Side)||kick.Elapsed+seconds>=LegKickClipFactory.DurationSeconds)
+                _kick=null;
+            else _kick=(kick.Creature,kick.Body,kick.Side,kick.Elapsed+seconds);
+        }
         var impacts=new List<Swing>();
         foreach(var swing in _swings.Values.OrderBy(s=>s.Attacker.Id.Value))
         {
@@ -81,12 +122,16 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             if(swing.Attacker is MonsterInstance m)m.SwingTimer=Math.Max(0,swing.Timeline.Duration-swing.Timeline.Elapsed);
         }
         var progress=player is not null&&_swings.TryGetValue(player.Id,out var action)?action.Timeline.Progress:(float?)null;
-        _poses.Advance(controller,player,seconds,progress);
+        var actionPoses=_swings.ToDictionary(p=>p.Key,p=>new PhysicalActionPose(
+            p.Value.Timeline.Progress,p.Value.Grip));
+        _poses.Advance(controller,player,seconds,progress,actionPoses,
+            _kick is { } activeKick?activeKick.Side:null,
+            _kick is { } kickPhase?kickPhase.Elapsed/LegKickClipFactory.DurationSeconds:null);
         if(body is not null&&player is not null)
         {
             var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
             foreach(var swing in impacts)
-                if(!swing.Attacker.IsDead&&swing.Attacker.IsActive)
+                if(IsSwingValid(swing))
                     Resolve(controller,player,body,world,view,swing,gameSeconds);
         }
         foreach(var id in _swings.Where(p=>p.Value.Timeline.IsComplete).Select(p=>p.Key).ToArray())
@@ -103,8 +148,12 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         {LastAction="Weapon is too heavy to handle.";return;}
         if(player.StaminaCurrent<SwingStaminaCost.Compute(player,stats,derived,definitions,CombatTuning.Default))
         {LastAction="Not enough stamina.";return;}
+        var grip=AssessGrip(player,weapon.ItemId);
+        if(grip is null){LastAction="No usable grip.";return;}
         _playerCooldown=_damage.ComputeSwingInterval(weapon,player)/Math.Max(.05f,injurySpeed);
-        _swings[player.Id]=new(player,bodyId,weapon.ItemId,aim,new(Math.Min(.25f,_playerCooldown)));
+        var timing=SwingClipFactory.Timing(grip.Style);
+        _swings[player.Id]=new(player,bodyId,weapon.ItemId,aim,
+            new(Math.Min(timing.Duration,_playerCooldown),timing.ImpactFraction),grip);
         LastAction="Swing";
         _soundCues.Add(new(GameSoundId.PlayerSwing));
     }
@@ -113,12 +162,16 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     {
         var delta=PhysicalSight.Difference(target,m.Position,size);
         if(delta.LengthSquared()<.00001f||m.StaminaCurrent<MonsterAI.AttackStaminaCost)return;
+        var weapon=m.MainHandItemId is { } id?items.GetItem(id):null;
+        var weaponId=weapon?.LifecycleState==ItemLifecycleState.Broken?null:weapon?.ItemId;
+        var grip=AssessGrip(m,weaponId);
+        if(weaponId.HasValue&&grip is null)return;
+        var timing=SwingClipFactory.Timing(grip?.Style??GripStyle.OneHandMedium);
         m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
         m.AttackCooldownRemaining=m.AttackCooldownDuration;
-        m.SwingDuration=m.SwingTimer=.25f;
-        var weapon=m.MainHandItemId is { } id?items.GetItem(id):null;
-        _swings[m.Id]=new(m,bodyId,weapon?.LifecycleState==ItemLifecycleState.Broken?null:weapon?.ItemId,
-            Vector3.Normalize(delta),new(.25f));
+        m.SwingDuration=m.SwingTimer=timing.Duration;
+        _swings[m.Id]=new(m,bodyId,weaponId,Vector3.Normalize(delta),
+            new(timing.Duration,timing.ImpactFraction),grip);
         _soundCues.Add(new(GameSoundId.MonsterSwing,m.Position));
     }
 
