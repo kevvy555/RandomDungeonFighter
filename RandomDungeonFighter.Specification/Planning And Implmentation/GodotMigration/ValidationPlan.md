@@ -87,3 +87,9 @@ Confirm Godot headless import/startup logs contain no script or resource loading
 | V17 | Windows export | Launch actual x64 export in isolated folder; offline definitions/sounds and new save/reload; repeat V01, V04, V05, V07, V12, V13, V15 at minimum. |
 
 Every scenario requires actual evidence and a pass/fail/blocker result on the candidate SHA. Failed scenarios route to the owning migration story or a linked stabilisation issue. Rebuild/retest affected paths after fixes, then repeat full regression on the final clean SHA. No merge before user acceptance. This preparation does not close S60 or authorise validation.
+
+
+## Final audit additions (not executed)
+- V03/V16: Start Game starts inside a supported primary-body room; Explore Planet starts at surface; compare same-seed geometry and LAN config entry choice. Do not assert old AABB layout equivalence without decision.
+- V07/V08/V14: wound impacts and .25s bleeding trail create body-local floor marks; unsupported cells do not float, floor excavation and blood/floor visibility hide marks, origin/segment movement does not create duplicates, renderer residency bounded.
+- V12/V15: death ends clock/input, terminal profile/items save succeeds before menu/normal exit; inject save failure and retry. Earlier world bytes stay intact, stale resume for dead/deleted profile rejected without changing character/items/clock. Verify different living profile still resumes. Forced termination during write remains a risk.
