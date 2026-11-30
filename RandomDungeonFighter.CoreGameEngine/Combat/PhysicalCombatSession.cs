@@ -186,8 +186,11 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var origin=monster?.Position??view.Position;
         var weapon=swing.WeaponId is { } id&&attacker.MainHandItemId==id?items.GetItem(id):null;
         if(swing.WeaponId.HasValue&&(weapon is null||weapon.LifecycleState==ItemLifecycleState.Broken))return;
-        var roll=_random.Next();
+        var roll=weapon is not null?_random.Next():0;
         var built=weapon is not null?_builder.Build(weapon,attacker,definitions,roll):null;
+        var injury=controller.GetInjuryModifiers(attacker);
+        if(weapon is not null&&built is not null&&attacker.Strength*injury.StrengthMultiplier/Math.Max(1e-9,built.DerivedStats.HandlingDemand)<definitions.Limits.MinHandlingRatioToInitiateAttack)
+        {if(monster is null)LastAction="Weapon is too heavy to handle.";return;}
         var reach=(float)(built?.DerivedStats.WeaponReachTiles??monster?.AttackRange??0);
         if(monster is not null)reach=Math.Min(reach,monster.AttackRange);
         if(!float.IsFinite(reach)||reach<=0)return;
@@ -211,7 +214,6 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             _soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));
             _feedback.Add(new("Miss!",PhysicalFeedbackKind.Miss,monster?.Position));return;
         }
-        var injury=controller.GetInjuryModifiers(attacker);
         if(!hit.Creature.IsDead&&_random.NextDouble()>Math.Clamp((HitChanceCalculator.Compute(attacker.Strength*injury.StrengthMultiplier,
             attacker.Dexterity,hit.Creature.Dexterity,attacker.BloodStrengthMultiplier,built?.DerivedStats.HandlingDemand??0)-hit.Part.AimedStrikePenalty)*injury.AccuracyMultiplier,.05,.95))
         {if(monster is null)LastAction="Miss";_soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));_feedback.Add(new("Miss!",PhysicalFeedbackKind.Miss,hit.Position));return;}
