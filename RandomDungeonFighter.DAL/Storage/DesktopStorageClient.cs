@@ -23,6 +23,8 @@ public sealed class DesktopStorageClient
     private readonly SemaphoreSlim _saveGameGate = new(1, 1);
     private readonly SemaphoreSlim _sessionSaveGate = new(1, 1);
     private readonly SemaphoreSlim _worldSaveGate = new(1, 1);
+    private readonly SemaphoreSlim _physicalSaveGate = new(1, 1);
+    private string PhysicalSavePath=>Path.Combine(_appDataPath,"savegame-physical.json");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -98,8 +100,7 @@ public sealed class DesktopStorageClient
         try
         {
             EnsureStorageDirectory();
-            await using var stream = File.Create(CharacterFilePath);
-            await JsonSerializer.SerializeAsync(stream, doc, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await WriteAtomicAsync(CharacterFilePath,doc,cancellationToken).ConfigureAwait(false);
             System.Diagnostics.Debug.WriteLine($"Characters saved to {CharacterFilePath}");
         }
         catch (Exception ex)
@@ -145,8 +146,7 @@ public sealed class DesktopStorageClient
         try
         {
             EnsureStorageDirectory();
-            await using var stream = File.Create(ItemsFilePath);
-            await JsonSerializer.SerializeAsync(stream, doc, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await WriteAtomicAsync(ItemsFilePath,doc,cancellationToken).ConfigureAwait(false);
             System.Diagnostics.Debug.WriteLine($"Items saved to {ItemsFilePath}");
         }
         catch (Exception ex)
@@ -290,8 +290,7 @@ public sealed class DesktopStorageClient
         try
         {
             EnsureStorageDirectory();
-            await using var stream = File.Create(SaveGameFilePath);
-            await JsonSerializer.SerializeAsync(stream, doc, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await WriteAtomicAsync(SaveGameFilePath,doc,cancellationToken).ConfigureAwait(false);
             System.Diagnostics.Debug.WriteLine($"Save game saved to {SaveGameFilePath}");
         }
         catch (Exception ex)
@@ -401,6 +400,39 @@ public sealed class DesktopStorageClient
         }
     }
 
+    public bool PhysicalSaveExists()=>File.Exists(PhysicalSavePath);
+
+    public async Task<PhysicalSaveDocument?> LoadPhysicalSaveAsync(CancellationToken token=default)
+    {
+        await _physicalSaveGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            if(!PhysicalSaveExists())return null;
+            await using var stream=File.OpenRead(PhysicalSavePath);
+            return await JsonSerializer.DeserializeAsync<PhysicalSaveDocument>(stream,JsonOptions,token).ConfigureAwait(false)
+                ??throw new InvalidDataException("Empty physical save.");
+        }
+        finally{_physicalSaveGate.Release();}
+    }
+
+    public async Task SavePhysicalAsync(PhysicalSaveDocument document,CancellationToken token=default)
+    {
+        await _physicalSaveGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            // Never replace an unreadable committed generation with a new one.
+            if(PhysicalSaveExists())
+            {
+                await using var previous=File.OpenRead(PhysicalSavePath);
+                var existing=await JsonSerializer.DeserializeAsync<PhysicalSaveDocument>(previous,JsonOptions,token).ConfigureAwait(false);
+                if(existing is null||existing.FormatVersion!=1||existing.GenerationId==Guid.Empty)
+                    throw new InvalidDataException("Existing physical save is invalid; preserved.");
+            }
+            await WriteAtomicAsync(PhysicalSavePath,document,token).ConfigureAwait(false);
+        }
+        finally{_physicalSaveGate.Release();}
+    }
+
     // ========== Atomic Write Helpers ==========
 
     /// <summary>
@@ -409,12 +441,21 @@ public sealed class DesktopStorageClient
     /// </summary>
     private static async Task WriteAtomicAsync<T>(string targetPath, T document, CancellationToken cancellationToken)
     {
-        string tempPath = targetPath + ".tmp";
-        await using (var stream = File.Create(tempPath))
+        string tempPath=targetPath+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
         {
-            await JsonSerializer.SerializeAsync(stream, document, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await using(var stream=new FileStream(tempPath,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                await JsonSerializer.SerializeAsync(stream,document,JsonOptions,cancellationToken).ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                stream.Flush(flushToDisk:true);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(tempPath,targetPath,overwrite:true);
         }
-
-        File.Move(tempPath, targetPath, overwrite: true);
+        finally
+        {
+            if(File.Exists(tempPath))File.Delete(tempPath);
+        }
     }
 }
