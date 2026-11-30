@@ -27,6 +27,15 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         return path.FindPath(Cell(m.Position),goal,Radius(m),true,blocked.Contains);
     }
 
+    internal void RecoverOverlap(MonsterInstance m,SpatialCoordinate player,float radius,double strength)
+    {
+        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
+        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged);
+        var before=m.Position;
+        m.Position=collision.RecoverMonster(m,player,radius,strength);
+        if(before.Segment!=m.Position.Segment)segmentChanged?.Invoke(before.Segment,m.Position.Segment);
+    }
+
     internal bool TryMove(MonsterInstance m,VoxelAddress next,SpatialCoordinate player,float playerRadius,float seconds)
     {
         var radius=Radius(m);
