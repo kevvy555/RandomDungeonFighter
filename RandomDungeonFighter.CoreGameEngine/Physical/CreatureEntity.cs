@@ -297,9 +297,27 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         ArgumentNullException.ThrowIfNull(part);
         if (IsDead || part.ObjectId.Value == Guid.Empty || OwnsItem(part.ObjectId) ||
             !TryHoldItem(part.ObjectId)) return false;
+        RegisterHeldBodyPart(part);
+        return true;
+    }
+
+    /// <summary>Restore a persisted payload without moving it to another hand or reviving a character.</summary>
+    public bool TryRestoreHeldBodyPart(HeldBodyPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        var detached = GetDetachedParts();
+        if (part.ObjectId.Value == Guid.Empty || OwnsItem(part.ObjectId) ||
+            !_bodyParts.Any(p => p.PartType == BodyPartType.Hand && !p.IsSevered &&
+                detached?.Contains(p.ComponentId) != true && p.HeldItemId == part.ObjectId))
+            return false;
+        RegisterHeldBodyPart(part);
+        return true;
+    }
+
+    private void RegisterHeldBodyPart(HeldBodyPart part)
+    {
         _heldBodyParts.Add(part.ObjectId, part);
         AddOwnedItem(part.ObjectId);
-        return true;
     }
 
     public bool TryTakeHeldBodyPart(EntityId id, out HeldBodyPart? part)
