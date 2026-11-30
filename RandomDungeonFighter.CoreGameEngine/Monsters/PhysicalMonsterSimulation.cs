@@ -14,7 +14,7 @@ public sealed class PhysicalMonsterSimulation
     private readonly Dictionary<EntityId,PhysicalFootstepCadence> _steps=new();
     private readonly List<PhysicalSoundCue> _soundCues=new();
     public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
-    {var result=_soundCues.ToArray();_soundCues.Clear();return result;}
+    {if(_soundCues.Count==0)return Array.Empty<PhysicalSoundCue>();var result=_soundCues.ToArray();_soundCues.Clear();return result;}
     private float _accumulator;
     private Random _rng=new(0);
 
