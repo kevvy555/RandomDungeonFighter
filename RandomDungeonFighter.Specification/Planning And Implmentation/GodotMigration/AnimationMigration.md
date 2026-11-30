@@ -9,3 +9,7 @@ Core now owns the shared anatomical hierarchy and original idle, walk, swing, le
 Native playback samples shared idle/walk clips via AnimationResolver from physical displacement speed (running uses faster playback), canonical facing and jump/ground state. Foot alignment is visual-only, preserving physics position. Monster swing playback samples authoritative swing phase rather than starting a second gameplay clock. It does not invoke damage. Wounds, severance and dead-creature presentation are mapped from authoritative state.
 
 Remaining: live physical monster spawn/AI integration, actual physical attack commands/timing, first-person weapon viewmodel, kick/block/mining action routes, detached limb entities and corpse cleanup. Fit anatomy to the existing collision envelope until collision work is complete. Exact per-foot IK, secondary-hand contact, and native visual parity remain unvalidated. No GLBs added.
+
+## Live walk tuning checkpoint (2026-11-30)
+
+S50: native sliders and reset feed instance-owned Core WalkTuning (reference speed 1–20, stride/bob 0–1). Actual phase and stride influence Core movement; physical rig snapshot supplies bob to both contact geometry and rendering. Extreme bob cannot collapse the physical scale to zero. Per-session ownership replaces global legacy tuning. Campaign and arena controls wired; native/runtime and multiplayer tuning behaviour unvalidated. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/42a2b51d702e453e3f52dc5e4fd887ad183924c7...40375e7fac30879bd808604c21e677fe064656d8).

@@ -53,3 +53,7 @@ S47 implementation complete pending validation: canonical overall weapon conditi
 
 ## Native LAN lobby/settings checkpoint
 S43 implementation complete pending validation: actual character/game/player lists, discovery, host/join/leave, configure/start, waiting/error and return routes; selected character retained across host configuration. Existing audio/display settings and truthful legacy inert difficulty/tooltips labels. Native remote player representation retains generic blue marker, using actual XYZ; no invented remote anatomy. Actual settings application, LAN workflow, layout, focus and playback (S40) remain validation work.
+
+## Live diagnostics checkpoint (2026-11-30)
+
+S50 progressed: native walk reference speed, stride and bob sliders/reset target the live Core frame in campaign and arena, not a preview-only state. Additional legacy diagnostic mappings (including layer/visibility and LOS displays) remain open. Native layout/focus and runtime verification deferred under D10. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/42a2b51d702e453e3f52dc5e4fd887ad183924c7...40375e7fac30879bd808604c21e677fe064656d8).
