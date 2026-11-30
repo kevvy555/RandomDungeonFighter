@@ -93,16 +93,17 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             return (false,"Item geometry unavailable");
         if(body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id||o.ObjectId==id.Value))
             return (false,"Item already exists in world");
+        if(!characters.TryGetItemLoad(item,out _,out var itemMass))return (false,"Invalid item contents or mass");
         if(!TryFindDropPosition(world,body,view.Position,direction,root.Width,root.Height,root.Depth,out var itemPosition))
             return (false,"No clear space to drop item");
         if(!characters.TryReleaseItemForDrop(id))
-            return (false,"Unequip the item or empty its container before dropping");
+            return (false,"Unequip the item or resolve invalid container ownership before dropping");
         body.PlacedObjects.Add(new PlacedObject
         {
             ObjectId=id.Value,LinkedItemId=id,Category=PlacedObjectCategory.Item,
             Location=view.Context==PhysicalMovementContext.Surface?PlacedLocationContext.Surface:PlacedLocationContext.Dungeon,
             PhysicalPosition=itemPosition,PhysicalWidth=root.Width,PhysicalHeight=root.Height,PhysicalDepth=root.Depth,
-            MaterialId=root.MaterialId,Mass=(float)item.Parts.Values.Sum(p=>p.Mass),DisplayName=item.Name,
+            MaterialId=root.MaterialId,Mass=(float)itemMass,DisplayName=item.Name,
             PhysicalLifecycleState=item.PhysicalLifecycleState,IsScrap=item.IsScrap,GameSecondsCreated=gameSeconds
         });
         return (true,"Dropped "+item.Name);
