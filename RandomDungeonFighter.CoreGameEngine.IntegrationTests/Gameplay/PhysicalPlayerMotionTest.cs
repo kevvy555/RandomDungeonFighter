@@ -171,4 +171,54 @@ public sealed class PhysicalPlayerMotionTest
         Assert.That(restored.Position,Is.EqualTo(player.Position));
         Assert.That(restored.Position,Is.Not.EqualTo(snapshot.Position));
     }
+
+    [Test]
+    public void ExplicitSurfaceTravelPreservesBodyAndEntityAndNeverEntersUnderground()
+    {
+        var (motion,body,region,player)=SurfaceTravelFixture();
+        var start=motion.Position;
+        Assert.That(motion.TryTravelToSurfaceEntry(new(region.Id,0)),Is.True);
+        Assert.That(motion.Position,Is.Not.EqualTo(start));
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
+        Assert.That(motion.BodyId,Is.EqualTo(region.Id));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8).X,Is.LessThan(0));
+    }
+
+    [Test]
+    public void SurfaceTravelRejectsWrongBodyMissingEntranceAndSpace()
+    {
+        var (motion,body,region,player)=SurfaceTravelFixture();
+        var start=motion.Position;
+        Assert.That(motion.TryTravelToSurfaceEntry(new(Guid.NewGuid(),0)),Is.False);
+        Assert.That(motion.TryTravelToSurfaceEntry(new(region.Id,99)),Is.False);
+        Assert.That(motion.Position,Is.EqualTo(start));
+        motion.AdjustVertical(12);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Space));
+        var inSpace=motion.Position;
+        Assert.That(motion.TryTravelToSurfaceEntry(new(region.Id,0)),Is.False);
+        Assert.That(motion.Position,Is.EqualTo(inSpace));
+    }
+
+    private static (PhysicalPlayerMotion Motion,CelestialBodyState Body,Region Region,PlaceholderEntity Player)
+        SurfaceTravelFixture()
+    {
+        const int size=8;
+        var shape=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,shape.BoundingBox,42,shape:shape);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=size};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
+        var body=new CelestialBodyState();
+        body.SetRoom(-13,0,0);
+        body.SetDungeonEntrance(0,-13,0,0);
+        body.AddSurfaceEntryPosition(Math.PI/2,Math.PI,-16,0,0,0);
+        var queries=new WorldVolumeQueries(size,a=>spatial.CreateVolume(a,id=>id==region.Id?body:null));
+        var start=new SpatialCoordinate(2,0,0,.5f,.5f,.5f);
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),
+            getBodyState:id=>id==region.Id?body:null);
+        return (motion,body,region,player);
+    }
 }
