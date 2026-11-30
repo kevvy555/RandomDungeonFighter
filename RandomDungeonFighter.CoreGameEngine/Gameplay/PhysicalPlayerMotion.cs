@@ -82,6 +82,32 @@ public sealed class PhysicalPlayerMotion
     public PhysicalMovementSnapshot Capture(float facing)=>new(Position,Context,BodyId,
         _velocity.X,_velocity.Y,_velocity.Z,facing,_grace);
 
+    /// <summary>Preserve the legacy, explicit same-body surface fast-travel
+    /// action. The destination is exterior clearance on the same canonical
+    /// body, never a projected level or an underground teleport.</summary>
+    public bool TryTravelToSurfaceEntry(PhysicalDungeonId target)
+    {
+        if(Context!=PhysicalMovementContext.Surface||BodyId!=target.BodyId||
+           CurrentSphere is not { } sphere||_getBodyState?.Invoke(target.BodyId) is not { } body||
+           PhysicalDungeonBrowser.ResolveEntrance(body,target.DungeonIndex,Size) is null)
+            return false;
+        var entry=body.SurfaceEntryPositions.First(e=>e.DungeonIndex==target.DungeonIndex);
+        if(!double.IsFinite(entry.Theta)||!double.IsFinite(entry.Phi))return false;
+        var normal=new Vector3((float)(Math.Sin(entry.Theta)*Math.Cos(entry.Phi)),
+            (float)(Math.Sin(entry.Theta)*Math.Sin(entry.Phi)),(float)Math.Cos(entry.Theta));
+        var radius=sphere.Radius*Size+Radius;
+        for(var i=0;i<=12;i++)
+        {
+            var candidate=AtRadius(sphere,normal,radius+i*.125);
+            if(KindAt(candidate)!=SegmentTileKind.Space||!_actorClearance.CanOccupy(candidate,Radius))continue;
+            _gravity.Reset();
+            _velocity=(0,0,0);
+            Commit(candidate);
+            return true;
+        }
+        return false;
+    }
+
     public void StepFlight(InputState input,double seconds,double speed)
     {
         if(Context!=PhysicalMovementContext.Space)throw new InvalidOperationException("Player is not in space.");
