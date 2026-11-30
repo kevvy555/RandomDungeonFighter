@@ -37,8 +37,9 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         if(_soundCues.Count==0)return Array.Empty<PhysicalSoundCue>();
         var result=_soundCues.ToArray();_soundCues.Clear();return result;
     }
+    private System.Numerics.Vector3? _pendingAttack;
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
-    { _interactionMessage=null;combat?.RequestPlayerAttack(direction); }
+    { _interactionMessage=null;_pendingAttack=direction; }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
     private readonly PhysicalWorldInteraction _interaction=new(characters);
     private string? _interactionMessage;
@@ -59,6 +60,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
         if (!controller.IsPlaying || clock.IsPaused || seconds == 0)
         {
+            _pendingAttack=null;
             clock.Update(0);
             return;
         }
@@ -98,6 +100,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         var body = controller.CurrentDigState;
         _lifecycle?.TickBleeding(body,character,seconds);
         var attackers=character is not null&&combat is not null?_monsters.Advance(controller,character,seconds):Array.Empty<MonsterInstance>();
+        if(_pendingAttack is { } attack)combat?.RequestPlayerAttack(attack);
+        _pendingAttack=null;
         combat?.Advance(controller,character,attackers,seconds,clock.TotalGameSeconds);
         if(combat is not null){_soundCues.AddRange(combat.DrainSoundCues());_feedback.AddRange(combat.DrainFeedback());}
         _soundCues.AddRange(_monsters.DrainSoundCues());
