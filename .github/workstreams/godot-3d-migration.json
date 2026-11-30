@@ -310,7 +310,8 @@
   "inProgressStories": [
     "S08",
     "S12",
-    "S60"
+    "S60",
+    "S59"
   ],
   "saveCompatibility": "new Godot saves only; existing legacy save conversion waived by user 2026-11-30"
 }
