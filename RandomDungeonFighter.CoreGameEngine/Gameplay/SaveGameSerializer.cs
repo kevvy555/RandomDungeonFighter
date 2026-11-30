@@ -975,6 +975,7 @@ public static class SaveGameSerializer
             MaterialId = rc.MaterialId.Value,
             Purity = rc.Purity,
             Yield = rc.Yield,
+            ProcessingState = rc.ProcessingState,
         };
     }
 
@@ -991,6 +992,7 @@ public static class SaveGameSerializer
             MaterialId = new DefinitionId(dto.MaterialId),
             Purity = dto.Purity,
             Yield = dto.Yield,
+            ProcessingState = dto.ProcessingState,
         };
     }
 
