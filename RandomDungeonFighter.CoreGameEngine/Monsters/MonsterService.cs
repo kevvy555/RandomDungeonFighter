@@ -1094,7 +1094,7 @@ public sealed class MonsterService
             if (dungeonIndex.HasValue)
             {
                 if (matches.Any() && layout.Doors.Any(d=>d.DungeonIndex==dungeonIndex.Value &&
-                    d.LevelIndex==depthLevel && d.AbsX==door.AbsX && d.AbsY==door.AbsY)) lockedDoors.Add(door);
+                    d.LevelIndex==depthLevel && DoorSwingCalculator.MatchesLayoutDoor(door,d))) lockedDoors.Add(door);
             }
             else if (layout.ResolveLevelIndex(door.AbsZ)==depthLevel) lockedDoors.Add(door);
         }
