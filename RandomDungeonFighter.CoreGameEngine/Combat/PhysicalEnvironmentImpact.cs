@@ -28,14 +28,14 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
         var hitDoor=door is { } d&&(voxel is null||d.Distance<voxel.Value.Distance);
         var targetDistance=hitDoor?door!.Value.Distance:voxel?.Distance??reach;
         var target=SpatialCoordinateMath.Translate(origin,world.SegmentSize,direction.X*targetDistance,direction.Y*targetDistance,direction.Z*targetDistance);
-        if(PhysicalCorpseStacks.BlocksRay(body,origin,target,world.SegmentSize)){sound=GameSoundId.WeaponMiss;return "Corpse stack blocks impact";}
-        if(!hitDoor&&voxel is null)
+        var stackBlocked=PhysicalCorpseStacks.BlocksRay(body,origin,target,world.SegmentSize);
+        if(stackBlocked||!hitDoor&&voxel is null)
         {
             var cost=SwingStaminaCost.Compute(player,derived.ComputeItem(weapon,player,definitions),derived,definitions,CombatTuning.Default);
             if(player.StaminaCurrent<cost)return "Not enough stamina.";
             player.StaminaCurrent-=cost;
             sound=GameSoundId.WeaponMiss;
-            return "Miss";
+            return stackBlocked?"Corpse stack blocks impact":"Miss";
         }
         if(controller.Session.IsArena)
         {
