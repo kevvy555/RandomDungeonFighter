@@ -663,7 +663,11 @@ public sealed class GameSession
             session.DungeonScenarios[index] = scenario;
 
         if (config.StartInPhysicalDungeon)
-            session.LastControllerSnapshot = PhysicalDungeonStart.CreateSnapshot(session, allBodies[0].Id);
+        {
+            var initial = PhysicalDungeonStart.CreateSnapshot(session, allBodies[0].Id);
+            session.World.Player.Position = initial.Physical!.Position;
+            session.LastControllerSnapshot = initial;
+        }
 
         return session;
     }
