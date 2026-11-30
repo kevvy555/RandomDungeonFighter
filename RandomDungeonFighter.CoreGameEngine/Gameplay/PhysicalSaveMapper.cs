@@ -33,7 +33,8 @@ public static class PhysicalSaveMapper
     public static (GameSession Session,Character Character,IReadOnlyList<ItemInstance> Items) Restore(PhysicalSaveDocument doc)
     {
         ArgumentNullException.ThrowIfNull(doc);
-        if(doc.FormatVersion!=1||doc.GenerationId==Guid.Empty||doc.Session.PhysicalMovement is null||
+        if(doc.FormatVersion!=1||doc.GenerationId==Guid.Empty||doc.Session?.PhysicalMovement is null||
+            doc.World is null||doc.Character is null||doc.Items?.Items is null||
             !double.IsFinite(doc.Session.TotalGameSeconds)||doc.Session.TotalGameSeconds<0)
             throw new InvalidDataException("Invalid physical save generation.");
         var session=SaveGameSerializer.FromDocuments(doc.Session,doc.World);
