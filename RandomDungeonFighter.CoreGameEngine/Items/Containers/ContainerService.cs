@@ -106,6 +106,20 @@ public sealed class ContainerService
         return true;
     }
 
+    /// <summary>Detach an owned nested item, or succeed if it is not contained anywhere.
+    /// Reject inaccessible or inconsistent references before equipment state is changed.</summary>
+    public bool TryExtractForEquipment(CreatureEntity creature,ItemInstance item)
+    {
+        var parents=_itemStorage.GetAll().Where(i=>i.Parts.Values.Any(p=>p.Compartment?.Contents.Contains(item.ItemId)==true)).ToArray();
+        if(parents.Length==0)return true;
+        if(parents.Length!=1||parents[0].OwnerCharacterId!=creature.Id)return false;
+        var path=FindCarriedContainerPath(creature,item.ItemId);
+        if(path is null||path.Any(e=>e.Item.OwnerCharacterId!=creature.Id)||
+            path[^1].Item.ItemId!=parents[0].ItemId||
+            path[^1].Compartment.Contents.Count(id=>id==item.ItemId)!=1)return false;
+        return TryDetachFromCarriedCompartment(creature,item);
+    }
+
     private List<(ItemInstance Item,Compartment Compartment)>? FindCarriedContainerPath(CreatureEntity creature,EntityId target)
     {
         foreach(var root in CarriedCompartments(creature).Select(x=>x.Item).DistinctBy(x=>x.ItemId))
