@@ -23,6 +23,8 @@ public sealed class PhysicalPlayerMotion
     private (double X,double Y,double Z) _velocity;
     private double _grace;
     private readonly GroundGravity _gravity = new();
+    private DoorInstance? _pushedDoor;
+    private DoorManager? _pushedDoors;
     private const double LaunchAltitude=10;
     private const double ReentryDistanceSegments=.3;
     private const double LaunchGrace=2;
@@ -134,11 +136,12 @@ public sealed class PhysicalPlayerMotion
     {
         if(Context==PhysicalMovementContext.Space)throw new InvalidOperationException("Player is in space.");
         if(!float.IsFinite(distance)||distance<0)throw new ArgumentOutOfRangeException(nameof(distance));
-        if(distance==0)return;
+        if(distance==0){ReleaseDoorPush();return;}
         var direction=CharacterMovement.ResolveFacingDirection(input,facing);
-        if(direction==Vector2.Zero)return;
+        if(direction==Vector2.Zero){ReleaseDoorPush();return;}
         if(Context==PhysicalMovementContext.Surface)
         {
+            ReleaseDoorPush();
             MoveSurface(direction,distance);
             return;
         }
@@ -147,15 +150,40 @@ public sealed class PhysicalPlayerMotion
             p=>KindAt(p)==SegmentTileKind.Space));
         UpdateGroundContext();
         if(Context!=PhysicalMovementContext.Underground||BodyId is not { } id||
-           _getBodyState?.Invoke(id) is not { } body)return;
+           _getBodyState?.Invoke(id) is not { } body){ReleaseDoorPush();return;}
         var (x,y,z)=SpatialCoordinateMath.RelativeTo(Position,start,Size);
         var remaining=distance-(float)Math.Sqrt(x*x+y*y+z*z);
-        if(remaining<=.0001f)return;
+        if(remaining<=.0001f){ReleaseDoorPush();return;}
+        var doors=new PhysicalDoorMotion(_queries,body);
+        var contact=doors.FindPushContact(Position,direction,remaining,Radius);
+        if(contact!=_pushedDoor)ReleaseDoorPush();
+        if(contact is not null&&doors.TryPush(contact,Position,Radius,remaining))
+        {
+            _pushedDoor=contact;_pushedDoors=body.Doors;
+            Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*remaining,Radius,_strength(),
+                p=>KindAt(p)==SegmentTileKind.Space));
+            UpdateGroundContext();
+            return;
+        }
         var stairPosition=_stairs.Advance(Position,direction,remaining,Radius,body);
         if(stairPosition==Position)return;
         _gravity.Reset();
         Commit(stairPosition);
         UpdateGroundContext();
+    }
+
+    private void ReleaseDoorPush()
+    {
+        if(_pushedDoor is { IsAlive:true,IsClickOpening:false,State:DoorState.Opening } door)
+            _pushedDoors?.CloseDoor(door.DoorId);
+        _pushedDoor=null;_pushedDoors=null;
+    }
+
+    public void AdvanceDoorMotion(float seconds)
+    {
+        if(BodyId is { } id&&_getBodyState?.Invoke(id) is { } body)
+            new PhysicalDoorMotion(_queries,body).Advance(seconds,Position,Radius);
+        else ReleaseDoorPush();
     }
 
     public void AdjustVertical(double tiles)
@@ -168,6 +196,7 @@ public sealed class PhysicalPlayerMotion
             return;
         }
 
+        ReleaseDoorPush();
         _gravity.Reset();
         var sphere=CurrentSphere??throw new InvalidOperationException("Missing body for ground movement.");
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
