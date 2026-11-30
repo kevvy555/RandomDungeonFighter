@@ -67,7 +67,7 @@ public sealed class CombatService
         SpeciesDefinition? speciesDefinition = null,
         EntityId? attackerWeaponId = null,
         EntityId? contactPartId = null,
-        Action<DamageReport>? observeResult = null)
+        Action<DamageReport>? observeResult = null,Random? randomOverride=null)
     {
         var damage = target.Attack.ToDamagePacket(source.AttackerId);
 
@@ -82,7 +82,7 @@ public sealed class CombatService
             : PipelineStepConfig.CombatDefault;
 
         // Run pure calculation pipeline
-        var report = _pipeline.ResolveDamage(target.Target, damage, config, _rng);
+        var report = _pipeline.ResolveDamage(target.Target, damage, config, randomOverride??_rng);
 
         try
         {
