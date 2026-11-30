@@ -18,7 +18,7 @@ public readonly record struct PhysicalDoorPanel(SpatialCoordinate Hinge,double D
         // Closed panel covers exactly the registered doorway tiles, including
         // even widths. The hinge stays fixed when the opening side changes.
         var positive=door.HingeSide==DoorHingeSide.Left||
-            door.HingeSide!=DoorHingeSide.Right&&door.FaceDirection is CardinalDirection.North or CardinalDirection.East;
+            door.HingeSide!=DoorHingeSide.Right&&(door.FaceDirection is CardinalDirection.North or CardinalDirection.East);
         var dx=horizontal?(positive?1: -1):0;
         var dy=horizontal?0:(positive?1: -1);
         var low=-(door.Width/2);
