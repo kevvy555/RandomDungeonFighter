@@ -54,10 +54,10 @@ public sealed class ItemStorageService
     /// Retain current items owned by unrelated character profiles.</summary>
     public void RestorePhysicalItems(IEnumerable<ItemInstance> snapshot,IReadOnlySet<EntityId> unrelatedProfiles)
     {
-        var restored=snapshot.ToDictionary(i=>i.ItemId);
+        var restored=snapshot.Where(i=>i.OwnerCharacterId is not { } owner||!unrelatedProfiles.Contains(owner)).ToDictionary(i=>i.ItemId);
         foreach(var existing in _items.Values)
-            if(existing.OwnerCharacterId is { } owner&&unrelatedProfiles.Contains(owner))
-                restored[existing.ItemId]=existing;
+            if(existing.OwnerCharacterId is { } owner&&unrelatedProfiles.Contains(owner)&&!restored.TryAdd(existing.ItemId,existing))
+                throw new InvalidDataException("Saved item conflicts with another character profile.");
         _items.Clear();
         foreach(var entry in restored)_items.Add(entry.Key,entry.Value);
         _loaded=true;
