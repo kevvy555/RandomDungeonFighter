@@ -177,13 +177,17 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         foreach (var actor in state.Monsters.Where(m=>m!=moving&&Living(m)))
         {
             var position = staged.GetValueOrDefault(actor, actor.Position);
-            if (Overlaps(player, radius, position, Radius(actor))) return false;
+            if (Overlaps(player, radius, position, Radius(actor))||
+                SweptConflict(start,player,radius,actor.Position,position,Radius(actor)))return false;
             if (!staged.ContainsKey(actor)) continue;
             foreach (var other in state.Monsters.Where(m => m != moving && m != actor && Living(m)))
-                if (Overlaps(position, Radius(actor), staged.GetValueOrDefault(other, other.Position), Radius(other)))
-                    return false;
+                if (Overlaps(position, Radius(actor), staged.GetValueOrDefault(other, other.Position), Radius(other))||
+                    SweptConflict(actor.Position,position,Radius(actor),other.Position,
+                        staged.GetValueOrDefault(other,other.Position),Radius(other)))return false;
+            if(fixedPlayer is { } fp&&SweptConflict(actor.Position,position,Radius(actor),fp,fp,playerRadius))return false;
         }
-        if(moving is not null&&HasGroundSupport(start,radius)&&!HasGroundSupport(player,radius))return false;
+        if(moving is not null&&(HasGroundSupport(start,radius)&&!HasGroundSupport(player,radius)||
+            fixedPlayer is { } fixedPosition&&SweptConflict(start,player,radius,fixedPosition,fixedPosition,playerRadius)))return false;
         foreach (var (actor, position) in staged)
         {
             var previous = actor.Position.Segment;
@@ -192,6 +196,23 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         }
         accepted = player;
         return true;
+    }
+
+    /// <summary>Check relative motion of the committed positions, not the
+    /// provisional penetration used to calculate the push.</summary>
+    private bool SweptConflict(SpatialCoordinate a0,SpatialCoordinate a1,float ar,
+        SpatialCoordinate b0,SpatialCoordinate b1,float br)
+    {
+        var initial=Difference(a0,b0);
+        var final=Difference(a1,b1);
+        var delta=final-initial;
+        var limit=(ar+br)*(ar+br)-1e-7f;
+        if(initial.LengthSquared()<limit)
+            return Vector3.Dot(initial,delta)<-1e-7f||final.LengthSquared()<limit;
+        var length=delta.LengthSquared();
+        if(length<1e-12f)return false;
+        var t=Math.Clamp(-Vector3.Dot(initial,delta)/length,0,1);
+        return (initial+delta*t).LengthSquared()<limit;
     }
 
     private bool HasGroundSupport(SpatialCoordinate p,float radius)=>
