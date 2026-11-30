@@ -73,17 +73,20 @@ public sealed class InventoryScreen
         right.AddChild(GameControls.Scroll(_details));
         _equip = GameControls.ActionButton("Equip in main hand", Equip);
         _release = GameControls.ActionButton("Unequip main hand", Release);
-        right.AddChild(_equip);
-        right.AddChild(_release);
+        var handActions=new HBoxContainer();right.AddChild(handActions);
+        handActions.AddChild(_equip);
+        handActions.AddChild(_release);
         _drop = GameControls.ActionButton("Drop selected object", Drop);
         right.AddChild(_drop);
         right.AddChild(GameControls.Text("Wear equipment",18));
-        right.AddChild(_wearPart);
-        right.AddChild(_wearBody);
+        var wearSelectors=new HBoxContainer();right.AddChild(wearSelectors);
+        _wearPart.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;
+        _wearBody.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;
+        wearSelectors.AddChild(_wearPart);wearSelectors.AddChild(_wearBody);
         _wear=GameControls.ActionButton("Wear selected component",Wear);
         _unwear=GameControls.ActionButton("Remove worn item",Unwear);
-        right.AddChild(_wear);
-        right.AddChild(_unwear);
+        var wearActions=new HBoxContainer();right.AddChild(wearActions);
+        wearActions.AddChild(_wear);wearActions.AddChild(_unwear);
         _map=GameControls.ActionButton("Map component to body part",MapComponent);
         _applyMapping=GameControls.ActionButton("Wear mapped item",ApplyMapping);
         _unwearAll=GameControls.ActionButton("Remove whole worn item",UnwearAll);
@@ -192,7 +195,8 @@ public sealed class InventoryScreen
     {
         _details.AddChild(GameControls.Text(ItemName(item), 24, GameTheme.Gold));
         _details.AddChild(GameControls.Text($"Condition: {item.PhysicalLifecycleState}"));
-        _details.AddChild(GameControls.Text($"Parts: {item.Parts.Count} | Mass: {item.Parts.Values.Sum(p => p.Mass):F2} kg"));
+        var massText=_characters.TryGetItemLoad(item,out var volume,out var mass)?$"{mass:F2} kg | {volume:F2} L":"Unavailable";
+        _details.AddChild(GameControls.Text($"Parts: {item.Parts.Count} | Loaded mass / volume: {massText}"));
         if(item.ArmourCoverage is { } coverage)
             foreach(var c in coverage.Where(c=>item.Parts.ContainsKey(c.ItemPartId)))
                 _details.AddChild(GameControls.Text($"Armour: {c.CoveragePercent:P0} coverage | {c.Durability:F2}/{c.MaxDurability:F2} durability"));
