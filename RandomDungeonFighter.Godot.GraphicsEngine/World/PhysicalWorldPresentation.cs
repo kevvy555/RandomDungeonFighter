@@ -28,6 +28,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly Camera3D _camera;
     private readonly AudioListener3D _listener=new();
     private readonly OmniLight3D _dungeonLight;
+    private readonly Godot.Environment _environment;
     private readonly DirectionalLight3D _sun;
     private readonly MeshInstance3D _stars;
     private bool _disposed;
@@ -56,7 +57,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         Root.AddChild(_camera);
         Root.AddChild(_listener);
         _listener.TreeEntered+=()=>_listener.CallDeferred("make_current");
-        var environment = new Godot.Environment
+        _environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
             BackgroundColor = Colors.Black,
@@ -64,7 +65,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
             AmbientLightColor = new Color(.65f,.7f,.8f),
             AmbientLightEnergy = .22f
         };
-        Root.AddChild(new WorldEnvironment { Environment = environment });
+        Root.AddChild(new WorldEnvironment { Environment = _environment });
         _sun = new DirectionalLight3D { RotationDegrees = new Vector3(-45,-35,0), LightEnergy = 1.1f, ShadowEnabled = true };
         Root.AddChild(_sun);
         _dungeonLight = new OmniLight3D { LightEnergy = 1.5f, OmniRange = 8, ShadowEnabled = true };
@@ -122,7 +123,10 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _stars.Visible = player.Context != PhysicalMovementContext.Underground;
         _sun.Visible = player.Context != PhysicalMovementContext.Underground;
         _dungeonLight.Visible = player.Context == PhysicalMovementContext.Underground;
-        _dungeonLight.Position = pose.Position;
+        // Keep the source in the occupied physical cell, independent of debug camera offsets.
+        _dungeonLight.Position = mapper.ToRender(player.Position);
+        _dungeonLight.OmniRange=8*mapper.UnitsPerTile;
+        _environment.AmbientLightEnergy=player.Context==PhysicalMovementContext.Underground?.025f:.22f;
     }
 
     public void Dispose()
