@@ -68,7 +68,7 @@ public sealed class PhysicalEnvironmentImpactTest
             }
             else
             {
-                Assert.That(body.ResourceChunks.Count,Is.EqualTo(1));
+                Assert.That(body.ResourceChunks.Count,Is.EqualTo(1),$"Action result: {physical.LastAction}");
                 Assert.That(body.ResourceChunks[0].MaterialId,Is.EqualTo(new DefinitionId("mat_iron")));
                 Assert.That(player.StaminaCurrent,Is.LessThan(stamina));
                 Assert.That(body.ResourceChunks[0].Mass,Is.GreaterThan(0));
