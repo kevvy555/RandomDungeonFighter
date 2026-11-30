@@ -44,7 +44,8 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             nearest=distance;best=target;
         }
         if(best is not null)return best.Interact();
-        if(door is { } panel&&panel.Distance<=doorLimit)
+        if(door is { } panel&&panel.Distance<=doorLimit&&!PhysicalCorpseStacks.BlocksRay(body,view.Position,
+            SpatialCoordinateMath.Translate(view.Position,world.SegmentSize,direction.X*panel.Distance,direction.Y*panel.Distance,direction.Z*panel.Distance),world.SegmentSize))
         {
             var leaf=panel.Door;
             if(leaf.IsLocked)
@@ -177,7 +178,8 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         if(distance>reach||delta.LengthSquared()>(reach+radius)*(reach+radius))return false;
         var contact=SpatialCoordinateMath.Translate(origin,world.SegmentSize,
             direction.X*distance,direction.Y*distance,direction.Z*distance);
-        return PhysicalSight.IsClear(world,body.Doors,origin,contact);
+        return PhysicalSight.IsClear(world,body.Doors,origin,contact)&&
+            !PhysicalCorpseStacks.BlocksRay(body,origin,contact,world.SegmentSize,VoxelAddress.FromPosition(position,world.SegmentSize));
     }
 
     private IEnumerable<Target> Targets(CelestialBodyState body)
