@@ -77,6 +77,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         ArgumentNullException.ThrowIfNull(session);
         if(ReferenceEquals(_session,session))return;
 
+        if(_session is not null)ClearPendingActions();
         _session = session;
         _maintenance = new DungeonFrameMaintenance();
         _monsters=new();combat?.Reset(session.Config.Seed);_interactionMessage=null;

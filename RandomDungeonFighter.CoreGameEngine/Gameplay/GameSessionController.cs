@@ -196,6 +196,7 @@ public sealed class GameSessionController
     {
         get
         {
+            if(_physicalMotion is { } motion)return motion.IsAtDungeonEntrance;
             if (!_undergroundMode) return false;
             var map = World.Map;
             var px = (int)MathF.Floor(World.Player.X);

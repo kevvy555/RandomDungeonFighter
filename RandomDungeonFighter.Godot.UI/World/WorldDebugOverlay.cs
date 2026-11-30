@@ -28,7 +28,7 @@ public sealed class WorldDebugOverlay
     private readonly Label _layer=GameControls.Text("Z +0",14);
     private int _offset;
     private bool _showClearance;
-    private readonly Label _clearance=GameControls.Text("",14);
+    private readonly Label _clearance=GameControls.Text("",14),_cell=GameControls.Text("",14);
     private double _elapsed;
     private EntityId? _selected;
 
@@ -48,9 +48,10 @@ public sealed class WorldDebugOverlay
         sliceButtons.AddChild(GameControls.ActionButton("Z +",()=>Adjust(1)));
         sliceButtons.AddChild(GameControls.ActionButton("Reset",()=>{_offset=0;Adjust(0);}));
         layout.AddChild(_slice);_slice.Visible=false;
+        layout.AddChild(_cell);_cell.Visible=false;
         layout.AddChild(_clearance);_clearance.Visible=false;
         _slice.AddThemeFontOverride("font",new SystemFont{FontNames=new[]{"Consolas","Courier New","monospace"}});
-        _showSlice.Toggled+=v=>{_slice.Visible=v;_elapsed=1;};
+        _showSlice.Toggled+=v=>{_slice.Visible=v;_cell.Visible=v;_elapsed=1;};
         layout.AddChild(GameControls.Text("Live anatomical pose",16,GameTheme.Gold));layout.AddChild(_limbs);layout.AddChild(_joint);
         _limbs.ItemSelected+=i=>{if(i>=0&&i<_ids.Count)_selected=_ids[(int)i];_elapsed=1;};
         var filters=new HBoxContainer();layout.AddChild(filters);
@@ -111,7 +112,7 @@ public sealed class WorldDebugOverlay
     }
 
     public void Update(PhysicalPlayerView view,SpatialVolumeStream stream,float fov,PhysicalRigSnapshot? rig,
-        bool grounded,double speed,double seconds)
+        bool grounded,double speed,double seconds,CelestialBodyState? body=null)
     {
         if(!Root.Visible)return;
         var p=view.Position;var v=view.SpaceVelocityTilesPerSecond;
@@ -125,12 +126,20 @@ public sealed class WorldDebugOverlay
         {
             var addresses=stream.ResidentAddresses.ToHashSet();
             var volumes=new Dictionary<SegmentAddress,ISegmentVolume>();
-            _slice.Text=PhysicalVoxelInspection.Read(p,stream.Queries.SegmentSize,_offset,5,address=>
+            ISegmentVolume? Resident(SegmentAddress address)
             {
                 if(!addresses.Contains(address))return null;
                 if(!volumes.TryGetValue(address,out var volume))volumes[address]=volume=stream.GetVolume(address);
                 return volume;
-            })+"# rock | . open | space | ? nonresident";
+            }
+            var size=stream.Queries.SegmentSize;
+            _slice.Text=PhysicalVoxelInspection.Read(p,size,_offset,5,Resident)+"# rock | . open | space | ? nonresident";
+            var cell=VoxelAddress.FromPosition(p,size).Offset(0,0,_offset,size);
+            var info=PhysicalVoxelInspection.ReadCell(cell,size,Resident,body);
+            _cell.Text=info is null?"Center cell: nonresident":
+                $"Center cell {info.Cell.ToAbsolute(size)} | {info.Type}\nMaterial {info.Material?.Value??"None"} | Structure {info.StructureId?.ToString()??"None"}\n"+
+                $"Direction {info.Direction?.ToString()??"None"} | Marker {info.Marker?.ToString()??"None"}\n"+
+                (info.PartialDamage is { } damage?$"Partial durability {damage.Remaining:F1}/{damage.Maximum:F1}":"No recorded partial damage");
         }
         if(_showClearance)
             _clearance.Text=$"Terrain clearance radius: {PhysicalVoxelInspection.ClearanceRadius(stream.Queries,p):F2} tiles (cap 3)";

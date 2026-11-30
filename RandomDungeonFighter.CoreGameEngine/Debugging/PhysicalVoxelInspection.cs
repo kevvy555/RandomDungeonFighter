@@ -1,11 +1,40 @@
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Debugging;
 
 /// <summary>Read-only horizontal slice of resident physical voxels. No generation,
 /// residency acquisition, movement or simulation state changes.</summary>
+public sealed record PhysicalCellInspection(VoxelAddress Cell,SegmentTileKind Kind,VoxelTileType Type,
+    DefinitionId? Material,int? StructureId,byte? Direction,byte? Marker,VoxelDamageState? PartialDamage);
+
 public static class PhysicalVoxelInspection
 {
+    public static PhysicalCellInspection? ReadCell(VoxelAddress cell,int size,
+        Func<SegmentAddress,ISegmentVolume?> resident,CelestialBodyState? body)
+    {
+        var volume=resident(cell.Segment);
+        if(volume is null)return null;
+        if(volume.Address!=cell.Segment||volume.Size!=size)
+            throw new InvalidOperationException("Mismatched diagnostic volume.");
+        var (x,y,z)=cell.ToAbsolute(size);
+        var kind=volume.GetKind(cell.X,cell.Y,cell.Z);
+        var type=volume.GetTileType(cell.X,cell.Y,cell.Z);
+        var material=volume.GetSolidMaterial(cell.X,cell.Y,cell.Z);
+        int? structure=null;byte? direction=null,marker=null;VoxelDamageState? damage=null;
+        if(body is not null&&kind==SegmentTileKind.Open&&body.IsDug(x,y,z))
+        {
+            material=body.GetMaterialId(x,y,z);
+            var id=body.GetStructureId(x,y,z);
+            if(id>=0)structure=id;
+            var d=body.GetDirection(x,y,z);if(d!=255)direction=d;
+            var m=body.GetMarker(x,y,z);if(m!=0)marker=m;
+        }
+        if(body is not null&&kind==SegmentTileKind.Rock&&body.Geometry.PartialDamage.TryGetValue((x,y,z),out var partial))
+            damage=partial;
+        return new(cell,kind,type,material,structure,direction,marker,damage);
+    }
+
     /// <summary>Largest centered terrain-clearance cube radius, using the actual
     /// movement terrain query. Bounded diagnostic, not a planar distance field.</summary>
     public static double ClearanceRadius(WorldVolumeQueries world,SpatialCoordinate position)

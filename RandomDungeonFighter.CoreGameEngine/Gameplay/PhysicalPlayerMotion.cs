@@ -81,6 +81,8 @@ public sealed class PhysicalPlayerMotion
 
     public PhysicalPathfinder Navigation { get; }
     public SpatialCoordinate Position=>_player.Position;
+    public bool IsAtDungeonEntrance=>Context==PhysicalMovementContext.Underground&&
+        _queries.GetTileType(VoxelAddress.FromPosition(Position,Size))==VoxelTileType.JunctionEntrance;
     public PhysicalMovementContext Context {get;private set;}
     public Guid? BodyId {get;private set;}
     public SphereRegionShape? CurrentSphere => _bodies.FirstOrDefault(b=>b.Region.Id==BodyId).Sphere;

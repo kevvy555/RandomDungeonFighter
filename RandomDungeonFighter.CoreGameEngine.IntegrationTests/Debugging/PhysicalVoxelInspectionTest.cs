@@ -41,6 +41,27 @@ public sealed class PhysicalVoxelInspectionTest
     }
 
     [Test]
+    public void CellDetailsReadActualAnnotationsAndPartialDamageWithoutAcquiringVolumes()
+    {
+        const int size=8;
+        var body=new CelestialBodyState();
+        body.SetStairs(-1,1,2);body.SetStructureId(-1,1,2,12);body.SetDirection(-1,1,2,1);
+        body.SetMarker(-1,1,2,2);body.Geometry.SetPartialDamage(-1,1,3,new VoxelDamageState(4,10));
+        var shape=new SphereRegionShape(0,0,0,4);
+        ISegmentVolume Volume(SegmentAddress a)=>new CelestialSegmentVolume(a,size,shape,body);
+        var stairs=VoxelAddress.FromAbsolute(-1,1,2,size);
+        var rock=stairs.Offset(0,0,1,size);
+        var cell=PhysicalVoxelInspection.ReadCell(stairs,size,Volume,body)!;
+        Assert.That(cell.Type,Is.EqualTo(VoxelTileType.Stairs));
+        Assert.That(cell.StructureId,Is.EqualTo(12));Assert.That(cell.Direction,Is.EqualTo(1));
+        Assert.That(cell.Marker,Is.EqualTo(2));Assert.That(cell.PartialDamage,Is.Null);
+        Assert.That(PhysicalVoxelInspection.ReadCell(rock,size,Volume,body)!.PartialDamage,
+            Is.EqualTo(new VoxelDamageState(4,10)));
+        Assert.That(PhysicalVoxelInspection.ReadCell(rock,size,_=>null,body),Is.Null);
+        Assert.That(body.DugCount,Is.EqualTo(1));
+    }
+
+    [Test]
     public void OversizedSliceRequestsAreRejectedBeforeAccess()
     {
         var player=new SpatialCoordinate(SegmentAddress.Origin,new LocalPosition(.5f,.5f,.5f));

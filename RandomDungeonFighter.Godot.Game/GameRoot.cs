@@ -214,7 +214,7 @@ public partial class GameRoot : Node
                 var diagnosticCharacter=Services.Characters.CurrentCharacter;
                 _worldDiagnostics?.Update(physical.Player,physical.Stream,_physicalPresentation.CameraControls.FieldOfView,
                     diagnosticCharacter is null?null:Services.PhysicalFrame?.GetPose(diagnosticCharacter.Id),
-                    motion?.IsPhysicalGrounded??false,motion?.EffectiveSpeedTilesPerSecond??0,delta);
+                    motion?.IsPhysicalGrounded??false,motion?.EffectiveSpeedTilesPerSecond??0,delta,motion?.CurrentDigState);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
                 _hud?.Refresh(character, physical.Player, weapon, motion?.SpeedTilesPerSecond,Services.PhysicalFrame?.LastAction);
@@ -760,7 +760,7 @@ public partial class GameRoot : Node
         RefreshFeedback(run.Frame,physical,seconds);
         if(_worldDiagnostics?.LimbPreviewActive==true)_limbPreview?.Refresh(seconds);
         _worldDiagnostics?.Update(physical.Player,physical.Stream,_physicalPresentation!.CameraControls.FieldOfView,
-            run.Frame.GetPose(run.Player.Id),controller.IsPhysicalGrounded,controller.EffectiveSpeedTilesPerSecond,delta);
+            run.Frame.GetPose(run.Player.Id),controller.IsPhysicalGrounded,controller.EffectiveSpeedTilesPerSecond,delta,controller.CurrentDigState);
         var weapon=run.Player.MainHandItemId is { } id?run.Items.GetItem(id):null;
         _arenaScreen?.Hud.Refresh(run.Player,physical.Player,weapon,controller.SpeedTilesPerSecond,run.Frame.LastAction);
         _arenaScreen?.Refresh(run.Fight.Outcome,controller.CurrentDigState?.Monsters.Count(m=>!m.IsDead)??0,

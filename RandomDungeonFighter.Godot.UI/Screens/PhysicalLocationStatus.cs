@@ -31,7 +31,12 @@ public static class PhysicalLocationStatus
             var lon=Math.Atan2(closest.Y,closest.X)*180/Math.PI;
             return $"{closest.Region.Name}\nLat {lat:F1} | Lon {lon:F1}\nAltitude {closest.Altitude:F2} tiles\nSpeed {speed:F1} tiles/s";
         }
-        var dug=session.GetDigState(closest.Region.Id)?.DugCount??0;
-        return $"{closest.Region.Name}\nDepth {Math.Max(0,-closest.Altitude):F1} tiles | Dug {dug}\nSpeed {speed:F1} tiles/s | {(grounded?"Grounded":"Unsupported")}";
+        var bodyState=session.GetDigState(closest.Region.Id);
+        var dug=bodyState?.DugCount??0;
+        var cell=VoxelAddress.FromPosition(view.Position,size);
+        var (cx,cy,cz)=cell.ToAbsolute(size);
+        var atEntrance=bodyState is not null&&VoxelTypeClassifier.Classify(bodyState,cx,cy,cz)==VoxelTileType.JunctionEntrance;
+        return $"{closest.Region.Name}\nDepth {Math.Max(0,-closest.Altitude):F1} tiles | Dug {dug}\nSpeed {speed:F1} tiles/s | {(grounded?"Grounded":"Unsupported")}"+
+            (atEntrance?"\nDungeon entrance: follow the shaft to the surface.":"");
     }
 }

@@ -59,6 +59,7 @@ public sealed class ArenaRuntime : IDisposable
         }
         catch
         {
+            World?.Dispose();
             _network.Dispose();
             throw;
         }
