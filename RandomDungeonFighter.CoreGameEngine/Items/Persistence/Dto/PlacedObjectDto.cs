@@ -63,6 +63,7 @@ public sealed class PlacedObjectDto
 
     /// <summary>True when full content data has not yet been loaded.</summary>
     public bool IsDeferredContent { get; set; }
+    public string? DeferredContentTypeKey { get; set; }
 
     // ── Lifecycle ─────────────────────────────────────────────────
 
