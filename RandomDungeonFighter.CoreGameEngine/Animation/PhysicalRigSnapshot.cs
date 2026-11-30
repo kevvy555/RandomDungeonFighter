@@ -1,0 +1,90 @@
+using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+
+namespace RandomDungeonFighter.CoreGameEngine.Animation;
+
+public sealed record PhysicalRigJoint(RigPart Layout, JointPoseMapping Local, bool Visible,
+    Matrix4x4 MeshTransform);
+
+/// <summary>Sampled rig shared by contact geometry and rendering. Mesh transforms
+/// are in unscaled upright rig units, relative to the creature's occupied center.</summary>
+public sealed class PhysicalRigSnapshot
+{
+    public CreatureRigLayout Layout {get;}
+    public IReadOnlyList<PhysicalRigJoint> Joints {get;}
+    public Vector3 CenterOffset {get;}
+    public bool IsDead {get;}
+    public float Scale {get;}
+
+    private PhysicalRigSnapshot(CreatureRigLayout layout,IReadOnlyList<PhysicalRigJoint> joints,
+        Vector3 center,bool dead,float scale)
+    { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale; }
+
+    public static PhysicalRigSnapshot Create(CreatureEntity creature,CreatureRigLayout layout,
+        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null)
+    {
+        var dead=creature.IsDead;
+        var constraints=ResolveConstraints(species);
+        var torso=layout.Parts.FirstOrDefault(p=>p.Part.PartType==BodyPartType.Torso)?.Size.X??1;
+        var rootRotation=dead?Matrix4x4.CreateRotationX(MathF.PI/2):Matrix4x4.Identity;
+        var center=-Vector3.Transform(layout.BoundsCenter,rootRotation);
+        var joints=new List<PhysicalRigJoint>(layout.Parts.Count);
+        var parents=new Dictionary<EntityId,(Matrix4x4 Matrix,bool Visible)>();
+        foreach(var p in layout.Parts)
+        {
+            var sample=!dead&&pose is not null&&pose.TryGetPartPose(p.Part.PartType,p.PoseIndex,out var value)
+                ?value:default;
+            constraints.TryGetValue(p.Part.PartType,out var constraint);
+            var mapped=JointPoseMapping.Resolve(sample,constraint,torso);
+            if(dead)mapped=mapped with {Rotation=Vector3.Zero};
+            var parent=p.ParentId is { } id?parents[id]:(Matrix4x4.Identity,
+                AnatomicalHierarchy.GetParentType(p.Part.PartType) is null);
+            var visible=parent.Item2&&!p.Part.IsSevered;
+            // Node3D default Euler order is YXZ; row-vector composition is Z,X,Y.
+            var r=mapped.Rotation;
+            var local=Matrix4x4.CreateRotationZ(r.Z)*Matrix4x4.CreateRotationX(r.X)*
+                Matrix4x4.CreateRotationY(r.Y)*Matrix4x4.CreateTranslation(p.Pivot+mapped.Translation);
+            var matrix=local*parent.Item1;
+            parents.Add(p.Part.ComponentId,(matrix,visible));
+            var mesh=Matrix4x4.CreateScale(p.Size)*Matrix4x4.CreateTranslation(p.MeshCenter)*
+                matrix*rootRotation*Matrix4x4.CreateTranslation(center);
+            joints.Add(new(p,mapped,visible,mesh));
+        }
+        if(!dead&&groundContact is not null&&!groundContact.IsAirborne)
+        {
+            var bottoms=new List<float>();
+            foreach(var j in joints.Where(j=>j.Visible&&j.Layout.Part.PartType==BodyPartType.Foot&&
+                groundContact.GetLegState(j.Layout.PoseIndex)==LegPlantState.Planted))
+                for(var x=-1;x<=1;x+=2)
+                for(var y=-1;y<=1;y+=2)
+                for(var z=-1;z<=1;z+=2)
+                    bottoms.Add(Vector3.Transform(new Vector3(x,y,z)*.5f,j.MeshTransform).Y);
+            var offset=Vector3.UnitY*FootContactAlignment.Offset(bottoms,layout.LargestExtent);
+            center+=offset;
+            for(var i=0;i<joints.Count;i++)joints[i]=joints[i] with
+                {MeshTransform=joints[i].MeshTransform*Matrix4x4.CreateTranslation(offset)};
+        }
+        var radius=creature.CollisionRadius>0?Math.Clamp(creature.CollisionRadius,.01f,.49f):.35f;
+        return new(layout,joints,center,dead,layout.LargestExtent>0?2*radius/layout.LargestExtent:1);
+    }
+
+    public static bool IsRounded(BodyPartType type)=>type is BodyPartType.Head or BodyPartType.Eye or BodyPartType.Shoulder;
+
+    private static IReadOnlyDictionary<BodyPartType,JointConstraint> ResolveConstraints(SpeciesDefinition? species)
+    {
+        var result=new Dictionary<BodyPartType,JointConstraint>(JointConstraint.HumanoidDefaults);
+        if(species is not null)Add(species.BodyPartSlots);
+        return result;
+        void Add(IEnumerable<BodyPartSlotTemplate> slots)
+        {
+            foreach(var slot in slots)
+            {
+                if(slot.JointConstraint is { } constraint)result[slot.PartType]=constraint;
+                if(slot.SubParts is { } children)Add(children);
+            }
+        }
+    }
+}

@@ -1,7 +1,6 @@
 using System.Numerics;
-using RandomDungeonFighter.CoreGameEngine.Animation;
 
-namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
+namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 /// <summary>Pure conversion of the existing top-down pose conventions into upright rig axes.</summary>
 public readonly record struct JointPoseMapping(Vector3 Rotation, Vector3 Translation)

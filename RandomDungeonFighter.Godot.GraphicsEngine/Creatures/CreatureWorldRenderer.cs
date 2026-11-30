@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -12,7 +13,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 
 /// <summary>Bounded local visual residency. No legacy planar coordinate is interpreted as a physical position.</summary>
 public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, TerrainMaterialPalette palette,
-    ISpeciesDefinitionService? species, Func<EntityId, ItemInstance?>? resolveItem)
+    ISpeciesDefinitionService? species, Func<EntityId, ItemInstance?>? resolveItem, Func<EntityId,PhysicalRigSnapshot?>? resolvePose = null)
 {
     private readonly Dictionary<EntityId, PrimitiveCreatureRig> _rigs = new();
     private readonly Dictionary<EntityId, SpatialCoordinate> _previousPositions = new();
@@ -80,7 +81,9 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
         }
         var radius = creature.CollisionRadius > 0 ? Math.Clamp(creature.CollisionRadius, .01f, .49f) : .35f;
         rig.Place(point, up, forward, radius * 2 * unitsPerTile);
-        rig.Advance(frame);
+        if(resolvePose?.Invoke(creature.Id) is { } snapshot && snapshot.IsDead==creature.IsDead)
+            rig.ApplySnapshot(snapshot);
+        else rig.Advance(frame);
         visible.Add(creature.Id);
     }
 

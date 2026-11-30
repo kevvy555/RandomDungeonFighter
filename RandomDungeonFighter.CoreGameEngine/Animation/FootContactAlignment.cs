@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
+namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 /// <summary>Visual-only height correction to the existing collision support envelope.</summary>
 public static class FootContactAlignment

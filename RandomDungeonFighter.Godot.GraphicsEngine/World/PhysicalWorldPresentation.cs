@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -35,14 +36,14 @@ public sealed class PhysicalWorldPresentation : IDisposable
 
     public PhysicalWorldPresentation(GameSession session, SpatialVolumeStream stream, RenderCoordinateMapper mapper,
         MaterialColorLookup? colors, ISpeciesDefinitionService? species = null,
-        Func<EntityId, ItemInstance?>? resolveItem = null)
+        Func<EntityId, ItemInstance?>? resolveItem = null, Func<EntityId,PhysicalRigSnapshot?>? resolvePose = null)
     {
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
         _queries = stream.Queries;
         _remotePlayers = new RemotePlayerRenderer(Root);
-        _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem);
+        _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem,resolvePose);
         _doors = new DoorPanelRenderer(Root,session,palette);
         _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
         _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);

@@ -1,14 +1,13 @@
-using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Animation.Clips;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
-namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
+namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 /// <summary>Read-only locomotion input from the physical game session. Seconds are real frame time.</summary>
 public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTilesPerSecond, bool Grounded,
     float? JumpProgress = null, float? SwingProgress = null);
 
-/// <summary>Presentation-only playback of canonical clips. Events are never gameplay commands here.</summary>
+/// <summary>Shared playback of canonical clips. Clip events are not gameplay commands.</summary>
 public sealed class CreaturePosePlayer
 {
     private readonly AnimationResolver _resolver = new();

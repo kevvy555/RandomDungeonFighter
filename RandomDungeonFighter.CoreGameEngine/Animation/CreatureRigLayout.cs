@@ -1,9 +1,8 @@
 using System.Numerics;
-using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
-namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
+namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 /// <summary>Engine-independent rest geometry for the primitive visual rig, in metres.
 /// Coordinates use X right, Y up, Z forward; parent-relative pivots preserve attachment.</summary>

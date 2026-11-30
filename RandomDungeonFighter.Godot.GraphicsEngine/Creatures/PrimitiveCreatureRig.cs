@@ -18,8 +18,7 @@ public sealed class PrimitiveCreatureRig
     private readonly CreatureRigLayout _layout;
     private readonly Node3D _center = new();
     private readonly TerrainMaterialPalette _palette;
-    private readonly IReadOnlyDictionary<BodyPartType, JointConstraint> _constraints;
-    private readonly float _torsoWidth;
+    private readonly SpeciesDefinition? _species;
     private readonly CreaturePosePlayer _posePlayer;
     private readonly CreatureEquipmentVisuals? _equipment;
     private readonly Func<EntityId, ItemInstance?>? _resolveItem;
@@ -36,8 +35,7 @@ public sealed class PrimitiveCreatureRig
         _layout = CreatureRigLayout.Build(creature.BodyParts);
         _posePlayer = new CreaturePosePlayer(_layout);
         if (resolveItem is not null) _equipment = new CreatureEquipmentVisuals(palette, resolveItem);
-        _torsoWidth = _layout.Parts.FirstOrDefault(p => p.Part.PartType == BodyPartType.Torso)?.Size.X ?? 1;
-        _constraints = ResolveConstraints(species);
+        _species = species;
         Root.AddChild(_center);
         _center.Position = -Convert(_layout.BoundsCenter);
         foreach (var part in _layout.Parts) BuildJoint(part);
@@ -71,45 +69,24 @@ public sealed class PrimitiveCreatureRig
     {
         var grip = frame.SwingProgress.HasValue && _resolveItem is not null
             ? _grips.AssessEquipped(Creature, _resolveItem) : null;
-        ApplyPose(Creature.IsDead ? null : _posePlayer.Step(frame, grip));
-        if (!Creature.IsDead && frame.Grounded && !frame.JumpProgress.HasValue)
-            AlignPlantedFeet();
+        ApplySnapshot(PhysicalRigSnapshot.Create(Creature,_layout,_species,
+            Creature.IsDead ? null : _posePlayer.Step(frame,grip),_posePlayer.GroundContact));
     }
 
-    private void AlignPlantedFeet()
-    {
-        if (!Root.IsInsideTree()) return;
-        var bottoms = new List<float>();
-        foreach (var joint in _joints.Values)
-        {
-            if (!joint.Node.Visible || joint.Layout.Part.PartType != BodyPartType.Foot ||
-                _posePlayer.GroundContact.GetLegState(joint.Layout.PoseIndex) != LegPlantState.Planted)
-                continue;
-            // Primitive feet are boxes in mesh-local unit coordinates.
-            // Measure the posed corners in the unscaled rig frame.
-            for (var x = -1; x <= 1; x += 2)
-            for (var y = -1; y <= 1; y += 2)
-            for (var z = -1; z <= 1; z += 2)
-                bottoms.Add(Root.ToLocal(joint.Mesh.ToGlobal(new Vector3(x,y,z) * .5f)).Y);
-        }
-        _center.Position += Vector3.Up * FootContactAlignment.Offset(bottoms, _layout.LargestExtent);
-    }
+    public void ApplyPose(AnimationPose? pose) =>
+        ApplySnapshot(PhysicalRigSnapshot.Create(Creature,_layout,_species,pose));
 
-    public void ApplyPose(AnimationPose? pose)
+    public void ApplySnapshot(PhysicalRigSnapshot snapshot)
     {
-        foreach (var joint in _joints.Values)
+        _center.Rotation=snapshot.IsDead?new Vector3(MathF.PI/2,0,0):Vector3.Zero;
+        _center.Position=Convert(snapshot.CenterOffset);
+        foreach(var sample in snapshot.Joints)
         {
-            var part = joint.Layout.Part;
-            var attached = joint.Layout.ParentId is { } id
-                ? _joints[id].Node.Visible
-                : AnatomicalHierarchy.GetParentType(part.PartType) is null;
-            joint.Node.Visible = attached && !part.IsSevered;
-            var sample = pose is not null && pose.TryGetPartPose(part.PartType, joint.Layout.PoseIndex, out var value)
-                ? value : default;
-            _constraints.TryGetValue(part.PartType, out var constraint);
-            var mapped = JointPoseMapping.Resolve(sample, constraint, _torsoWidth);
-            joint.Node.Position = Convert(joint.Layout.Pivot + mapped.Translation);
-            joint.Node.Rotation = Creature.IsDead ? Vector3.Zero : Convert(mapped.Rotation);
+            var part=sample.Layout.Part;
+            if(!_joints.TryGetValue(part.ComponentId,out var joint))continue;
+            joint.Node.Visible=sample.Visible;
+            joint.Node.Position=Convert(joint.Layout.Pivot+sample.Local.Translation);
+            joint.Node.Rotation=Convert(sample.Local.Rotation);
             var color = _palette.GetColor(part.MaterialId);
             if (Creature.IsDead)
                 color = Creature.DeathState?.Stage switch
@@ -133,28 +110,13 @@ public sealed class PrimitiveCreatureRig
         parent.AddChild(node);
         var material = new StandardMaterial3D { AlbedoColor = _palette.GetColor(part.Part.MaterialId) };
         var size = Convert(part.Size);
-        Mesh mesh = part.Part.PartType is BodyPartType.Head or BodyPartType.Eye or BodyPartType.Shoulder
+        Mesh mesh = PhysicalRigSnapshot.IsRounded(part.Part.PartType)
             ? new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 8, Rings = 4 }
             : new BoxMesh { Size = Vector3.One };
         var instance = new MeshInstance3D { Mesh = mesh, Position = Convert(part.MeshCenter),
             Scale = size, MaterialOverride = material };
         node.AddChild(instance);
         _joints.Add(part.Part.ComponentId, new Joint(part, node, instance, material));
-    }
-
-    private static IReadOnlyDictionary<BodyPartType, JointConstraint> ResolveConstraints(SpeciesDefinition? species)
-    {
-        var result = new Dictionary<BodyPartType, JointConstraint>(JointConstraint.HumanoidDefaults);
-        if (species is not null) Add(species.BodyPartSlots);
-        return result;
-        void Add(IEnumerable<BodyPartSlotTemplate> slots)
-        {
-            foreach (var slot in slots)
-            {
-                if (slot.JointConstraint is { } constraint) result[slot.PartType] = constraint;
-                if (slot.SubParts is { } children) Add(children);
-            }
-        }
     }
 
     private static Vector3 Convert(NumericsVector v) => new(v.X,v.Y,v.Z);

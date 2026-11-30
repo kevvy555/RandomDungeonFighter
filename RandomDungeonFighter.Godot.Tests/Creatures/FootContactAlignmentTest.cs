@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 
 namespace RandomDungeonFighter.Godot.Tests.Creatures;
