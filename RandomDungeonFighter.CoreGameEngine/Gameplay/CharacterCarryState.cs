@@ -26,6 +26,8 @@ public static class CharacterCarryState
             mass += resolveMass(id) ?? 0;
         foreach (var chunk in character.ResourceChunks.Values)
             mass += chunk.Mass;
+        foreach (var limb in character.HeldBodyParts.Values)
+            mass += limb.Mass;
         character.CurrentCarryMass = mass;
     }
 }
