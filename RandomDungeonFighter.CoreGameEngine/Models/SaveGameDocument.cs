@@ -133,11 +133,21 @@ public sealed class CelestialBodyStateDto
 public sealed class VoxelGeometryDto
 {
     public long[] DugVoxels { get; set; } = [];
+    public List<VoxelDamageDto> PartialDamage { get; set; } = [];
     public long[] ShaftVoxels { get; set; } = [];
     public long[] StairsVoxels { get; set; } = [];
     public long[] DugSurfaceGrid { get; set; } = [];
     public long[] SurfaceEntryGrid { get; set; } = [];
     public List<SurfaceEntryDto> SurfaceEntries { get; set; } = [];
+}
+
+public sealed class VoxelDamageDto
+{
+    public long X { get; set; }
+    public long Y { get; set; }
+    public long Z { get; set; }
+    public double Remaining { get; set; }
+    public double Maximum { get; set; }
 }
 
 public sealed class SurfaceEntryDto
