@@ -1,5 +1,4 @@
 using System.Numerics;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 
@@ -58,9 +57,8 @@ public sealed class PhysicalDoorMotion(WorldVolumeQueries world,CelestialBodySta
         {
             var face=DoorSwingCalculator.IsPlayerOnFaceSide(door,player,Size);
             if(!door.IsTwoWaySwing&&!face)return false;
-            // Keep paired leaf orientations stable; each leaf has its own hinge.
-            if(door.IsTwoWaySwing&&!door.IsDoubleLeaf)
-                door.SwingDirection=face?DoorSwingDirection.Left:DoorSwingDirection.Right;
+            if(door.IsTwoWaySwing)
+                body.Doors.SetPhysicalSwingSide(door,face?DoorSwingDirection.Left:DoorSwingDirection.Right);
         }
         var before=door.CurrentAngleDegrees;
         var increment=DoorSwingCalculator.PushDistanceToAngle(distance,door.MaxSwingDegrees);
