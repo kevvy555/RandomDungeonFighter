@@ -237,7 +237,8 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
             foreach (var part in _bodyParts)
             {
                 if (part.PartType == BodyPartType.Hand && !part.IsSevered &&
-                    detached?.Contains(part.ComponentId) != true && part.HeldItemId is not null)
+                    detached?.Contains(part.ComponentId) != true && part.HeldItemId is { } held &&
+                    !_heldBodyParts.ContainsKey(held))
                     return part.HeldItemId;
             }
             return null;
@@ -285,6 +286,28 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
             }
         }
         return false;
+    }
+
+    // Held anatomical objects use the same hand IDs as equipment, with a typed payload.
+    private readonly Dictionary<EntityId, HeldBodyPart> _heldBodyParts = new();
+    public IReadOnlyDictionary<EntityId, HeldBodyPart> HeldBodyParts => _heldBodyParts;
+
+    public bool TryHoldBodyPart(HeldBodyPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        if (IsDead || part.ObjectId.Value == Guid.Empty || OwnsItem(part.ObjectId) ||
+            !TryHoldItem(part.ObjectId)) return false;
+        _heldBodyParts.Add(part.ObjectId, part);
+        AddOwnedItem(part.ObjectId);
+        return true;
+    }
+
+    public bool TryTakeHeldBodyPart(EntityId id, out HeldBodyPart? part)
+    {
+        if (!_heldBodyParts.Remove(id, out part)) return false;
+        while (TryReleaseItem(id)) { }
+        RemoveOwnedItem(id);
+        return true;
     }
 
     // ── Resource Chunk Storage (physical resource model) ────────────
