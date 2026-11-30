@@ -193,3 +193,8 @@ The API, Automation, Common and ServiceLayer UnitTest1.cs files were read and co
 
 ## Inventory delta (2026-11-30)
 Six implementation commits through 6ddf97e add ten authored cases and strengthen generated traversal/topology coverage. New Core integration file Gameplay/SessionConfigTest.cs; existing PhysicalEntranceConnectorTest, PhysicalPlayerMotionTest, PhysicalSaveMapperTest, PhysicalSessionFrameTest, CreaturePosePlayerTest, PhysicalVoxelInspectionTest and Godot World/WorldCameraControlsTest extended. This is source inspection, not discovery or execution. Final inventory reconciliation remains S60.
+
+
+## Physical frame lifecycle audit delta (2026-11-30)
+
+Through 9e67a8d42ff8cc22565e2c9b88987570583ed8ea: one new authored case in existing Core integration source Gameplay/PhysicalSessionFrameTest.cs (`FailedRuntimeAttachmentCanBeRetriedWithoutCapturingPartialState`); no new project/source files, no change to prior source-file inventory counts. Static review only; no test discovery/execution, build, runtime, export or CI. Final inventory and gate remain S60.
