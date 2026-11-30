@@ -12,6 +12,12 @@ public sealed class GroundGravity
     private const float Acceleration=24;
     private float _speed;
 
+    public float Speed=>_speed;
+    public void Restore(float speed)
+    {
+        if(!float.IsFinite(speed)||speed<0||speed>FallCap)throw new ArgumentOutOfRangeException(nameof(speed));
+        _speed=speed;
+    }
     public void Reset()=>_speed=0;
 
     public static bool HasSupport(TerrainMotionSolver solver,SpatialCoordinate center,float radius,Vector3 up)
