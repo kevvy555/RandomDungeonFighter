@@ -43,8 +43,9 @@ public sealed class PhysicalStairMotion(WorldVolumeQueries world, TerrainMotionS
             // The last downward bridge must settle onto its lower landing even
             // when that landing has no corridor directly ahead. Require the
             // actual matching upper tread behind it; this is not free descent.
-            if(!hasForward&&(stepZ>=0||offset!=stepZ||
-                !IsMatchingStair(cell.Offset(-dx,-dy,0,Size),direction,body)))continue;
+            if(!hasForward&&(stepZ>=0||
+                !IsMatchingStair(tread.Offset(0,0,1,Size),direction,body)||
+                !IsMatchingStair(tread.Offset(-dx,-dy,1,Size),direction,body)))continue;
             if(!IsMatchingStair(tread,direction,body))continue;
             var deltaZ = SpatialCoordinateMath.RelativeTo(tread.Center,position,Size).Z;
             if (deltaZ*stepZ <= .0001) continue;
