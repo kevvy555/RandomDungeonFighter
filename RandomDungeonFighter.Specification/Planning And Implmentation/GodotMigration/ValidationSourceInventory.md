@@ -1,15 +1,15 @@
 # Godot validation source inventory
 
-Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-file counts are not discovered or executed test counts. Regenerate/check on the final implementation SHA. D10 remains active; no commands below have been executed.
+Static inventory reconciled from the earlier Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a and paginated PR #62 changed-source paths through 60a6dad3a3335d6b869b2b6428decdc3d00d7aad. Each newly listed source was verified present. Counts are source files (including helpers), not discovered or executed tests; confirm with git ls-files and test discovery on the validation checkout. No tests executed at implementation sign-off.
 
 | Project | C# source files | Validation role |
 |---|---:|---|
 | RandomDungeonFighter.API.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
 | RandomDungeonFighter.Automation.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
 | RandomDungeonFighter.Common.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
-| RandomDungeonFighter.CoreGameEngine.IntegrationTests | 114 | Core domain and integration regressions |
+| RandomDungeonFighter.CoreGameEngine.IntegrationTests | 119 | Core domain and integration regressions |
 | RandomDungeonFighter.DAL.Tests | 2 | Storage regressions plus UnitTest1 placeholder |
-| RandomDungeonFighter.Godot.Tests | 29 | Managed Godot adapter/regression suite; native scene interaction separately |
+| RandomDungeonFighter.Godot.Tests | 32 | Managed Godot adapter/regression suite; native scene interaction separately |
 | RandomDungeonFighter.GraphicsEngine.Tests | 17 | Windows Nez baseline/reference suite; separate from Godot solution |
 | RandomDungeonFighter.ServiceLayer.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
 
@@ -34,6 +34,7 @@ Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-fi
 - Commands/EquipmentCommandHandlerTest.cs
 - Commands/Handlers/EquipmentCommandHandlerTest.cs
 - Debugging/PhysicalVoxelInspectionTest.cs
+- Debugging/PhysicalWorldDiagnosticsTest.cs
 - Doors/PhysicalDoorMotionTest.cs
 - Doors/PhysicalDoorPanelTest.cs
 - DungeonGen/BasicDungeon2PresetTests.cs
@@ -71,11 +72,13 @@ Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-fi
 - Gameplay/DungeonPopulationCoordinatorTest.cs
 - Gameplay/DungeonPresetLibraryTest.cs
 - Gameplay/DungeonPreviewGeometryTest.cs
+- Gameplay/GameSessionTest.cs
 - Gameplay/GroundGravityTest.cs
 - Gameplay/Mappers/DungeonMetadataSaveMapperTest.cs
 - Gameplay/Mappers/PhysicalActorSaveRoundTripTest.cs
 - Gameplay/Mappers/PhysicalMovementSaveMapperTest.cs
 - Gameplay/PhysicalDungeonBrowserTest.cs
+- Gameplay/PhysicalDungeonStartTest.cs
 - Gameplay/PhysicalExcavationTest.cs
 - Gameplay/PhysicalMiningYieldPlacementTest.cs
 - Gameplay/PhysicalPlayerMotionTest.cs
@@ -85,6 +88,7 @@ Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-fi
 - Gameplay/PhysicalStairMotionTest.cs
 - Gameplay/PhysicalWorldInteractionTest.cs
 - Gameplay/SaveGameSerializerTest.cs
+- Gameplay/SessionConfigTest.cs
 - Gameplay/SpaceFlightPhysicsTest.cs
 - Gameplay/WorkshopFlowTest.cs
 - Items/Containers/ContainerServiceTest.cs
@@ -120,6 +124,7 @@ Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-fi
 - Spatial/CelestialSegmentVolumeTest.cs
 - Spatial/ComposedSegmentVolumeTest.cs
 - Spatial/PhysicalActorCollisionTest.cs
+- Spatial/PhysicalBloodMarksTest.cs
 - Spatial/PhysicalCorpseStacksTest.cs
 - Spatial/PhysicalObjectBoxTest.cs
 - Spatial/PhysicalPlayerViewTest.cs
@@ -143,6 +148,7 @@ Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-fi
 - Application/GameDataCatalogTest.cs
 - Application/GameServicesTest.cs
 - Application/PackagedGameResourcesTest.cs
+- Application/PhysicalSaveBindingTest.cs
 - Application/SessionBindingTest.cs
 - Creatures/CreaturePosePlayerTest.cs
 - Creatures/CreatureRigLayoutTest.cs
@@ -156,12 +162,14 @@ Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-fi
 - Navigation/ScreenRoutesTest.cs
 - Screens/AnatomyViewTest.cs
 - Screens/CharacterConditionViewTest.cs
+- Screens/ProcessingDebugStateTest.cs
 - Screens/SettingsDraftTest.cs
 - Spatial/RenderCoordinateMapperTest.cs
 - Spatial/RenderOriginControllerTest.cs
 - Storage/AssemblyTemplateStoreTest.cs
 - Storage/DungeonPresetPersistenceTest.cs
 - World/CelestialBodyVisualTest.cs
+- World/PhysicalRenderStateTest.cs
 - World/StarFieldTest.cs
 - World/TerrainChangeSubscriptionTest.cs
 - World/VoxelPatchMesherTest.cs
@@ -206,3 +214,7 @@ Through 8c6b9239f3908aa3f88fdc2f8d9e0209e0d6b0b0: new Core integration Gameplay/
 
 ## Terminal persistence and floor blood source delta (2026-11-30)
 Through d0d7da179bfe92e4849e8097df5002731fa7c8f2: two new test-source files (Core integration Spatial/PhysicalBloodMarksTest.cs and Godot Application/PhysicalSaveBindingTest.cs), two cases each; existing PhysicalSessionFrameTest and PhysicalDungeonStartTest strengthened. Static test-source count +1 Core and +1 Godot relative to preceding checkpoint; zero executed. V07/V08 add actual floor impacts/trails/body isolation/toggle, V12/V15 add terminal save failure/retry, keyboard/close gating and stale world rejection for dead/deleted profiles. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/9c047687fbb6918c5b60983211a4f980ead4da05...d0d7da179bfe92e4849e8097df5002731fa7c8f2).
+
+
+## Final reconciliation (S60)
+119 Core integration sources, 32 Godot managed test sources, 2 DAL test sources, 17 legacy GraphicsEngine test sources and four other placeholder-only sources. Added two focused managed regressions for complete route registration and processing diagnostic modes. Assembly keyboard and native rendering/layout remain manual checks V12–V14; existing PhysicalAssemblyDraftTest covers connected-group transforms and removal. Source inventory is the union of prior verified tree and current PR file listing, not an independent new tree scan or runtime count. No tests executed at gate preparation.
