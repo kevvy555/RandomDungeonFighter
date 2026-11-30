@@ -43,8 +43,9 @@ public sealed class DoorManager
     /// </summary>
     public void AddDoor(DoorInstance door)
     {
+        if(_doors.TryGetValue(door.DoorId,out var previous))UnregisterDoorTiles(previous);
         _doors[door.DoorId] = door;
-        RegisterDoorTiles(door);
+        if(door.IsAlive)RegisterDoorTiles(door);
     }
 
     /// <summary>
@@ -549,7 +550,13 @@ public sealed class DoorManager
         if (!_doors.TryGetValue(doorId, out var door))
             return null;
 
+        var doorwayTiles=DoorSwingCalculator.GetDoorwayTiles(door);
+        // ApplyDamage may already mark the leaf destroyed before this cleanup.
+        // The registered doorway is the remaining one-time cleanup ownership.
+        if(!door.IsAlive&&!doorwayTiles.Any(t=>_doorsByPosition.TryGetValue((t.X,t.Y,door.AbsZ),out var id)&&id==doorId))
+            return null;
         var materialId = door.MaterialId;
+        IsDirty=true;
 
         if (door.IsAlive)
         {
@@ -562,7 +569,6 @@ public sealed class DoorManager
         // Transition door voxels to walkable corridor (spec 5.2).
         if (bodyState is not null)
         {
-            var doorwayTiles = DoorSwingCalculator.GetDoorwayTiles(door);
             foreach (var (tx, ty) in doorwayTiles)
             {
                 if (bodyState.IsDoor(tx, ty, door.AbsZ))
@@ -594,7 +600,8 @@ public sealed class DoorManager
     {
         var tiles = DoorSwingCalculator.GetDoorwayTiles(door);
         foreach (var (x, y) in tiles)
-            _doorsByPosition.Remove((x, y, door.AbsZ));
+            if(_doorsByPosition.TryGetValue((x,y,door.AbsZ),out var owner)&&owner==door.DoorId)
+                _doorsByPosition.Remove((x, y, door.AbsZ));
     }
 
     // ──────────────────────────────────────────────────────────────
