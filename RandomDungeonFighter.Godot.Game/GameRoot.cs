@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Arena;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
@@ -34,6 +35,9 @@ public partial class GameRoot : Node
     private EntityId? _networkCharacter;
     private readonly System.Collections.Concurrent.ConcurrentQueue<SessionConfig> _pendingNetworkStarts = new();
     private DungeonHud? _hud;
+    private ArenaRuntime? _arena;
+    private ArenaFightScreen? _arenaScreen;
+    private ArenaConfig _arenaConfig=new();
     private GameSession? _browserSession;
     private PhysicalDungeonId? _trackedEntrance;
     private DefinitionId? _selectedLibraryPart;
@@ -139,7 +143,12 @@ public partial class GameRoot : Node
         AssemblyInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.AssemblyCanvas);
         ProcessingInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.Processing);
 
-        if (_physicalPresentation is not null && _services?.Session.PhysicalWorld is { } physical)
+        if (_arena is not null && _mountedScreen==GameFlowScreen.ArenaFight)
+        {
+            try{AdvanceArena(delta);}
+            catch(Exception error){UnmountPhysicalWorld();_mountedScreen=null;ReportFailure("Unable to update arena",error);}
+        }
+        else if (_physicalPresentation is not null && _services?.Session.PhysicalWorld is { } physical)
         {
             try
             {
@@ -250,6 +259,8 @@ public partial class GameRoot : Node
             id => flow.GoToDungeonGeneration(id, GameFlowScreen.MultiplayerLobby),
             flow.GoToMainMenu).Root);
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
+        Routes.Register(GameFlowScreen.ArenaSetup,_=>ArenaSetupScreen.Create(_arenaConfig,StartArena,flow.GoToMainMenu));
+        Routes.Register(GameFlowScreen.ArenaFight,_=>CreateArenaFightScreen());
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
             _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage, flow.GoToInventory, Services.Catalog?.Definitions,flow.GoToDungeonBrowser);
@@ -467,6 +478,14 @@ public partial class GameRoot : Node
 
     public override void _UnhandledInput(InputEvent inputEvent)
     {
+        if(_mountedScreen==GameFlowScreen.ArenaFight&&_arena is {Fight.Outcome:null} arena&&
+            inputEvent is InputEventMouseButton{Pressed:true} arenaMouse)
+        {
+            GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
+            if(!WorldInputBlocked&&_physicalPresentation is { } arenaPresentation&&arenaMouse.ButtonIndex==MouseButton.Left)
+                arena.Frame.RequestPlayerAttack(arenaPresentation.AimDirection(arenaMouse.Position));
+            return;
+        }
         if (_mountedScreen == GameFlowScreen.Dungeon && inputEvent is InputEventMouseButton { Pressed: true } mouse)
         {
             GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
@@ -553,9 +572,13 @@ public partial class GameRoot : Node
         {
             if (state.Screen == GameFlowScreen.MainMenu)
                 Services.Multiplayer.StopNetworking();
-            if (state.Screen != GameFlowScreen.Dungeon)
+            if(state.Screen==GameFlowScreen.ArenaFight)
+            {
+                if(_arena is null)throw new InvalidOperationException("No prepared arena fight.");
+            }
+            else if(state.Screen!=GameFlowScreen.Dungeon)
                 UnmountPhysicalWorld();
-            else if (_physicalPresentation is null)
+            else if(_physicalPresentation is null)
                 MountPhysicalWorld();
 
             _mountedScreen = null;
@@ -574,6 +597,68 @@ public partial class GameRoot : Node
             GD.PushError(error.ToString());
             ShowRecoverableStatus("Unable to open screen: " + error.Message);
         }
+    }
+
+    private void StartArena(ArenaConfig config)
+    {
+        var catalog=Services.Catalog??throw new InvalidOperationException("Arena definitions unavailable.");
+        var prepared=new ArenaRuntime(config,catalog,Services.Crafting,Services.Settings.GetCached());
+        try
+        {
+            UnmountPhysicalWorld();
+            _arena=prepared;_arenaConfig=config;
+            var colors=new MaterialColorLookup(catalog.Definitions);
+            var physical=prepared.World;
+            _physicalPresentation=new PhysicalWorldPresentation(prepared.Controller.Session,physical.Stream,
+                physical.Origin.Mapper,colors,catalog.SpeciesDefinitions,prepared.Items.GetItem,prepared.Frame.GetPose);
+            ShowWorld(_physicalPresentation.Root);
+            MountDiagnostics(prepared.Player,prepared.Items.GetItem,colors);
+            _physicalPresentation.Refresh(physical.Player,physical.Origin.Mapper,prepared.Player);
+            ResetInput();
+            Services.App.Flow.GoToArenaFight();
+        }
+        catch
+        {
+            prepared.Dispose();
+            UnmountPhysicalWorld();
+            throw;
+        }
+    }
+
+    private Control CreateArenaFightScreen()
+    {
+        var run=_arena??throw new InvalidOperationException("No prepared arena.");
+        var flow=Services.App.Flow;
+        _arenaScreen=new ArenaFightScreen(Services.Catalog!.Definitions,run.Abandon,
+            ()=>StartArena(run.Fight.NextConfig()),flow.GoToArenaSetup,flow.GoToMainMenu);
+        return _arenaScreen.Root;
+    }
+
+    private void AdvanceArena(double delta)
+    {
+        var run=_arena??throw new InvalidOperationException("No active arena.");
+        var seconds=(float)Math.Clamp(delta,0,.1);
+        if(DungeonInput.WasPressed(InputAction.OpenMenu))run.Abandon();
+        run.Advance(DungeonInput.ReadMovement(),seconds);
+        UpdateCameraControls(seconds);
+        var physical=run.World;physical.Refresh();
+        var controller=run.Controller;
+        var animation=new CreatureMotionFrame(seconds,controller.EffectiveSpeedTilesPerSecond,
+            controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null);
+        _physicalPresentation?.Refresh(physical.Player,physical.Origin.Mapper,run.Player,animation);
+        if(_sound is { } sound&&_physicalPresentation is { } presentation)
+        {
+            sound.Advance(delta,physical.Origin.Mapper);
+            foreach(var cue in run.Frame.DrainSoundCues())
+                sound.Play(cue,presentation.Root,physical.Origin.Mapper,physical.Player.Position);
+        }
+        if(_worldDiagnostics?.LimbPreviewActive==true)_limbPreview?.Refresh(seconds);
+        _worldDiagnostics?.Update(physical.Player,physical.Stream,_physicalPresentation!.CameraControls.FieldOfView,
+            run.Frame.GetPose(run.Player.Id),controller.IsPhysicalGrounded,controller.EffectiveSpeedTilesPerSecond,delta);
+        var weapon=run.Player.MainHandItemId is { } id?run.Items.GetItem(id):null;
+        _arenaScreen?.Hud.Refresh(run.Player,physical.Player,weapon,controller.SpeedTilesPerSecond,run.Frame.LastAction);
+        _arenaScreen?.Refresh(run.Fight.Outcome,controller.CurrentDigState?.Monsters.Count(m=>!m.IsDead)??0,
+            run.HitCount,run.LogPath,run.LogError);
     }
 
     private void UpdateCameraControls(float seconds)
@@ -642,11 +727,18 @@ public partial class GameRoot : Node
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
         _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
         ShowWorld(_physicalPresentation.Root);
+        MountDiagnostics(Services.Characters.CurrentCharacter,Services.Items.GetItem,colors);
+        _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
+    }
+
+    private void MountDiagnostics(RandomDungeonFighter.CoreGameEngine.Models.Character? current,
+        Func<EntityId,ItemInstance?> items,MaterialColorLookup? colors)
+    {
         Control? inspector=null;
-        if(Services.Characters.CurrentCharacter is { } current&&Services.Catalog is { } inspectorCatalog)
+        if(current is not null&&Services.Catalog is { } inspectorCatalog)
         {
             var preview=new LimbInspectionPreview(current,inspectorCatalog.SpeciesDefinitions.GetDefinition(current.SpeciesId),
-                new TerrainMaterialPalette(colors),Services.Items.GetItem);
+                new TerrainMaterialPalette(colors),items);
             _limbPreview=preview;
             inspector=LimbInspectorPanel.Create(preview.Root,preview.Parts,id=>preview.Selection=id,
                 ExecuteLimbInspection,mode=>preview.Playback=mode,speed=>preview.Speed=speed);
@@ -659,12 +751,12 @@ public partial class GameRoot : Node
             ResetInput();
         },inspector);
         GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);
-        _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
     }
 
     private void UnmountPhysicalWorld()
     {
         _sound?.StopAll();
+        _arena?.Dispose();_arena=null;_arenaScreen=null;
         _limbPreview=null;
         _services?.PhysicalFrame?.DrainSoundCues();
         if (_worldDiagnostics is { } diagnostics)
