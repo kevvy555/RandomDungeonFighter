@@ -17,7 +17,7 @@ public sealed class DungeonGenerationScreen
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
     private readonly Button _startButton, _exploreButton, _back;
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-    private readonly Godot.Timer _poll = new() { Autostart = true, WaitTime = .05 };
+    private readonly global::Godot.Timer _poll = new() { Autostart = true, WaitTime = .05 };
     private Task? _pending;
     private bool _refreshing;
     private DungeonPresetPanel? _presets;
