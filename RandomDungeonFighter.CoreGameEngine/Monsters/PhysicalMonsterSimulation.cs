@@ -36,6 +36,20 @@ public sealed class PhysicalMonsterSimulation
         foreach(var brain in state.Brains)_brains.Add(new EntityId(brain.ActorId),PhysicalMonsterBrain.Restore(brain));
     }
 
+    internal static SimulationTier ResolveTier(MonsterInstance monster,SpatialCoordinate player,int size,
+        int? dungeonIndex,int? levelIndex)
+    {
+        if(!monster.UsesPhysicalPosition||!monster.IsActive||monster.IsDead||monster.State!=MonsterState.Alive||
+            dungeonIndex is { } dungeon&&monster.DungeonIndex!=dungeon||
+            levelIndex is { } level&&monster.DepthLevel!=level)return SimulationTier.Dormant;
+        var cell=VoxelAddress.FromPosition(monster.Position,size);var target=VoxelAddress.FromPosition(player,size);
+        if(cell.Segment.SegZ!=target.Segment.SegZ||cell.Z!=target.Z)return SimulationTier.Dormant;
+        var distance=PhysicalSight.Difference(monster.Position,player,size).LengthSquared();
+        return monster.EverActivated||distance<=MonsterService.FullTierRange*MonsterService.FullTierRange
+            ?SimulationTier.Full:distance<=MonsterService.ReducedTierRange*MonsterService.ReducedTierRange
+                ?SimulationTier.Reduced:SimulationTier.Dormant;
+    }
+
     public IReadOnlyList<MonsterInstance> Advance(GameSessionController controller,Character player,float seconds)
     {
         var body=controller.CurrentDigState;
@@ -51,7 +65,20 @@ public sealed class PhysicalMonsterSimulation
             return [];
         }
         var size=controller.Session.Config.SegmentSizeTiles;
-        var level=PhysicalDungeonLevel.Resolve(body,VoxelAddress.FromPosition(view.Position,size),size);
+        var playerCell=VoxelAddress.FromPosition(view.Position,size);
+        var level=PhysicalDungeonLevel.Resolve(body,playerCell,size);
+        // Mining can create unannotated walkable cells. Infer membership only when
+        // one generated level occupies that exact elevation, never by nearest Z.
+        if(level is null&&body.DungeonLayout is { } layout)
+        {
+            var matches=layout.Levels.Where(l=>l.AbsZ==playerCell.ToAbsolute(size).Z).Take(2).ToArray();
+            if(matches.Length==1)level=matches[0];
+            else if(matches.Length>1)
+            {
+                foreach(var m in body.Monsters)m.Tier=SimulationTier.Dormant;
+                return [];
+            }
+        }
         var world=new WorldVolumeQueries(size,controller.Session.CreateVolume);
         var nav=new PhysicalMonsterNavigation(world,body,controller.Session.Spatial is { } spatial?spatial.NotifyEntitySegmentChanged:null,_soundCues.Add,controller.GetInjuryModifiers);
         var active=body.Monsters.Where(m=>m.UsesPhysicalPosition&&m.IsActive&&!m.IsDead&&m.State==MonsterState.Alive).ToArray();
@@ -66,13 +93,7 @@ public sealed class PhysicalMonsterSimulation
         var radius=controller.PhysicalCollisionRadius;
         foreach(var m in active)
         {
-            if(level is { } known?(m.DungeonIndex!=known.DungeonIndex||m.DepthLevel!=known.Index):
-                Math.Abs(PhysicalSight.Difference(m.Position,view.Position,size).Z)>1)
-            { m.Tier=SimulationTier.Dormant;continue; }
-            var distance=nav.Difference(m.Position,view.Position).LengthSquared();
-            m.Tier=m.EverActivated||distance<=MonsterService.FullTierRange*MonsterService.FullTierRange
-                ?SimulationTier.Full:distance<=MonsterService.ReducedTierRange*MonsterService.ReducedTierRange
-                    ?SimulationTier.Reduced:SimulationTier.Dormant;
+            m.Tier=ResolveTier(m,view.Position,size,level?.DungeonIndex,level?.Index);
             if(m.Tier==SimulationTier.Dormant)continue;
             nav.RecoverOverlap(m,view.Position,radius,controller.GetPlayerEffectiveStrength());
             if(!_brains.TryGetValue(m.Id,out var brain))_brains[m.Id]=brain=new();
