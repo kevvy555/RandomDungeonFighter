@@ -279,11 +279,20 @@ public sealed class GameSessionController
     /// Captures the current mode and position state into a <see cref="ControllerSnapshot"/>
     /// and stores it on <see cref="Session"/> so it survives scene transitions.
     /// </summary>
+    private PhysicalMovementSnapshot? CapturePhysicalSnapshot()
+    {
+        var snapshot=_physicalMotion?.Capture(FacingAngle)??_restoredPhysical;
+        return snapshot is null?null:snapshot with
+        {
+            Jump=IsJumping?new PhysicalJumpSnapshot(_jumpTimer,_jumpDuration,_physicalJumpHeight,_physicalJumpFacing,_jumpSurfaceInput):null
+        };
+    }
+
     public void SaveSnapshot()
     {
         Session.LastControllerSnapshot = new ControllerSnapshot
         {
-            Physical = _physicalMotion?.Capture(FacingAngle) ?? _restoredPhysical,
+            Physical = CapturePhysicalSnapshot(),
             SurfaceMode = _surfaceMode,
             SurfaceModeChecked = _surfaceModeChecked,
             UndergroundMode = _undergroundMode,
@@ -362,6 +371,13 @@ public sealed class GameSessionController
         {
             World.Player.Position = physical.Position;
             FacingAngle = physical.FacingAngle;
+            IsJumping=physical.Jump is not null;
+            if(physical.Jump is { } jump)
+            {
+                _jumpTimer=jump.Elapsed;_jumpDuration=jump.Duration;_physicalJumpHeight=jump.Height;
+                _physicalJumpFacing=jump.Facing;_jumpSurfaceInput=jump.Input;JumpProgress=jump.Elapsed/jump.Duration;
+            }
+            else{JumpProgress=0;_physicalJumpHeight=0;}
         }
     }
 
