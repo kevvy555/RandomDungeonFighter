@@ -51,3 +51,6 @@ Retain existing DerivedStatsService.ComputeOverallCondition and IDurabilityServi
 
 ## Physical actor/LAN reuse checkpoint
 Shared existing CollisionService strength ratio and corpse constants, with canonical 3D sweep and staged pushes. Reuse existing MultiplayerManager, MultiplayerLobbyController, GenerationController, SessionConfig and CelestialSystemBlueprint; no alternate generator or network state authority. Additive local Z and planet radius bounds; explicit physical protocol version. Core owns simulation and network; Godot only composition and presentation.
+
+## Population and lifecycle reuse
+Reuse MonsterSpawner, MonsterService, SpeciesDefinitionStore, EquipService, DungeonScenarioBuilder, DungeonObjective, IngotRewardGenerator, BleedService and DeathTimerService. Shared DungeonRewardService and record creator called by legacy and physical hosts. PhysicalDungeonPopulation/PhysicalMonsterLifecycle operate directly on canonical body state; Godot composes services. Save metadata mapper is additive. e54b8b7 through 4dd6a51.

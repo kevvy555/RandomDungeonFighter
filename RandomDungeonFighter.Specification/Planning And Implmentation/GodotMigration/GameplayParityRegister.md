@@ -54,3 +54,6 @@ S08 in progress: PhysicalSessionFrame invokes canonical clock, movement and shar
 
 ## LAN and physical actor checkpoint
 S57 implemented pending validation for baseline LAN position/lobby scope: full normalized XYZ, same seed/config/radius, explicit compatible protocol, stable remote IDs and removal. No new synchronized combat/inventory/world-edit protocol. S27 player/corpse collision progressed; S30 live monster-side integration remains. See ImplementationCheckpoints.md.
+
+## Physical population and progression checkpoint
+S39 backend implementation complete pending validation: body-local scenario identity, real level entry, boss and key placement, once-only KillBoss completion/reward/record and additive save metadata. S30/S35/S37/S38 remain open for AI, physical combat, corpse visuals, key/pickup/claim actions. S49 objective display remains open. See ImplementationCheckpoints.md.

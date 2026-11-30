@@ -42,3 +42,6 @@ Marked climbable connectors hold idle position rather than dropping the actor ea
 
 ## LAN and collision implementation choices
 Physical LAN v2 is explicitly incompatible with old planar peers; v1 retained for legacy hosts, since old wire payload cannot represent local Z. Existing LAN sync scope remains positions/lobby/config only. Remote generic blue actor in 3D replaces original blue sprite because remote anatomy/equipment are not transmitted. Difficulty and tooltips shown as baseline-unimplemented instead of functional controls. Ground pushing uses existing strength rule on horizontal interior axes with actual 3D separation, no mutation on blocked staged push; single corpse slows, stack blocks. Surface/underground handoff occurs at actual voxel boundary. No old-save geometry automatically changed.
+
+## Population and persistence choices
+Physical population reserves boss before ordinary spawn and searches actual clear supported cells rather than accepting legacy random positions in rock. Blocked boss defers; blocked keys retry without duplicating actors. Scenario identity scoped by body instead of legacy flat index. Old saves lacking layout/physical actor metadata retained without guessing geometry or coordinates. Reward RNG re-seeds on session attach; validate uninterrupted/reload consistency. No new gameplay mechanics.

@@ -1,6 +1,6 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 32/60 implementation complete pending validation; 16 in progress; 12 not started. See MidMigrationAudit.md for source-based review, expanded issue contracts, reclassified checkpoints and dependency-driven batches. Manifest is authoritative for implementation status; no tests run.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 33/60 implementation complete pending validation; 17 in progress; 10 not started. See MidMigrationAudit.md for source-based review, expanded issue contracts, reclassified checkpoints and dependency-driven batches. Manifest is authoritative for implementation status; no tests run.
 
 ### 1. Foundations
 - [x] #2 S01: Create root AGENTS.md development contract
@@ -55,7 +55,7 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 - [ ] #37 S36: Migrate 3D melee targeting and hit geometry
 - [ ] #38 S37: Integrate physical damage and injury orchestration
 - [ ] #39 S38: Migrate item and environment interaction
-- [ ] #40 S39: Migrate dungeon objectives and rewards
+- [x] #40 S39: Migrate dungeon objectives and rewards
 - [ ] #41 S40: Migrate arena, sound and feedback
 
 ### 9. UI foundations and menus
@@ -96,3 +96,6 @@ S29, S47 and S53 completed pending validation; S08/S23/S27 progressed. See Imple
 
 ## Physical actor and LAN checkpoint
 S43, S57 implementation complete pending validation; S23/S27 progressed. See ImplementationCheckpoints.md. Current 32/60, 16 in progress, 12 not started. Continue S12 legacy volume mapping, S23 traversal, S27/S30 live actor movement and unified action/combat integration.
+
+## Physical population and progression checkpoint
+S39 backend implementation complete pending dependent gameplay validation; S08/S30/S35/S37/S56 progressed. See ImplementationCheckpoints.md. Current 33/60, 17 in progress, 10 not started. Continue live AI, collision and combat integration; S12 legacy volume mapping and S23 traversal remain open.

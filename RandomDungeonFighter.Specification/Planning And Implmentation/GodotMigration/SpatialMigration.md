@@ -27,3 +27,6 @@ Ground routes now require a solid support face or explicit climbable connector; 
 
 ## Actor collision and boundary handoff checkpoint
 S27 remains in progress: physical player push, corpse speed/stack and XYZ clearance use canonical actor positions and shared terrain/door solver; monster movement caller and other entity collision remain. S23 remains in progress: surface radial descent/gravity and underground horizontal/connector traversal switch at actual voxel classification; no teleport. Older layout repair and non-spherical provider still outstanding. e1fe1c3, 96fa3b6, 3eaa32c.
+
+## Physical population membership
+Resolve exact body/dungeon/level via generated per-voxel structure annotation and layout Z; require actual supported clear spawn/drop positions. Actor/corpse and resource/drop coordinates stay on universal grid. Corpse stacking uses canonical voxel; fourth corpse may slide to supported adjacent cell after terrain/door clearance. Non-spherical conversion and older layout repair remain outstanding.
