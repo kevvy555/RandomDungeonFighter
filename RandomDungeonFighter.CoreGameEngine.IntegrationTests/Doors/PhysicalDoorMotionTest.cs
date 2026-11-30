@@ -104,4 +104,36 @@ public sealed class PhysicalDoorMotionTest
         Assert.That(left.State,Is.EqualTo(DoorState.Open));
         Assert.That(right.State,Is.EqualTo(DoorState.Destroyed));
     }
+
+    [Test]
+    public void SharedKeyUnlocksBothLeavesWithoutOpeningEither()
+    {
+        var manager=new DoorManager();var a=EntityId.New();var b=EntityId.New();var key=EntityId.New();
+        var left=Leaf(-1,DoorHingeSide.Left,a,b,locked:true);
+        var right=Leaf(0,DoorHingeSide.Right,b,a,locked:true);
+        left.LinkedKeyId=key;right.LinkedKeyId=key;
+        manager.AddDoor(left);manager.AddDoor(right);
+        Assert.That(manager.UnlockDoor(a,EntityId.New()),Is.False);
+        Assert.That(left.IsLocked&&right.IsLocked,Is.True);
+        Assert.That(manager.UnlockDoor(b,key),Is.True);
+        Assert.That(left.IsLocked||right.IsLocked,Is.False);
+        Assert.That(left.LinkedKeyId,Is.Null);
+        Assert.That(right.LinkedKeyId,Is.Null);
+        Assert.That(left.State,Is.EqualTo(DoorState.Closed));
+        Assert.That(right.State,Is.EqualTo(DoorState.Closed));
+        Assert.That(manager.UnlockDoor(a,key),Is.False);
+    }
+
+    [Test]
+    public void DoorPushUsesActualContactAndAdvancesAwayFromPlayer()
+    {
+        var (body,world)=Fixture();
+        var door=Leaf();body.Doors.AddDoor(door);
+        var player=SpatialCoordinateMath.Translate(VoxelAddress.FromAbsolute(0,1,0,Size).Center,Size,0,-.1,0);
+        var motion=new PhysicalDoorMotion(world,body);
+        Assert.That(motion.FindPushContact(player,-Vector2.UnitY,.2f,.25f),Is.SameAs(door));
+        Assert.That(motion.TryPush(door,player,.25f,.3f),Is.True);
+        Assert.That(door.CurrentAngleDegrees,Is.GreaterThan(0));
+        Assert.That(PhysicalDoorPanel.FromDoor(door,Size).Overlaps(player,.25f,Size),Is.False);
+    }
 }
