@@ -97,7 +97,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             return (false,"Item geometry unavailable");
         if(body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id||o.ObjectId==id.Value))
             return (false,"Item already exists in world");
-        if(!characters.TryGetItemLoad(item,out _,out var itemMass))return (false,"Invalid item contents or mass");
+        if(!characters.TryGetItemLoad(item,out _,out var itemMass)||itemMass>float.MaxValue)return (false,"Invalid item contents or mass");
         if(!TryFindDropPosition(world,body,view.Position,direction,root.Width,root.Height,root.Depth,out var itemPosition))
             return (false,"No clear space to drop item");
         if(!characters.TryReleaseItemForDrop(id))
@@ -237,7 +237,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
     private string PickupItem(CelestialBodyState body,EntityId id,Action remove)
     {
         var item=characters.GetItem(id);
-        if(item is null)return "Item unavailable";
+        if(item is null||!item.Parts.ContainsKey(item.RootPartId))return "Item unavailable";
         if(characters.GetCurrentCharacter()?.OwnsItem(id)==true)return "Item already owned";
         if(item.OwnerCharacterId.HasValue)return "World item has inconsistent ownership";
         var containers=new ContainerService(characters.ItemStorage);
