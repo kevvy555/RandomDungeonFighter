@@ -4,7 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using EntityId=RandomDungeonFighter.CoreGameEngine.Items.Common.EntityId;
 using N=System.Numerics.Vector3;
 
 namespace RandomDungeonFighter.Godot.Game.Diagnostics;
