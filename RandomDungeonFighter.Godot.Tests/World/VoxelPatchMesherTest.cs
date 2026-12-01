@@ -80,4 +80,29 @@ public sealed class VoxelPatchMesherTest
         Assert.That(Volume(SegmentAddress.Origin).GetKind(3,3,4),Is.EqualTo(SegmentTileKind.Rock));
         Assert.That(body.IsDug(3,3,3),Is.True);
     }
+    [Test]
+    public void TextureLayersUseExposedFaceSemanticsAndCompleteQuadUvs()
+    {
+        var body=new CelestialBodyState();body.SetDug(3,3,3);
+        var sphere=new SphereRegionShape(.5,.5,.5,4);
+        var patch=new VoxelPatch(new VoxelAddress(SegmentAddress.Origin,0,0,0));
+        var data=VoxelPatchMesher.Build(patch,8,a=>new CelestialSegmentVolume(a,8,sphere,body),
+            _=>Colors.White,textureLayer:(cell,material,kind,floor,structure)=>floor?7:2);
+        Assert.That(data.FaceCount,Is.EqualTo(6));
+        Assert.That(data.UVs.Length,Is.EqualTo(data.Vertices.Length));
+        Assert.That(data.TextureLayers.Length,Is.EqualTo(data.Vertices.Length));
+        for(var i=0;i<data.Vertices.Length;i+=4)
+        {
+            Assert.That(data.UVs.Skip(i).Take(4).Distinct().Count(),Is.EqualTo(4));
+            Assert.That(data.TextureLayers.Skip(i).Take(4).All(l=>l.X==(data.Normals[i]==Vector3.Up?7:2)),Is.True);
+        }
+    }
+
+    [Test]
+    public void TextureVariationHashIsStableAndIncludesSegmentCoordinates()
+    {
+        var cell=new VoxelAddress(SegmentAddress.Origin,3,3,3);
+        Assert.That(LegacyWorldTextures.StableHash(cell),Is.EqualTo(LegacyWorldTextures.StableHash(cell)));
+        Assert.That(LegacyWorldTextures.StableHash(cell),Is.Not.EqualTo(LegacyWorldTextures.StableHash(new VoxelAddress(new SegmentAddress(1,0,0),3,3,3))));
+    }
 }
