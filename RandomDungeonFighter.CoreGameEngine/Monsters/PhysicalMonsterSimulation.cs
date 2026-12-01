@@ -117,15 +117,15 @@ public sealed class PhysicalMonsterSimulation
         var decisionSeconds=_accumulator;
         if(decide)_accumulator=0;
         var attackers=new List<MonsterInstance>();
-        var radius=controller.PhysicalCollisionRadius;
+        var playerShape=controller.PhysicalClearance;
         foreach(var m in active)
         {
             m.Tier=ResolveTier(m,view.Position,size,level?.DungeonIndex,level?.Index);
             if(m.Tier==SimulationTier.Dormant)continue;
-            nav.RecoverOverlap(m,view.Position,radius,controller.GetPlayerEffectiveStrength());
+            nav.RecoverOverlap(m,view.Position,playerShape,controller.GetPlayerEffectiveStrength());
             if(!_brains.TryGetValue(m.Id,out var brain))_brains[m.Id]=brain=new();
             var before=m.Position;
-            brain.Move(m,nav,view.Position,radius,seconds);
+            brain.Move(m,nav,view.Position,playerShape,seconds);
             if(!_steps.TryGetValue(m.Id,out var steps))_steps[m.Id]=steps=new();
             if(steps.Advance(nav.Difference(m.Position,before).Length(),true))
                 _soundCues.Add(new(GameSoundId.MonsterFootstep,m.Position));

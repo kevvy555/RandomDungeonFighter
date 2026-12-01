@@ -1,3 +1,4 @@
+using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
@@ -93,5 +94,45 @@ public sealed class PhysicalMonsterNavigationTest
         Assert.That(m.StaminaCurrent,Is.EqualTo(90));
         Assert.That(m.SwingTimer,Is.Zero);
         Assert.That(nav.TryAttackDoor(m,At(2,0)),Is.False);
+    }
+
+    [Test]
+    public void AnatomicalNavigationAndMovementUseTheSameStandingHeight()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(2,2,2);body.SetRoom(3,2,2);body.SetRoom(4,2,2);
+        var m=Actor(2,2);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        m.Position=SpatialCoordinateMath.Translate(At(2,2),8,0,0,-.0499);
+        body.Monsters.Add(m);
+        var world=new WorldVolumeQueries(8,a=>new CelestialSegmentVolume(a,8,new SphereRegionShape(0,0,0,10),body));
+        var nav=new PhysicalMonsterNavigation(world,body,resolveShape:_=>shape);
+        var goal=nav.Cell(At(3,2));
+        Assert.That(nav.Find(m,goal,false),Is.Not.Null);
+        nav.TryMove(m,goal,At(7,7),shape,1);
+        Assert.That(nav.Cell(m.Position),Is.EqualTo(goal));
+        Assert.That(m.Position.Local.Z,Is.EqualTo(2.4501f).Within(.001f));
+        Assert.That(shape.CanOccupy(new TerrainMotionSolver(world),m.Position),Is.True);
+        nav.TryDirectChase(m,At(4,2),At(7,7),shape,1);
+        Assert.That(nav.Cell(m.Position),Is.EqualTo(nav.Cell(At(4,2))));
+        Assert.That(m.Position.Local.Z,Is.EqualTo(2.4501f).Within(.001f));
+    }
+
+    [Test]
+    public void OversizedAnatomicalMonsterCannotPlanOrMoveThroughOneVoxelHighRoom()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(2,2,2);body.SetRoom(2,2,3);body.SetRoom(3,2,2);
+        var m=Actor(2,2);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.65f),Vector3.UnitZ);
+        m.Position=SpatialCoordinateMath.Translate(At(2,2),8,0,0,.1501);
+        var nav=new PhysicalMonsterNavigation(
+            new WorldVolumeQueries(8,a=>new CelestialSegmentVolume(a,8,new SphereRegionShape(0,0,0,10),body)),body,
+            resolveShape:_=>shape);
+        var goal=nav.Cell(At(3,2));var before=m.Position;
+        Assert.That(nav.Find(m,goal,false),Is.Null);
+        Assert.That(nav.TryMove(m,goal,At(7,7),shape,1),Is.False);
+        Assert.That(nav.TryDirectChase(m,At(3,2),At(7,7),shape,1),Is.False);
+        Assert.That(m.Position,Is.EqualTo(before));
     }
 }

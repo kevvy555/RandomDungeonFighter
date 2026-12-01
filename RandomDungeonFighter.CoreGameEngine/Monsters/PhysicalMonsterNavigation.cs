@@ -9,11 +9,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 /// <summary>Per-body navigation over actual supported voxels. Legacy monsters do not travel stairs.</summary>
 internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,CelestialBodyState body,
     Action<SegmentAddress,SegmentAddress>? segmentChanged=null,Action<PhysicalSoundCue>? sound=null,
-    Func<MonsterInstance,Combat.Injuries.StatModifierSet>? injuries=null)
+    Func<MonsterInstance,Combat.Injuries.StatModifierSet>? injuries=null,
+    Func<MonsterInstance,PhysicalClearanceShape>? resolveShape=null)
 {
     private int Size=>world.SegmentSize;
     internal Combat.Injuries.StatModifierSet Injury(MonsterInstance m)=>injuries?.Invoke(m)??Combat.Injuries.StatModifierSet.None;
     internal static float Radius(MonsterInstance m)=>PhysicalActorCollision.Radius(m.CollisionRadius);
+    private PhysicalClearanceShape Shape(MonsterInstance m)=>resolveShape?.Invoke(m)??new PhysicalClearanceShape(Radius(m));
     internal VoxelAddress Cell(SpatialCoordinate p)=>VoxelAddress.FromPosition(p,Size);
     internal Vector3 Difference(SpatialCoordinate a,SpatialCoordinate b)=>PhysicalSight.Difference(a,b,Size);
     internal bool Visible(SpatialCoordinate from,SpatialCoordinate to)=>PhysicalSight.IsClear(world,body.Doors,from,to)&&!PhysicalCorpseStacks.BlocksRay(body,from,to,Size);
@@ -49,36 +51,46 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
     {
         var current=Cell(m.Position);
         var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalCorpseStacks.BlocksVolume(body,p,r,Size)||
-            PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
+            PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size),(p,half)=>PhysicalCorpseStacks.BlocksVolume(body,p,half,Size)||
+            PhysicalDoorCollision.IsBlocked(body.Doors,p,half,Size));
         var path=new PhysicalPathfinder(world,terrain);
         var candidates=new[]{Offset(current,1,0),Offset(current,-1,0),Offset(current,0,1),Offset(current,0,-1)}
-            .Where(next=>path.IsValidLink(current,next,Radius(m),true)).ToArray();
+            .Where(next=>path.IsValidLink(current,next,Shape(m),true)).ToArray();
         return candidates.Length==0?null:new[]{current,candidates[rng.Next(candidates.Length)]};
     }
 
     internal VoxelAddress[]? Find(MonsterInstance m,VoxelAddress goal,bool alert)
     {
         var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalCorpseStacks.BlocksVolume(body,p,r,Size)||body.Doors.AllDoors.Any(d=>d.IsAlive&&
-            (!alert||d.IsLocked)&&PhysicalDoorPanel.FromDoor(d,Size).Overlaps(p,r,Size)));
+            (!alert||d.IsLocked)&&PhysicalDoorPanel.FromDoor(d,Size).Overlaps(p,r,Size)),
+            (p,half)=>PhysicalCorpseStacks.BlocksVolume(body,p,half,Size)||body.Doors.AllDoors.Any(d=>d.IsAlive&&
+            (!alert||d.IsLocked)&&PhysicalDoorPanel.FromDoor(d,Size).Overlaps(p,half,Size)));
         var path=new PhysicalPathfinder(world,terrain);
         var blocked=PhysicalCorpseStacks.BlockingCells(body,Size).ToHashSet();
         var start=Cell(m.Position);
         if(start.Segment.SegZ!=goal.Segment.SegZ||start.Z!=goal.Z)return null;
-        return path.FindPath(start,goal,Radius(m),true,blocked.Contains);
+        return path.FindPath(start,goal,Shape(m),true,blocked.Contains);
     }
 
     internal void RecoverOverlap(MonsterInstance m,SpatialCoordinate player,float radius,double strength)
+        =>RecoverOverlap(m,player,new PhysicalClearanceShape(radius),strength);
+
+    internal void RecoverOverlap(MonsterInstance m,SpatialCoordinate player,PhysicalClearanceShape playerShape,double strength)
     {
-        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
-        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged);
+        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size),
+            (p,half)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,half,Size));
+        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged,Shape);
         var before=m.Position;
-        m.Position=collision.RecoverMonster(m,player,radius,strength);
+        m.Position=collision.RecoverMonster(m,player,playerShape,strength);
         if(before.Segment!=m.Position.Segment)segmentChanged?.Invoke(before.Segment,m.Position.Segment);
     }
 
     internal bool TryMove(MonsterInstance m,VoxelAddress next,SpatialCoordinate player,float playerRadius,float seconds)
+        =>TryMove(m,next,player,new PhysicalClearanceShape(playerRadius),seconds);
+
+    internal bool TryMove(MonsterInstance m,VoxelAddress next,SpatialCoordinate player,PhysicalClearanceShape playerShape,float seconds)
     {
-        var radius=Radius(m);
+        var shape=Shape(m);
         var current=Cell(m.Position);
         if(current.Segment.SegZ!=next.Segment.SegZ||current.Z!=next.Z||world.IsVerticalConnector(next))return false;
         var door=DoorAt(next);
@@ -92,32 +104,37 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             body.Doors.OpenDoor(door.DoorId);
             sound?.Invoke(new(GameSoundId.DoorOpen,next.Center));
         }
-        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||
-            world.IsVerticalConnector(Cell(p)));
+        var terrain=MovementTerrain();
         var nav=new PhysicalPathfinder(world,terrain);
-        if(!nav.TryGetWaypoint(next,radius,out var target))return false;
-        return MoveToward(m,target,player,playerRadius,seconds,terrain);
+        if(!nav.TryGetWaypoint(next,shape,out var target))return false;
+        return MoveToward(m,target,player,playerShape,seconds,terrain);
     }
 
     internal bool TryDirectChase(MonsterInstance m,SpatialCoordinate target,SpatialCoordinate player,float radius,float seconds)
+        =>TryDirectChase(m,target,player,new PhysicalClearanceShape(radius),seconds);
+
+    internal bool TryDirectChase(MonsterInstance m,SpatialCoordinate target,SpatialCoordinate player,PhysicalClearanceShape playerShape,float seconds)
     {
-        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||
-            world.IsVerticalConnector(Cell(p)));
+        var shape=Shape(m);
+        var terrain=MovementTerrain();
         var path=new PhysicalPathfinder(world,terrain);
         var cell=Cell(target);var start=Cell(m.Position);
-        if(cell.Segment.SegZ!=start.Segment.SegZ||cell.Z!=start.Z||!path.TryGetWaypoint(cell,Radius(m),out var waypoint))return false;
+        if(cell.Segment.SegZ!=start.Segment.SegZ||cell.Z!=start.Z||!path.TryGetWaypoint(cell,shape,out var waypoint))return false;
         // The direct fallback must not approach a target across an invalid connector or wall.
         // Replanning owns navigation around an obstruction.
         var delta=Difference(waypoint,m.Position);
-        if(delta.LengthSquared()>0 && Difference(terrain.Sweep(m.Position,delta,Radius(m),false),waypoint).LengthSquared()>.000001f)
+        if(delta.LengthSquared()>0 && Difference(shape.Sweep(terrain,m.Position,delta,false),waypoint).LengthSquared()>.000001f)
             return false;
-        return MoveToward(m,waypoint,player,radius,seconds,terrain);
+        return MoveToward(m,waypoint,player,playerShape,seconds,terrain);
     }
 
-    private bool MoveToward(MonsterInstance m,SpatialCoordinate target,SpatialCoordinate player,float playerRadius,float seconds,TerrainMotionSolver terrain)
+    private TerrainMotionSolver MovementTerrain()=>new(world,
+        (p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||world.IsVerticalConnector(Cell(p)),
+        (p,half)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,half,Size)||world.IsVerticalConnector(Cell(p)));
+
+    private bool MoveToward(MonsterInstance m,SpatialCoordinate target,SpatialCoordinate player,PhysicalClearanceShape playerShape,float seconds,TerrainMotionSolver terrain)
     {
         var delta=Difference(target,m.Position);
-        var radius=Radius(m);
         var length=delta.Length();
         if(length*length<MonsterAI.WaypointReachedSq)return true;
         var angle=MathF.Atan2(delta.X,-delta.Y);
@@ -126,9 +143,9 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         if(injury.SpecialEffects.Contains("CannotWalk"))return false;
         var speed=m.SpeedTilesPerSecond*(float)(m.BloodSpeedMultiplier*injury.SpeedMultiplier)*(m.Tier==SimulationTier.Reduced?.5f:1);
         if(!float.IsFinite(speed)||speed<=0||seconds<=0)return false;
-        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged);
+        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged,Shape);
         var before=m.Position;
-        m.Position=collision.MoveMonster(m,delta/length*Math.Min(length,speed*seconds),player,playerRadius);
+        m.Position=collision.MoveMonster(m,delta/length*Math.Min(length,speed*seconds),player,playerShape);
         if(before.Segment!=m.Position.Segment)segmentChanged?.Invoke(before.Segment,m.Position.Segment);
         var travelled=Difference(m.Position,before).Length();
         if(travelled>.00001f)

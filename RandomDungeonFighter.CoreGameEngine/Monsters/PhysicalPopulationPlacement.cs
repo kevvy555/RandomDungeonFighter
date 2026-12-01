@@ -14,26 +14,32 @@ public sealed class PhysicalPopulationPlacement
     private readonly WorldVolumeQueries _world;
     private readonly SphereDungeonLayout.LevelInfo _level;
     private readonly PhysicalPathfinder _navigation;
-    private readonly List<(SpatialCoordinate Position, float Radius)> _reserved = new();
+    private readonly List<(SpatialCoordinate Position, PhysicalClearanceShape Shape)> _reserved = new();
     private readonly SpatialCoordinate _player;
+    private readonly PhysicalClearanceShape _playerShape;
+    private readonly Func<MonsterInstance,PhysicalClearanceShape>? _resolveShape;
 
     public PhysicalPopulationPlacement(CelestialBodyState body, WorldVolumeQueries world,
-        SphereDungeonLayout.LevelInfo level, SpatialCoordinate player)
+        SphereDungeonLayout.LevelInfo level, SpatialCoordinate player,
+        Func<MonsterInstance,PhysicalClearanceShape>? resolveShape=null,PhysicalClearanceShape? playerShape=null)
     {
         _body = body;
         _world = world;
         _level = level;
         _player = player;
+        _resolveShape=resolveShape;
+        _playerShape=playerShape??new PhysicalClearanceShape(.49f);
         var terrain = new TerrainMotionSolver(world,
-            (p,r) => PhysicalDoorCollision.IsBlocked(body.Doors,p,r,world.SegmentSize));
+            (p,r) => PhysicalDoorCollision.IsBlocked(body.Doors,p,r,world.SegmentSize),
+            (p,half)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,half,world.SegmentSize));
         _navigation = new PhysicalPathfinder(world, terrain);
         foreach (var actor in body.Monsters.Concat(body.DeadMonsters))
             if (actor.UsesPhysicalPosition && actor.IsActive)
-                _reserved.Add((actor.Position, Radius(actor)));
+                _reserved.Add((actor.Position, Shape(actor)));
     }
 
-    private static float Radius(MonsterInstance actor) =>
-        PhysicalActorCollision.Radius(actor.CollisionRadius);
+    private PhysicalClearanceShape Shape(MonsterInstance actor) =>
+        _resolveShape?.Invoke(actor)??new PhysicalClearanceShape(PhysicalActorCollision.Radius(actor.CollisionRadius));
 
     public bool TryPlace(MonsterInstance actor)
     {
@@ -41,7 +47,7 @@ public sealed class PhysicalPopulationPlacement
             !float.IsFinite(actor.X) || !float.IsFinite(actor.Y)) return false;
         var originX = (long)Math.Floor(actor.X);
         var originY = (long)Math.Floor(actor.Y);
-        var radius = Radius(actor);
+        var shape = Shape(actor);
         // Legacy corridor placement and room offsets sometimes land in rock.
         // Search locally in increasing distance, staying in the actual structure type.
         var limit = actor.IsCorridorSpawn ? 4 : Math.Clamp(actor.OriginRoomRadius, 1, 32);
@@ -59,11 +65,11 @@ public sealed class PhysicalPopulationPlacement
             if (!actor.IsCorridorSpawn &&
                 (Math.Abs(x-actor.OriginRoomCenterX) > actor.OriginRoomRadius ||
                  Math.Abs(y-actor.OriginRoomCenterY) > actor.OriginRoomRadius)) continue;
-            if (!_navigation.TryGetWaypoint(cell, radius, out var position) ||
-                Overlaps(position, radius, _player, .49f) ||
-                _reserved.Any(p => Overlaps(position, radius, p.Position, p.Radius))) continue;
+            if (!_navigation.TryGetWaypoint(cell, shape, out var position) ||
+                Overlaps(position, shape, _player, _playerShape) ||
+                _reserved.Any(p => Overlaps(position, shape, p.Position, p.Shape))) continue;
             actor.SetPhysicalLocation(position, _level.Index, _level.DungeonIndex, _world.SegmentSize);
-            _reserved.Add((position, radius));
+            _reserved.Add((position, shape));
             return true;
         }
         return false;
@@ -89,10 +95,15 @@ public sealed class PhysicalPopulationPlacement
         return false;
     }
 
-    private bool Overlaps(SpatialCoordinate a, float ar, SpatialCoordinate b, float br)
+    private bool Overlaps(SpatialCoordinate a, PhysicalClearanceShape first, SpatialCoordinate b, PhysicalClearanceShape second)
     {
-        var (x,y,z) = SpatialCoordinateMath.RelativeTo(a,b,_world.SegmentSize);
-        var distance = ar + br;
-        return x*x + y*y + z*z < distance*distance;
+        // Preserve exact legacy spawn-reservation semantics until scale activation.
+        if(!first.Anatomy.HasValue&&!second.Anatomy.HasValue)
+        {
+            var (x,y,z)=SpatialCoordinateMath.RelativeTo(a,b,_world.SegmentSize);
+            var distance=first.Radius+second.Radius;
+            return x*x+y*y+z*z<distance*distance;
+        }
+        return first.Overlaps(PhysicalSight.Difference(a,b,_world.SegmentSize),second);
     }
 }
