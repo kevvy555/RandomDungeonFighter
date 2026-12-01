@@ -121,6 +121,7 @@ public sealed class GameSessionController
     /// pipeline to scale walk/run playback rate.
     /// </summary>
     public float EffectiveSpeedTilesPerSecond { get; private set; }
+    public System.Numerics.Vector2 PhysicalLocalTravel {get;private set;}
 
     /// <summary>
     /// Per-frame stride speed multiplier set by the animation system.
@@ -481,6 +482,7 @@ public sealed class GameSessionController
     public void UpdatePhysical(InputState input,int verticalDirection,float seconds)
     {
         _activePhysicalVerticalMotion=false;
+        PhysicalLocalTravel=System.Numerics.Vector2.Zero;
         var jumpRequested=input.Jump&&!_physicalJumpHeld;
         _physicalJumpHeld=input.Jump;
         if (!IsPlaying) return;
@@ -528,9 +530,10 @@ public sealed class GameSessionController
         else
         {
             var multiplier=IsExhausted?ExhaustedSpeedMultiplier:IsRunning?RunSpeedMultiplier:1f;
-            var speed=SpeedTilesPerSecond*multiplier*GetPlayerBloodSpeedMultiplier()*GetPlayerInjurySpeedMultiplier()*StrideSpeedMultiplier;
+            var speed=SpeedTilesPerSecond*multiplier*GetPlayerBloodSpeedMultiplier()*GetPlayerInjurySpeedMultiplier();
             var before=motion.Position;
             motion.MoveGround(input,FacingAngle,speed*seconds);
+            PhysicalLocalTravel=new System.Numerics.Vector2((input.StrafeRight?1:0)-(input.StrafeLeft?1:0),(input.Up?1:0)-(input.Down?1:0));
             var actual=SpatialCoordinateMath.RelativeTo(motion.Position,before,Session.Config.SegmentSizeTiles);
             EffectiveSpeedTilesPerSecond=seconds>0?(float)(Math.Sqrt(actual.X*actual.X+actual.Y*actual.Y+actual.Z*actual.Z)/seconds):0;
             if(isMoving) DrainStaminaForMovement(seconds,IsRunning?RunSpeedMultiplier:1f);

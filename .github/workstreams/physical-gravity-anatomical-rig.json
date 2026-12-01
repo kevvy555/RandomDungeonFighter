@@ -140,8 +140,15 @@
       "id": "S10",
       "issue": 90,
       "title": "Introduce true 3D joint pose and constraints",
-      "status": "implementation-in-progress",
-      "notes": "Native anatomical angle representation, mirrored axes, independent native constraints, physical snapshot consumption and no limb translation. Legacy action path remains until later conversion."
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Native anatomical angle representation, mirrored axes, independent native constraints, physical snapshot consumption and no limb translation. Legacy action path remains until later conversion.",
+      "validation": {
+        "sha": "930168d59574f1def5a49b02c6755bab2cf4dbfe",
+        "run": 46627514038,
+        "core": 741,
+        "dal": 9,
+        "godot": 129
+      }
     },
     {
       "id": "S11",
@@ -154,7 +161,8 @@
       "id": "S12",
       "issue": 92,
       "title": "Replace walk/run and idle animation with 3D gait",
-      "status": "planned"
+      "status": "implementation-in-progress",
+      "notes": "Native grounded gait integrated via shared snapshots and existing Node3D adapter; blend, per-leg contact, no speed/bob scaling. Native skeleton decision and terrain foot locking, action conversion and runtime gait review pending."
     },
     {
       "id": "S13",

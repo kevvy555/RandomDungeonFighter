@@ -1,3 +1,4 @@
+using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Animation.Clips;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
@@ -5,7 +6,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 /// <summary>Read-only locomotion input from the physical game session. Seconds are real frame time.</summary>
 public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTilesPerSecond, bool Grounded,
-    float? JumpProgress = null, float? SwingProgress = null, int? KickSide=null,float? KickProgress=null,float? NodProgress=null);
+    float? JumpProgress = null, float? SwingProgress = null, int? KickSide=null,float? KickProgress=null,float? NodProgress=null)
+{
+    public Vector2? LocalTravel {get;init;}
+    public bool Running {get;init;}
+}
 
 public sealed record PhysicalActionPose(float Progress,EquippedGripAssessment? Grip);
 
@@ -24,6 +29,7 @@ public sealed class CreaturePosePlayer
     private bool _walking;
     public bool IsWalking => _walking;
     private readonly WalkTuning _tuning;
+    private readonly NativeGaitPlayer _nativeGait;
     public float WalkPhase=>_walking&&_base is not null?_base.CurrentTime/_walk.DurationSeconds:0;
     public float StrideMultiplier=>_walking?1-_tuning.StrideAmplitude*MathF.Cos(4*MathF.PI*WalkPhase):1;
     public float BobScale=>_walking?1-_tuning.BobAmplitude*MathF.Cos(4*MathF.PI*WalkPhase):1;
@@ -33,6 +39,7 @@ public sealed class CreaturePosePlayer
     {
         _tuning=tuning??new WalkTuning();
         _parts = layout.Parts;
+        _nativeGait=new NativeGaitPlayer(layout,_tuning);
         // Include severed slots in the clip indexing. Losing a left limb must
         // not renumber the remaining right limb or reset other pairs' gait.
         int Count(BodyPartType type) => _parts.Where(p => p.Part.PartType == type)
@@ -80,6 +87,36 @@ public sealed class CreaturePosePlayer
         if(frame.NodProgress is { } nod&&float.IsFinite(nod))
             ApplyAdditive(pose,_nod,Math.Clamp(nod,0,1));
         return pose;
+    }
+
+    /// <summary>Native locomotion for the physical host. Existing action tracks
+    /// retain their legacy sample until their dedicated migration stories.</summary>
+    public NativeCreaturePose? SampleNativeLocomotion(CreatureMotionFrame frame,EquippedGripAssessment? grip)
+    {
+        var native=_nativeGait.Step(frame);
+        if(!frame.Grounded||frame.JumpProgress.HasValue)return null;
+        GroundContact=_nativeGait.GroundContact;
+        if(frame.SwingProgress.HasValue&&grip is not null)
+        {
+            var hands=_parts.Where(p=>p.Part.PartType==BodyPartType.Hand&&grip.ParticipatingHandIds.Contains(p.Part.ComponentId))
+                .Select(p=>p.PoseIndex).ToHashSet();
+            foreach(var p in _parts.Where(p=>hands.Contains(p.PoseIndex)&&
+                p.Part.PartType is BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger))
+                native.Remove(p.Part.PartType,p.PoseIndex);
+        }
+        if(frame.KickSide is { } side&&frame.KickProgress.HasValue)
+        {
+            foreach(var p in _parts.Where(p=>p.PoseIndex==side&&
+                p.Part.PartType is BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot or BodyPartType.Toe))
+                native.Remove(p.Part.PartType,p.PoseIndex);
+            var states=_parts.Where(p=>p.Part.PartType==BodyPartType.UpperLeg).ToDictionary(p=>p.PoseIndex,
+                p=>p.PoseIndex==side?LegPlantState.Lifted:GroundContact.GetLegState(p.PoseIndex));
+            GroundContact=new GroundContactInfo(states);
+        }
+        if(frame.NodProgress.HasValue)
+            foreach(var p in _parts.Where(p=>p.Part.PartType==BodyPartType.Head))
+                native.Remove(p.Part.PartType,p.PoseIndex);
+        return native;
     }
 
     private void ApplySwing(AnimationPose pose, EquippedGripAssessment grip, float progress)

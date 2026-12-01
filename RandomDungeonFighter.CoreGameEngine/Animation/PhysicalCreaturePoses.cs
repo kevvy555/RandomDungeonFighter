@@ -1,3 +1,4 @@
+using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -21,7 +22,8 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
     private readonly Dictionary<EntityId,Entry> _entries=new();
     private readonly GripAssessmentService _grips=new();
     public WalkTuning Tuning {get;}=new();
-    public float StrideMultiplier(EntityId id)=>_entries.GetValueOrDefault(id)?.Player.StrideMultiplier??1;
+    // Physical cadence reads movement; it no longer modulates authoritative speed.
+    public float StrideMultiplier(EntityId id)=>1;
     public PhysicalRigSnapshot? Get(EntityId id)=>_entries.GetValueOrDefault(id)?.Snapshot;
     public void Clear()=>_entries.Clear();
 
@@ -33,7 +35,8 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         var live=new HashSet<EntityId>();
         if(player is not null)
             Sample(player,view.Position,size,new(seconds,controller.EffectiveSpeedTilesPerSecond,
-                controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null,playerSwing,kickSide,kickProgress,nodProgress),live,
+                controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null,playerSwing,kickSide,kickProgress,nodProgress)
+                {LocalTravel=controller.PhysicalLocalTravel,Running=controller.IsRunning},live,
                 action:actions?.GetValueOrDefault(player.Id));
         if(controller.CurrentDigState is { } body&&view.Context!=PhysicalMovementContext.Space)
         {
@@ -66,13 +69,17 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         if(measureSpeed&&frame.Seconds>0&&entry.Previous is { } previous)
         {
             var d=SpatialCoordinateMath.RelativeTo(position,previous,size);
-            frame=frame with {SpeedTilesPerSecond=(float)(Math.Sqrt(d.X*d.X+d.Y*d.Y)/frame.Seconds)};
+            var facing=creature.FacingAngle;
+            var right=(float)(d.X*MathF.Cos(facing)+d.Y*MathF.Sin(facing));
+            var forward=(float)(d.X*MathF.Sin(facing)-d.Y*MathF.Cos(facing));
+            frame=frame with {SpeedTilesPerSecond=(float)(Math.Sqrt(d.X*d.X+d.Y*d.Y)/frame.Seconds),LocalTravel=new Vector2(right,forward)};
         }
         entry.Previous=position;
         var grip=action is not null?action.Grip:frame.SwingProgress.HasValue?_grips.AssessEquipped(creature,resolveItem):null;
         var pose=creature.IsDead?null:entry.Player.Step(frame,grip);
+        var native=creature.IsDead?null:entry.Player.SampleNativeLocomotion(frame,grip);
         entry.Snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,species.GetDefinition(creature.SpeciesId),
-            pose,entry.Player.GroundContact,frame.KickSide,creature.IsDead?1:entry.Player.BobScale);
+            pose,entry.Player.GroundContact,frame.KickSide,creature.IsDead?1:entry.Player.BobScale,native);
         live.Add(creature.Id);
     }
 }
