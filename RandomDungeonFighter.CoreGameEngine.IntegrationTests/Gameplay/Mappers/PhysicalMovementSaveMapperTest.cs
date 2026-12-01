@@ -87,4 +87,16 @@ public sealed class PhysicalMovementSaveMapperTest
         dto.FallSpeed=0;dto.Jump=snapshot.Jump! with {HorizontalSpeed=null};
         Assert.Throws<InvalidDataException>(()=>PhysicalMovementSaveMapper.Restore(dto,p,8,_=>true));
     }
+
+    [Test]
+    public void ExplicitCalibrationRoundTripsAndInvalidScaleIsRejected()
+    {
+        var p=new SpatialCoordinate(0,0,0,1,1,1);
+        var snapshot=new PhysicalMovementSnapshot(p,PhysicalMovementContext.Space,null,0,0,0,0,0){MetresPerTile=3};
+        var dto=PhysicalMovementSaveMapper.Capture(snapshot,p,8,_=>false);
+        Assert.That(PhysicalMovementSaveMapper.Restore(JsonSerializer.Deserialize<PhysicalMovementSaveDto>(JsonSerializer.Serialize(dto)),p,8,_=>false),
+            Is.EqualTo(snapshot));
+        dto.MetresPerTile=-1;
+        Assert.Throws<InvalidDataException>(()=>PhysicalMovementSaveMapper.Restore(dto,p,8,_=>false));
+    }
 }

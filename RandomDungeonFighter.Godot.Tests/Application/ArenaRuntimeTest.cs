@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.Godot.Game.Application;
 using System.Text.Json;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.Godot.Tests.Application;
 
@@ -68,5 +69,29 @@ public sealed class ArenaRuntimeTest
         Assert.That(next.Items.GetItem(item!.Value),Is.Null);
         Assert.That(next.Player.StaminaCurrent,Is.EqualTo(config.PlayerStaminaMax));
         Assert.That(next.Fight.Outcome,Is.Null);
+    }
+
+    [Test]
+    public void ExplicitCalibrationFlowsThroughArenaMovementAiAndPoseAndCannotBeSilentlyChanged()
+    {
+        var calibration=new PhysicalAnatomyCalibration(3);
+        using var arena=new ArenaRuntime(new ArenaConfig(Seed:21,MonsterCount:1),_catalog,
+            new CraftingServices(),new GameSettings(),_root,calibration);
+        var controller=arena.Controller;
+        Assert.That(controller.AnatomyCalibration,Is.SameAs(calibration));
+        Assert.That(controller.PhysicalClearance,Is.EqualTo(calibration.StandingShape(arena.Player)));
+        var monster=controller.CurrentDigState!.Monsters.Single();
+        Assert.That(controller.ResolveMonsterClearance(monster),Is.EqualTo(calibration.StandingShape(monster)));
+        arena.Advance(InputState.None,.05f);
+        Assert.That(arena.Frame.GetPose(arena.Player.Id)?.Scale,Is.EqualTo(calibration.TilesPerMetre));
+        Assert.That(arena.Frame.GetPose(monster.Id)?.Scale,Is.EqualTo(calibration.TilesPerMetre));
+        controller.SaveSnapshot();
+        var saved=controller.Session.LastControllerSnapshot!.Physical!;
+        Assert.That(saved.MetresPerTile,Is.EqualTo(3));
+        Assert.Throws<InvalidOperationException>(()=>PhysicalCalibrationTransition.Prepare(controller.Session,
+            arena.World.Stream.Queries,saved,null,null));
+        var restored=PhysicalCalibrationTransition.Prepare(controller.Session,arena.World.Stream.Queries,saved,
+            calibration,controller.PhysicalClearance.Anatomy);
+        Assert.That(restored,Is.EqualTo(saved));
     }
 }

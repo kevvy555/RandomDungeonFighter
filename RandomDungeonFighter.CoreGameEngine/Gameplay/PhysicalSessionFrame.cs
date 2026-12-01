@@ -144,6 +144,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         float seconds, float swingCooldownSeconds = 0)
     {
         ArgumentNullException.ThrowIfNull(controller);
+        if(combat is not null&&combat.AnatomyCalibration?.MetresPerTile!=controller.AnatomyCalibration?.MetresPerTile)
+            throw new InvalidOperationException("Combat and movement must share the session anatomy calibration.");
         if (!float.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (!float.IsFinite(swingCooldownSeconds) || swingCooldownSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(swingCooldownSeconds));

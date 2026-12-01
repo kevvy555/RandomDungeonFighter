@@ -11,12 +11,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Arena;
 public static class PhysicalArenaBuilder
 {
     public static GameSession Build(ArenaConfig config,EntityId playerId,IReadOnlyList<MonsterInstance> opponents,
-        PhysicalClearanceShape? playerShape=null,Func<MonsterInstance,PhysicalClearanceShape>? opponentShape=null)
+        PhysicalClearanceShape? playerShape=null,Func<MonsterInstance,PhysicalClearanceShape>? opponentShape=null,
+        PhysicalAnatomyCalibration? calibration=null)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(opponents);
         if(config.RoomSize is <10 or >60||config.MonsterCount is <1 or >100||opponents.Count!=config.MonsterCount)
             throw new ArgumentException("Invalid arena room or opponent count.");
+        if(calibration is not null&&(playerShape is not {Anatomy:not null}||opponentShape is null))
+            throw new ArgumentException("Calibrated arena requires calibrated player and opponent clearance.");
         var size=SegmentSize.Default;
         var spatial=new SpatialManager(config.Seed){SegmentSizeTiles=size};
         var shape=new SphereRegionShape(.5,.5,.5,1.5);
@@ -37,7 +40,7 @@ public static class PhysicalArenaBuilder
             RoomCount:1,MinLevelCount:1,MaxLevelCount:1),spatial,position,isArena:true);
         session.LastControllerSnapshot=new ControllerSnapshot
         {
-            Physical=new(position,PhysicalMovementContext.Underground,region.Id,0,0,0,0,0),
+            Physical=new(position,PhysicalMovementContext.Underground,region.Id,0,0,0,0,0){MetresPerTile=calibration?.MetresPerTile},
             UndergroundMode=true,SurfaceModeChecked=true
         };
         session.SphereDigStates.Add(region.Id,body);

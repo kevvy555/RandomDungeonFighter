@@ -9,6 +9,7 @@ public sealed record PhysicalMovementSnapshot(
     double VelocityX,double VelocityY,double VelocityZ,float FacingAngle,double ReentryGraceSeconds)
 {
     public float FallSpeed {get;init;}
+    public float? MetresPerTile {get;init;}
     public PhysicalJumpSnapshot? Jump {get;init;}
 }
 

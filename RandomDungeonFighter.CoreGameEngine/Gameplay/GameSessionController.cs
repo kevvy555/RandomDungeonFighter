@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Doors;
@@ -148,6 +149,9 @@ public sealed class GameSessionController
     /// <summary>True when the player is currently sprinting.</summary>
     public PhysicalClearanceShape PhysicalClearance=>_physicalMotion?.Clearance??new PhysicalClearanceShape(PhysicalActorCollision.Radius(World.Player.CollisionRadius));
     public float PhysicalCollisionRadius=>PhysicalClearance.Radius;
+    public PhysicalAnatomyCalibration? AnatomyCalibration {get;}
+    public PhysicalClearanceShape ResolveMonsterClearance(MonsterInstance actor)=>
+        AnatomyCalibration?.StandingShape(actor)??new PhysicalClearanceShape(PhysicalActorCollision.Radius(actor.CollisionRadius));
     private bool _activePhysicalVerticalMotion;
     private float _acceptedVerticalSpeed;
     public float PhysicalVerticalSpeed=>_activePhysicalVerticalMotion?_acceptedVerticalSpeed:_physicalMotion?.SignedVerticalSpeed??0;
@@ -279,8 +283,9 @@ public sealed class GameSessionController
     private float _pushHighAngle;
 
     public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null,
-        InjuryEffectService? injuryEffectService = null, IInjuryEffectDefinitionService? injuryDefService = null)
+        InjuryEffectService? injuryEffectService = null, IInjuryEffectDefinitionService? injuryDefService = null,PhysicalAnatomyCalibration? anatomyCalibration=null)
     {
+        AnatomyCalibration=anatomyCalibration;
         Session = session ?? throw new ArgumentNullException(nameof(session));
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
         _characterService = characterService;
@@ -288,6 +293,8 @@ public sealed class GameSessionController
         _injuryDefService = injuryDefService;
         World = session.World;
         Spatial = session.Spatial;
+        if(anatomyCalibration is not null&&!session.IsPhysicalOnly)
+            throw new InvalidOperationException("Anatomical calibration requires a continuous physical session.");
         if(!session.IsPhysicalOnly)LoadNeighborMaps();
     }
 
@@ -311,6 +318,7 @@ public sealed class GameSessionController
         var snapshot=_physicalMotion?.Capture(FacingAngle)??_restoredPhysical;
         return snapshot is null?null:snapshot with
         {
+            MetresPerTile=_physicalMotion is not null?AnatomyCalibration?.MetresPerTile:snapshot.MetresPerTile,
             Jump=IsJumping?new PhysicalJumpSnapshot(_jumpTimer,_jumpDuration,_physicalJumpHeight,_physicalJumpFacing,_jumpSurfaceInput)
             {
                 UpwardSpeed=_physicalMotion?.UpwardSpeed??snapshot.Jump?.UpwardSpeed,
@@ -452,7 +460,12 @@ public sealed class GameSessionController
         {
             initial = GetPhysicalPlayerView();
         }
-        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState,GetPlayerEffectiveStrength);
+        var calibration=AnatomyCalibration;
+        var anatomy=calibration is null?null:(AnatomicalCollisionEnvelope?)calibration.StandingShape(
+            _characterService?.GetCurrentCharacter()??throw new InvalidOperationException("Calibrated movement requires the current character anatomy.")).Anatomy;
+        var restored=PhysicalCalibrationTransition.Prepare(Session,queries,_restoredPhysical,calibration,anatomy);
+        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,restored,Session.GetDigState,GetPlayerEffectiveStrength,
+            anatomy,calibration is null?null:ResolveMonsterClearance,calibration);
         _restoredPhysical=null;
         _physicalExcavation=new PhysicalExcavation(queries);
     }

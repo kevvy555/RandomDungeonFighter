@@ -39,7 +39,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         if(door is { } d)limit=Math.Min(limit,d.Distance);
         Target? best=null;
         var nearest=(float)limit;
-        var targets=Targets(body,world.SegmentSize).GroupBy(t=>t.Id).OrderBy(g=>g.Key);
+        var targets=Targets(body,world.SegmentSize,controller.AnatomyCalibration).GroupBy(t=>t.Id).OrderBy(g=>g.Key);
         foreach(var group in targets)
         {
             if(group.Key==Guid.Empty||group.Count()!=1)continue;
@@ -195,7 +195,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             !PhysicalCorpseStacks.BlocksRay(body,origin,contact,world.SegmentSize,VoxelAddress.FromPosition(position,world.SegmentSize));
     }
 
-    private IEnumerable<Target> Targets(CelestialBodyState body,int size)
+    private IEnumerable<Target> Targets(CelestialBodyState body,int size,PhysicalAnatomyCalibration? calibration)
     {
         foreach(var drop in body.DroppedItems.Where(d=>d.IsActive&&d.UsesPhysicalPosition))
         {
@@ -216,7 +216,15 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         }
         foreach(var corpse in body.DeadMonsters.Where(m=>m.IsActive&&m.IsDead&&m.UsesPhysicalPosition&&
             (m.CarriedKeyId.HasValue||m.ResourceChunks.Count>0)))
-            yield return new(corpse.Id.Value,PhysicalCorpseStacks.PosePosition(body,corpse,size),.4f,()=>PhysicalCorpseLoot.Loot(corpse,characters));
+        {
+            if(calibration is not null)
+            {
+                var volume=PhysicalCorpseVolume.FromCorpse(body,corpse,size,calibration.TilesPerMetre);
+                yield return new(corpse.Id.Value,volume.Center,0,()=>PhysicalCorpseLoot.Loot(corpse,characters),
+                    new PhysicalObjectBox(volume.Center,volume.HalfExtents*2));
+            }
+            else yield return new(corpse.Id.Value,PhysicalCorpseStacks.PosePosition(body,corpse,size),.4f,()=>PhysicalCorpseLoot.Loot(corpse,characters));
+        }
     }
 
     private string InteractPlaced(CelestialBodyState body,PlacedObject obj)

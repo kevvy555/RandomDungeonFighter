@@ -80,6 +80,7 @@ public sealed class PhysicalMovementSaveDto
     public float FacingAngle { get; set; }
     public double ReentryGraceSeconds { get; set; }
     public float FallSpeed {get;set;}
+    public float? MetresPerTile {get;set;}
     public Gameplay.PhysicalJumpSnapshot? Jump {get;set;}
 }
 

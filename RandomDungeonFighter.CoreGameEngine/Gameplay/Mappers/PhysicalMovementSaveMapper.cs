@@ -28,7 +28,7 @@ public static class PhysicalMovementSaveMapper
             Context = (int)snapshot.Context, BodyId = snapshot.BodyId,
             VelocityX = snapshot.VelocityX, VelocityY = snapshot.VelocityY, VelocityZ = snapshot.VelocityZ,
             FacingAngle = snapshot.FacingAngle, ReentryGraceSeconds = snapshot.ReentryGraceSeconds,
-            FallSpeed=snapshot.FallSpeed,Jump=snapshot.Jump
+            FallSpeed=snapshot.FallSpeed,Jump=snapshot.Jump,MetresPerTile=snapshot.MetresPerTile
         };
         Restore(dto, position, size, bodyExists);
         return dto;
@@ -48,6 +48,8 @@ public static class PhysicalMovementSaveMapper
         if (!double.IsFinite(dto.VelocityX) || !double.IsFinite(dto.VelocityY) || !double.IsFinite(dto.VelocityZ) ||
             !float.IsFinite(dto.FacingAngle) || !double.IsFinite(dto.ReentryGraceSeconds) || dto.ReentryGraceSeconds < 0)
             throw new InvalidDataException("Physical movement values must be finite and valid.");
+        if(dto.MetresPerTile is { } scale&&(!float.IsFinite(scale)||scale<=0||!float.IsFinite(1f/scale)))
+            throw new InvalidDataException("Invalid physical anatomy calibration.");
         if(!float.IsFinite(dto.FallSpeed)||dto.FallSpeed<0||dto.FallSpeed>GroundGravity.TerminalFallSpeed)
             throw new InvalidDataException("Invalid physical fall speed.");
         if(dto.Jump is { } jump&&(context==PhysicalMovementContext.Space||!float.IsFinite(jump.Elapsed)||
@@ -62,6 +64,6 @@ public static class PhysicalMovementSaveMapper
         if (!position.IsValid||SpatialCoordinateMath.Normalize(position, size) != position)
             throw new InvalidDataException("Physical save position is not normalized.");
         return new PhysicalMovementSnapshot(position, context, dto.BodyId, dto.VelocityX, dto.VelocityY,
-            dto.VelocityZ, dto.FacingAngle, dto.ReentryGraceSeconds){FallSpeed=dto.FallSpeed,Jump=dto.Jump};
+            dto.VelocityZ, dto.FacingAngle, dto.ReentryGraceSeconds){FallSpeed=dto.FallSpeed,Jump=dto.Jump,MetresPerTile=dto.MetresPerTile};
     }
 }

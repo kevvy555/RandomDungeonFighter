@@ -900,7 +900,7 @@ public partial class GameRoot : Node
     private void StartArena(ArenaConfig config)
     {
         var catalog=Services.Catalog??throw new InvalidOperationException("Arena definitions unavailable.");
-        var prepared=new ArenaRuntime(config,catalog,Services.Crafting,Services.Settings.GetCached());
+        var prepared=new ArenaRuntime(config,catalog,Services.Crafting,Services.Settings.GetCached(),calibration:Services.AnatomyCalibration);
         try
         {
             UnmountPhysicalWorld();

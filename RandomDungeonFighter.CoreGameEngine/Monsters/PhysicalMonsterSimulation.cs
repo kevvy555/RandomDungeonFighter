@@ -107,7 +107,7 @@ public sealed class PhysicalMonsterSimulation
             }
         }
         var world=new WorldVolumeQueries(size,controller.Session.CreateVolume);
-        var nav=new PhysicalMonsterNavigation(world,body,controller.Session.Spatial is { } spatial?spatial.NotifyEntitySegmentChanged:null,_soundCues.Add,controller.GetInjuryModifiers);
+        var nav=new PhysicalMonsterNavigation(world,body,controller.Session.Spatial is { } spatial?spatial.NotifyEntitySegmentChanged:null,_soundCues.Add,controller.GetInjuryModifiers,controller.ResolveMonsterClearance,controller.AnatomyCalibration);
         var active=body.Monsters.Where(m=>m.UsesPhysicalPosition&&m.IsActive&&!m.IsDead&&m.State==MonsterState.Alive).ToArray();
         var ids=active.Select(m=>m.Id).ToHashSet();
         foreach(var id in _brains.Keys.Where(id=>!ids.Contains(id)).ToArray())_brains.Remove(id);

@@ -49,6 +49,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var result=_soundCues.ToArray();_soundCues.Clear();return result;
     }
     private float _playerCooldown;
+    public PhysicalAnatomyCalibration? AnatomyCalibration=>calibration;
     public float PlayerCooldown=>_playerCooldown;
     public string LastAction {get;private set;}=string.Empty;
     public PhysicalRigSnapshot? GetPose(EntityId id)=>_poses.Get(id);
@@ -255,7 +256,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             var cell=VoxelAddress.FromPosition(view.Position,world.SegmentSize);
             var level=PhysicalDungeonLevel.Resolve(body,cell,world.SegmentSize);
             if(PhysicalMonsterSimulation.ResolveTier(monster,view.Position,world.SegmentSize,level?.DungeonIndex,level?.Index)==SimulationTier.Dormant||
-                new PhysicalMonsterNavigation(world,body).AllyBlocks(monster,view.Position))return;
+                new PhysicalMonsterNavigation(world,body,resolveShape:controller.ResolveMonsterClearance,calibration:controller.AnatomyCalibration).AllyBlocks(monster,view.Position))return;
         }
         var weapon=swing.WeaponId is { } id&&attacker.MainHandItemId==id?items.GetItem(id):null;
         if(swing.WeaponId.HasValue&&(weapon is null||weapon.LifecycleState==ItemLifecycleState.Broken))return;
