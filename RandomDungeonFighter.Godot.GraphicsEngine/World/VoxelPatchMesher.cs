@@ -30,7 +30,7 @@ public static class VoxelPatchMesher
 
     public static VoxelMeshData Build(VoxelPatch patch, int segmentSize,
         Func<SegmentAddress, ISegmentVolume> getVolume, Func<DefinitionId?, Color> getColor,
-        VoxelFaceVisibility? visibility=null)
+        VoxelFaceVisibility? visibility=null, (long Segment,int Local)? upperLayer=null)
     {
         ArgumentNullException.ThrowIfNull(getVolume);
         ArgumentNullException.ThrowIfNull(getColor);
@@ -58,6 +58,9 @@ public static class VoxelPatchMesher
         for (var x = 0; x < VoxelPatch.Size; x++)
         {
             var cell = patch.Minimum.Offset(x, y, z, segmentSize);
+            // Only presentation is cut away; neighbor queries still see the real rock.
+            if (upperLayer is { } limit && (cell.Segment.SegZ > limit.Segment ||
+                cell.Segment.SegZ == limit.Segment && cell.Z > limit.Local)) continue;
             if (Kind(cell)!=SegmentTileKind.Rock) continue;
             Color? color = null;
             foreach (var (dx,dy,dz) in Directions)
