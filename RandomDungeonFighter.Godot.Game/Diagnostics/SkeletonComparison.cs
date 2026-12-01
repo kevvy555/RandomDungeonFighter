@@ -18,6 +18,7 @@ public partial class SkeletonComparison : Node3D
         public Skeleton3D Skeleton {get;}=new();
         public Node3D SkeletonRoot {get;}=new();
         public Dictionary<EntityId,(Node3D Joint,MeshInstance3D Mesh,int Bone,BoneAttachment3D Attachment,MeshInstance3D BoneMesh)> Parts {get;}=new();
+        public List<(Node3D JointAnchor,Node3D BoneAnchor)> GripAnchors {get;}=new();
     }
 
     public override void _Ready()
@@ -27,6 +28,7 @@ public partial class SkeletonComparison : Node3D
             var store=new SpeciesDefinitionStore();InitialSpeciesData.SeedAll(store);
             foreach(var species in store.AllSpecies)
                 CompareSpecies(species);
+            CompareCrowd(store.AllSpecies.Single(s=>s.SpeciesId=="human"),32);
             GD.Print("SKELETON_COMPARISON_PASS");
             GetTree().Quit(0);
         }
@@ -43,7 +45,7 @@ public partial class SkeletonComparison : Node3D
         creature.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
         var layout=CreatureRigLayout.Build(creature.BodyParts);
         var pair=Build(layout);
-        var snapshots=Enumerable.Range(0,16).Select(i=>Sample(creature,layout,species,i)).ToArray();
+        var snapshots=SampleSequence(creature,layout,species);
         foreach(var snapshot in snapshots)Compare(pair,snapshot);
         var severed=creature.BodyParts.FirstOrDefault(p=>p.PartType==BodyPartType.UpperArm);
         if(severed is not null)
@@ -54,9 +56,52 @@ public partial class SkeletonComparison : Node3D
         }
         var nodeCost=Measure(()=>{foreach(var sample in snapshots)ApplyHierarchy(pair,sample);});
         var boneCost=Measure(()=>{foreach(var sample in snapshots)ApplySkeleton(pair,sample);});
-        GD.Print($"SKELETON_METRIC {species.SpeciesId} parts={layout.Parts.Count} hierarchy_nodes={2*layout.Parts.Count+1} skeleton_nodes={2*layout.Parts.Count+2} hierarchy_ms={nodeCost.Milliseconds:F3} skeleton_ms={boneCost.Milliseconds:F3} hierarchy_alloc={nodeCost.Bytes} skeleton_alloc={boneCost.Bytes}");
+        GD.Print($"SKELETON_METRIC {species.SpeciesId} parts={layout.Parts.Count} hierarchy_nodes={2*layout.Parts.Count+1+pair.GripAnchors.Count} skeleton_nodes={2*layout.Parts.Count+2+pair.GripAnchors.Count} hierarchy_ms={nodeCost.Milliseconds:F3} skeleton_ms={boneCost.Milliseconds:F3} hierarchy_alloc={nodeCost.Bytes} skeleton_alloc={boneCost.Bytes}");
+        Destroy(pair);
+    }
+
+    private void Destroy(Pair pair)
+    {
         RemoveChild(pair.Hierarchy);pair.Hierarchy.Free();
         RemoveChild(pair.SkeletonRoot);pair.SkeletonRoot.Free();
+    }
+
+    private void CompareCrowd(SpeciesDefinition species,int count)
+    {
+        var creature=new Character{SpeciesId=species.SpeciesId};
+        creature.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
+        var layout=CreatureRigLayout.Build(creature.BodyParts);
+        var samples=SampleSequence(creature,layout,species);
+        var pairs=Enumerable.Range(0,count).Select(_=>Build(layout)).ToArray();
+        var phase=0;
+        var node=Measure(()=>{
+            for(var i=0;i<pairs.Length;i++)ApplyHierarchy(pairs[i],samples[(phase+i)%samples.Length]);
+            phase=(phase+1)%samples.Length;
+        });
+        phase=0;
+        var bone=Measure(()=>{
+            for(var i=0;i<pairs.Length;i++)ApplySkeleton(pairs[i],samples[(phase+i)%samples.Length]);
+            phase=(phase+1)%samples.Length;
+        });
+        foreach(var pair in pairs)Compare(pair,samples[phase]);
+        GD.Print($"SKELETON_CROWD actors={count} hierarchy_ms_per_frame={node.Milliseconds:F3} skeleton_ms_per_frame={bone.Milliseconds:F3} hierarchy_alloc_per_frame={node.Bytes/32} skeleton_alloc_per_frame={bone.Bytes/32}");
+        foreach(var pair in pairs)Destroy(pair);
+    }
+
+    private static PhysicalRigSnapshot[] SampleSequence(Character creature,CreatureRigLayout layout,SpeciesDefinition species)
+    {
+        var samples=new List<PhysicalRigSnapshot>
+        {
+            PhysicalRigSnapshot.Create(creature,layout,species,null,nativePose:new NativeCreaturePose())
+        };
+        var gait=new NativeGaitPlayer(layout,new WalkTuning());
+        for(var i=0;i<16;i++)
+        {
+            var native=gait.Step(new CreatureMotionFrame(.0625f,9,true));
+            samples.Add(PhysicalRigSnapshot.Create(creature,layout,species,null,gait.GroundContact,nativePose:native));
+        }
+        for(var i=0;i<8;i++)samples.Add(Sample(creature,layout,species,i));
+        return samples.ToArray();
     }
 
     private Pair Build(CreatureRigLayout layout)
@@ -80,6 +125,15 @@ public partial class SkeletonComparison : Node3D
             var boneMesh=new MeshInstance3D{Mesh=unitMesh,Position=V(part.MeshCenter),Scale=V(part.Size)};
             attachment.AddChild(boneMesh);
             pair.Parts.Add(part.Part.ComponentId,(joint,mesh,bone,attachment,boneMesh));
+            if(part.Part.PartType==BodyPartType.Hand)
+            {
+                // Representative rigid equipment attachment using the same
+                // hand-local grip point on both adapters, with no new asset.
+                var local=V(part.MeshCenter)+new Vector3(0,0,part.Size.Z*.5f);
+                var a=new Node3D{Position=local};var b=new Node3D{Position=local};
+                joint.AddChild(a);attachment.AddChild(b);
+                pair.GripAnchors.Add((a,b));
+            }
         }
         return pair;
     }
@@ -141,9 +195,17 @@ public partial class SkeletonComparison : Node3D
                 var expected=V(N.Transform(point,joint.MeshTransform));
                 Check(part.Mesh.GlobalTransform*V(point),expected,"node/core");
                 Check(mesh*V(point),expected,"bone/core");
+                Check(part.BoneMesh.GlobalTransform*V(point),expected,"attachment/core");
             }
             if(part.Attachment.Visible!=joint.Visible||part.Joint.Visible!=joint.Visible)
                 throw new InvalidOperationException("Visibility mismatch.");
+        }
+        foreach(var (node,bone) in pair.GripAnchors)
+        {
+            Check(node.GlobalPosition,bone.GlobalPosition,"grip anchor");
+            Check(node.GlobalTransform.Basis.X,bone.GlobalTransform.Basis.X,"grip direction");
+            if(node.IsVisibleInTree()!=bone.IsVisibleInTree())
+                throw new InvalidOperationException("Grip visibility mismatch.");
         }
     }
 

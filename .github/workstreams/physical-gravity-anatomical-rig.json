@@ -154,15 +154,26 @@
       "id": "S11",
       "issue": 91,
       "title": "POC native Godot Skeleton3D versus joint Node3D hierarchy",
-      "status": "prototype-implemented-runtime-pending",
-      "notes": "Isolated native Godot comparison scene and CI using official Godot .NET 4.5.1. Checks shared Core matrices, skeleton and node transforms, visibility, and timing/managed allocations for six species. Native results, actual attached mesh/equipment and crowd comparison pending; no production renderer switch."
+      "status": "prototype-runtime-passed-extended-comparison-pending",
+      "notes": "First actual Godot runtime comparison passed all six species, Node3D faster in single-rig transform update. Extended actual attachment mesh, grip anchors and 32-actor crowd benchmark pending; no production switch.",
+      "validation": {
+        "sha": "ee13453e692da6409c49e8c79fabbfb012eb7a3b",
+        "run": 46628279768
+      }
     },
     {
       "id": "S12",
       "issue": 92,
       "title": "Replace walk/run and idle animation with 3D gait",
-      "status": "implementation-in-progress",
-      "notes": "Native grounded gait integrated via shared snapshots and existing Node3D adapter; blend, per-leg contact, no speed/bob scaling. Native skeleton decision and terrain foot locking, action conversion and runtime gait review pending."
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Native grounded gait integrated via shared snapshots and existing Node3D adapter; blend, per-leg contact, no speed/bob scaling. Native skeleton decision and terrain foot locking, action conversion and runtime gait review pending.",
+      "validation": {
+        "sha": "ee13453e692da6409c49e8c79fabbfb012eb7a3b",
+        "run": 46628279621,
+        "core": 744,
+        "dal": 9,
+        "godot": 129
+      }
     },
     {
       "id": "S13",
