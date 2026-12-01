@@ -5,21 +5,26 @@ using RandomDungeonFighter.Godot.UI.Controls;
 
 namespace RandomDungeonFighter.Godot.UI.Screens;
 
+public sealed record AnatomyPreviewBinding(Control Root,Action<BodyPartComponent?> Select,Action Reset,Action<bool> ShowEquipment);
+
 /// <summary>Paused anatomy inspection. Every selection refers to an existing component instance.</summary>
 public sealed class BodyDamageScreen
 {
     private readonly Character _character;
     private readonly VBoxContainer _parts = GameControls.Stack(6);
-    private readonly VBoxContainer _diagram = GameControls.Stack(8);
+    private AnatomyPreviewBinding? _externalPreview,_organPreview;
+    private readonly Func<bool,Action<BodyPartComponent>,AnatomyPreviewBinding> _createPreview;
     private readonly VBoxContainer _details = GameControls.Stack(9);
     private readonly List<(Button Button, BodyPartComponent Part)> _buttons = new();
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private BodyPartComponent? _selected;
     public Control Root { get; }
 
-    public BodyDamageScreen(Character character, Action back)
+    public BodyDamageScreen(Character character, Action back,
+        Func<bool,Action<BodyPartComponent>,AnatomyPreviewBinding> createPreview)
     {
         _character = character;
+        _createPreview=createPreview;
         var margin = new MarginContainer();
         Root = margin;
         margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -68,10 +73,8 @@ public sealed class BodyDamageScreen
             _parts.AddChild(GameControls.Text("No external anatomy recorded.", 15, GameTheme.Muted));
         var middle = GameControls.Card(page);
         middle.AddChild(GameControls.Text("Anatomy", 22));
-        middle.AddChild(GameControls.Text("Front view: character left is on your right.", 14, GameTheme.Muted));
-        middle.AddChild(GameControls.Scroll(_diagram));
-        BuildSchematic();
-        middle.AddChild(GameControls.Text("Green: healthy | Amber: minor | Red: severe", 13, GameTheme.Muted));
+        _externalPreview=BuildPreview(middle,false);
+        middle.AddChild(GameControls.Text("Green: healthy | Amber: minor | Red: severe | Gold: selected", 13, GameTheme.Muted));
         var right = GameControls.Card(page);
         right.CustomMinimumSize = new Vector2(270, 0);
         right.AddChild(GameControls.Text("Selected body part", 22));
@@ -95,59 +98,43 @@ public sealed class BodyDamageScreen
         }
         if (organs.Length == 0)
             list.AddChild(GameControls.Text("No internal organs recorded.", 15, GameTheme.Muted));
+        var middle=GameControls.Card(page);
+        middle.AddChild(GameControls.Text("Organ inspection",22));
+        _organPreview=BuildPreview(middle,true);
+        middle.AddChild(GameControls.Text("Illustrative organ positions inside actual recorded body parts.",13,GameTheme.Muted));
         var right = GameControls.Card(page);
         right.AddChild(GameControls.Text("Selected organ", 22));
         right.AddChild(GameControls.Scroll(_organDetails));
     }
 
-    private void BuildSchematic()
+    private AnatomyPreviewBinding BuildPreview(VBoxContainer panel,bool organs)
     {
-        SlotRow(null, BodyPartType.Head, null);
-        SlotRow(BodyPartType.Shoulder, BodyPartType.Torso, BodyPartType.Shoulder);
-        SlotRow(BodyPartType.UpperArm, null, BodyPartType.UpperArm);
-        SlotRow(BodyPartType.LowerArm, null, BodyPartType.LowerArm);
-        SlotRow(BodyPartType.Hand, null, BodyPartType.Hand);
-        SlotRow(BodyPartType.UpperLeg, null, BodyPartType.UpperLeg);
-        SlotRow(BodyPartType.LowerLeg, null, BodyPartType.LowerLeg);
-        SlotRow(BodyPartType.Foot, null, BodyPartType.Foot);
-        if (_character.BodyParts.Any(p => !p.IsOrgan && AnatomyView.IsBilateral(p.PartType) && !p.HasKnownSideIndex))
-            _diagram.AddChild(GameControls.Text("Older save: some sides are unknown. Inspect those parts in the list.", 14, GameTheme.Amber));
+        var preview=_createPreview(organs,Select);
+        var controls=new HBoxContainer();panel.AddChild(controls);
+        controls.AddChild(GameControls.ActionButton("Front view",preview.Reset));
+        if(!organs)
+        {
+            var equipment=new CheckButton{Text="Equipment"};
+            equipment.Toggled+=preview.ShowEquipment;
+            controls.AddChild(equipment);
+        }
+        panel.AddChild(GameControls.Text("Click to select | Drag to rotate | Wheel to zoom",14,GameTheme.Muted));
+        preview.Root.SizeFlagsVertical=Control.SizeFlags.ExpandFill;
+        panel.AddChild(preview.Root);
+        return preview;
     }
 
-    private void SlotRow(BodyPartType? right, BodyPartType? center, BodyPartType? left)
-    {
-        var row = new HBoxContainer();
-        _diagram.AddChild(row);
-        Slot(row, right, 1);
-        Slot(row, center, null);
-        Slot(row, left, 0);
-    }
-
-    private void Slot(HBoxContainer row, BodyPartType? type, int? side)
-    {
-        Control cell;
-        if (!type.HasValue) cell = new Control();
-        else if (AnatomyView.FindSlot(_character.BodyParts, type.Value, side) is { } part)
-            cell = PartButton(part, compact: true);
-        else
-            cell = new Button { Text = type.Value + "\nNot identified", Disabled = true,
-                TooltipText = "No unique recorded component for this slot." };
-        cell.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        cell.CustomMinimumSize = new Vector2(0, 38);
-        row.AddChild(cell);
-    }
-
-    private Button PartButton(BodyPartComponent part, bool compact = false)
+    private Button PartButton(BodyPartComponent part)
     {
         var name = AnatomyView.PartName(part);
-        var button = GameControls.ActionButton(compact ? name : name + " - " + AnatomyView.Condition(part), () => Select(part));
+        var button = GameControls.ActionButton(name + " - " + AnatomyView.Condition(part), () => Select(part));
         button.TooltipText = name + ": " + AnatomyView.Condition(part);
-        button.AddThemeColorOverride("font_color", Tone(part));
+        button.AddThemeColorOverride("font_color", ConditionColor(part));
         _buttons.Add((button, part));
         return button;
     }
 
-    private static Color Tone(BodyPartComponent part)
+    public static Color ConditionColor(BodyPartComponent part)
     {
         if (part.IsSevered || part.CurrentWound == WoundSeverity.DeepWound ||
             (part.OrganHealth is { } health && health <= 0)) return GameTheme.Red;
@@ -166,8 +153,10 @@ public sealed class BodyDamageScreen
     private void Select(BodyPartComponent? part)
     {
         _selected = part;
+        _externalPreview?.Select(part?.IsOrgan==false?part:null);
+        _organPreview?.Select(part?.IsOrgan==true?part:null);
         foreach (var (button, item) in _buttons)
-            button.AddThemeColorOverride("font_color", ReferenceEquals(item, part) ? GameTheme.Gold : Tone(item));
+            button.AddThemeColorOverride("font_color", ReferenceEquals(item, part) ? GameTheme.Gold : ConditionColor(item));
         var panel = _tabs.CurrentTab == 1 ? _organDetails : _details;
         foreach (var child in panel.GetChildren())
         {
@@ -180,13 +169,13 @@ public sealed class BodyDamageScreen
             return;
         }
         panel.AddChild(GameControls.Text(AnatomyView.PartName(part), 24, GameTheme.Gold));
-        panel.AddChild(GameControls.Text(AnatomyView.Condition(part), 20, Tone(part)));
+        panel.AddChild(GameControls.Text(AnatomyView.Condition(part), 20, ConditionColor(part)));
         panel.AddChild(GameControls.Text($"Scratches: {part.ScratchCount}\nCuts: {part.CutCount}\nDeep wounds: {part.DeepWoundCount}\nBruises: {part.BluntCutCount}\nSevere bruises: {part.BluntDeepWoundCount}\nSevered: {(part.IsSevered ? "Yes" : "No")}"));
         panel.AddChild(GameControls.Text($"Bleed rate: {part.ActiveBleedRate:F4} L/s"));
         if (part.IsOrgan)
         {
             var health = new ConditionMeter(part.OrganHealth, 1);
-            var bar = GameControls.StatusBar(Tone(part));
+            var bar = GameControls.StatusBar(ConditionColor(part));
             bar.Value = health.Percent;
             panel.AddChild(bar);
         }
@@ -196,7 +185,7 @@ public sealed class BodyDamageScreen
             panel.AddChild(GameControls.Text(part.Tissues.Count == 0 ? "Not recorded" : string.Join(", ", part.Tissues)));
             panel.AddChild(GameControls.Text("Individual tissue damage is not tracked.", 13, GameTheme.Muted));
             foreach (var organ in _character.BodyParts.Where(p => p.ParentBodyPartId == part.ComponentId.Value))
-                panel.AddChild(GameControls.Text($"{AnatomyView.PartName(organ)}: {AnatomyView.Condition(organ)}", 15, Tone(organ)));
+                panel.AddChild(GameControls.Text($"{AnatomyView.PartName(organ)}: {AnatomyView.Condition(organ)}", 15, ConditionColor(organ)));
         }
     }
 }
