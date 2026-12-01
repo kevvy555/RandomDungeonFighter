@@ -1,0 +1,122 @@
+{
+  "feature": 80,
+  "branch": "feature/physical-gravity-anatomical-rig",
+  "baseBranch": "feature/godot-3d-migration",
+  "baseCommit": "e5b106c3881d69aea5f212b147378303e30df299",
+  "developmentCommit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb",
+  "dependsOn": {
+    "feature": 1,
+    "pullRequest": 62
+  },
+  "status": "planned",
+  "stories": [
+    {
+      "id": "S01",
+      "issue": 81,
+      "title": "Restore gravity in open shafts",
+      "status": "planned"
+    },
+    {
+      "id": "S02",
+      "issue": 82,
+      "title": "Explicit ground, airborne and climbing state",
+      "status": "planned"
+    },
+    {
+      "id": "S03",
+      "issue": 83,
+      "title": "Validate generated entrances and stair traversal under gravity",
+      "status": "planned"
+    },
+    {
+      "id": "S04",
+      "issue": 84,
+      "title": "Unify jump and fall velocity integration",
+      "status": "planned"
+    },
+    {
+      "id": "S05",
+      "issue": 85,
+      "title": "Introduce anatomy-aware collision and world scale",
+      "status": "planned"
+    },
+    {
+      "id": "S06",
+      "issue": 86,
+      "title": "Generate symmetrical limbs and accurate assembled proportions",
+      "status": "planned"
+    },
+    {
+      "id": "S07",
+      "issue": 87,
+      "title": "Correct character forward axis and face UV mapping",
+      "status": "planned"
+    },
+    {
+      "id": "S08",
+      "issue": 88,
+      "title": "Generate anatomical mesh profiles instead of boxes",
+      "status": "planned"
+    },
+    {
+      "id": "S09",
+      "issue": 89,
+      "title": "Correct rest transforms and anatomical joint attachments",
+      "status": "planned"
+    },
+    {
+      "id": "S10",
+      "issue": 90,
+      "title": "Introduce true 3D joint pose and constraints",
+      "status": "planned"
+    },
+    {
+      "id": "S11",
+      "issue": 91,
+      "title": "POC native Godot Skeleton3D versus joint Node3D hierarchy",
+      "status": "planned"
+    },
+    {
+      "id": "S12",
+      "issue": 92,
+      "title": "Replace walk/run and idle animation with 3D gait",
+      "status": "planned"
+    },
+    {
+      "id": "S13",
+      "issue": 93,
+      "title": "Foot placement and terrain-aware inverse kinematics",
+      "status": "planned"
+    },
+    {
+      "id": "S14",
+      "issue": 94,
+      "title": "Native 3D weapon swings and grip IK",
+      "status": "planned"
+    },
+    {
+      "id": "S15",
+      "issue": 95,
+      "title": "Jump, falling, landing and climbing animation",
+      "status": "planned"
+    },
+    {
+      "id": "S16",
+      "issue": 96,
+      "title": "Severance, detached limb meshes and lifecycle parity",
+      "status": "planned"
+    },
+    {
+      "id": "S17",
+      "issue": 97,
+      "title": "All-species, camera, equipment and inspection parity",
+      "status": "planned"
+    },
+    {
+      "id": "S18",
+      "issue": 98,
+      "title": "Full regression, performance and release validation",
+      "status": "planned"
+    }
+  ]
+}
