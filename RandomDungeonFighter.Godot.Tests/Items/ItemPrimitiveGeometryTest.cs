@@ -56,12 +56,12 @@ public sealed class ItemPrimitiveGeometryTest
         var grip = geometry.Single(g => g.PartId == handle.PartId);
         var edge = geometry.Single(g => g.PartId == blade.PartId);
         Assert.That(grip.Center, Is.EqualTo(Vector3.Zero));
-        Assert.That(grip.Size.Y, Is.EqualTo(1.2f).Within(.0001f));
-        Assert.That(edge.Size.X, Is.EqualTo(.6f).Within(.0001f));
-        Assert.That(edge.Size.Y, Is.EqualTo(1.6f).Within(.0001f));
-        Assert.That(edge.Size.Z, Is.EqualTo(.02f).Within(.0001f));
-        Assert.That(edge.Center.Y, Is.EqualTo(1.08f).Within(.0001f));
-        Assert.That(edge.Center.Z, Is.EqualTo(.1f).Within(.0001f));
+        Assert.That(grip.Size.Y, Is.EqualTo(.3f).Within(.0001f));
+        Assert.That(edge.Size.X, Is.EqualTo(.15f).Within(.0001f));
+        Assert.That(edge.Size.Y, Is.EqualTo(.4f).Within(.0001f));
+        Assert.That(edge.Size.Z, Is.EqualTo(.005f).Within(.0001f));
+        Assert.That(edge.Center.Y, Is.EqualTo(.27f).Within(.0001f));
+        Assert.That(edge.Center.Z, Is.EqualTo(.025f).Within(.0001f));
         Assert.That(handle.Height, Is.EqualTo(60));
         Assert.That(blade.Transform.Y, Is.EqualTo(-54));
     }
@@ -73,7 +73,7 @@ public sealed class ItemPrimitiveGeometryTest
         part.Height = 150;
         var geometry = ItemPrimitiveGeometry.FromPart(part, part.Transform, ItemPrimitiveGeometry.EquippedAssemblyScale);
         Assert.That(geometry.Center, Is.EqualTo(Vector3.Zero));
-        Assert.That(geometry.Size.Y, Is.EqualTo(6f).Within(.0001f));
+        Assert.That(geometry.Size.Y, Is.EqualTo(1.5f).Within(.0001f));
         Assert.That(geometry.RotationRadians, Is.EqualTo(-MathF.PI / 2).Within(.0001f));
     }
 }
