@@ -12,4 +12,9 @@ public sealed record PhysicalMovementSnapshot(
     public PhysicalJumpSnapshot? Jump {get;init;}
 }
 
-public sealed record PhysicalJumpSnapshot(float Elapsed,float Duration,float Height,float Facing,InputState Input);
+public sealed record PhysicalJumpSnapshot(float Elapsed,float Duration,float Height,float Facing,InputState Input)
+{
+    // Optional for compatibility with the original prescribed-arc saves.
+    public float? UpwardSpeed {get;init;}
+    public float? HorizontalSpeed {get;init;}
+}

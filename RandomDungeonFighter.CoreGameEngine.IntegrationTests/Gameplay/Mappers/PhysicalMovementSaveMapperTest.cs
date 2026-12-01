@@ -68,4 +68,23 @@ public sealed class PhysicalMovementSaveMapperTest
         dto.FallSpeed=0;dto.Jump=snapshot.Jump with {Duration=0};
         Assert.Throws<InvalidDataException>(()=>PhysicalMovementSaveMapper.Restore(dto,p,8,_=>true));
     }
+
+    [Test]
+    public void SignedJumpVelocityRoundTripsAndRejectsSimultaneousAscentAndFall()
+    {
+        var p=new SpatialCoordinate(0,0,0,1,1,1);
+        var id=Guid.NewGuid();
+        var snapshot=new PhysicalMovementSnapshot(p,PhysicalMovementContext.Underground,id,0,0,0,0,0)
+        {
+            Jump=new PhysicalJumpSnapshot(.05f,GroundGravity.NominalJumpDuration,.2f,0,InputState.None)
+            {UpwardSpeed=2f,HorizontalSpeed=5f}
+        };
+        var dto=PhysicalMovementSaveMapper.Capture(snapshot,p,8,_=>true);
+        Assert.That(PhysicalMovementSaveMapper.Restore(JsonSerializer.Deserialize<PhysicalMovementSaveDto>(JsonSerializer.Serialize(dto)),p,8,_=>true),
+            Is.EqualTo(snapshot));
+        dto.FallSpeed=1;
+        Assert.Throws<InvalidDataException>(()=>PhysicalMovementSaveMapper.Restore(dto,p,8,_=>true));
+        dto.FallSpeed=0;dto.Jump=snapshot.Jump! with {HorizontalSpeed=null};
+        Assert.Throws<InvalidDataException>(()=>PhysicalMovementSaveMapper.Restore(dto,p,8,_=>true));
+    }
 }

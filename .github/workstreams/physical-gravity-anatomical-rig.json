@@ -14,28 +14,50 @@
       "id": "S01",
       "issue": 81,
       "title": "Restore gravity in open shafts",
-      "status": "implementation-complete-pending-validation",
-      "notes": "Open shafts and entrance cells now fall; stair annotations temporarily retain existing traversal behavior pending S03. Existing tests updated for intentional contract change; build/runtime pending."
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Open shafts and entrance cells now fall; stair annotations temporarily retain existing traversal behavior pending S03. Existing tests updated for intentional contract change; build/runtime pending.",
+      "validation": {
+        "sha": "24a208b9fc582bc7df3a21b805d8c00fffd26df1",
+        "run": 46618393549,
+        "core": 709,
+        "dal": 9,
+        "godot": 119
+      }
     },
     {
       "id": "S02",
       "issue": 82,
       "title": "Explicit ground, airborne and climbing state",
-      "status": "implementation-complete-pending-validation",
-      "notes": "Actual vertical progress controls gravity suppression; explicit Core locomotion state and HUD status; no persisted input. S03 handles stair support and generated-route failure."
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Actual vertical progress controls gravity suppression; explicit Core locomotion state and HUD status; no persisted input. S03 handles stair support and generated-route failure.",
+      "validation": {
+        "sha": "24a208b9fc582bc7df3a21b805d8c00fffd26df1",
+        "run": 46618393549,
+        "core": 709,
+        "dal": 9,
+        "godot": 119
+      }
     },
     {
       "id": "S03",
       "issue": 83,
       "title": "Validate generated entrances and stair traversal under gravity",
-      "status": "implementation-in-progress",
-      "notes": "Removed idle stair exemption; validated active stair traversal, swept floor contact settling, improved generated-route diagnostics. Full generated entrance and stair regression pending; further adjustments may be required."
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Removed idle stair exemption; validated active stair traversal, swept floor contact settling, improved generated-route diagnostics. Full generated entrance and stair regression pending; further adjustments may be required.",
+      "validation": {
+        "sha": "24a208b9fc582bc7df3a21b805d8c00fffd26df1",
+        "run": 46618393549,
+        "core": 709,
+        "dal": 9,
+        "godot": 119
+      }
     },
     {
       "id": "S04",
       "issue": 84,
       "title": "Unify jump and fall velocity integration",
-      "status": "planned"
+      "status": "implementation-complete-pending-validation",
+      "notes": "Signed vertical integration; existing fall tuning retained, physical jump nominal .5 tile height; optional save velocity fields and compatibility conversion; new tests pending."
     },
     {
       "id": "S05",

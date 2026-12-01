@@ -48,12 +48,17 @@ public static class PhysicalMovementSaveMapper
         if (!double.IsFinite(dto.VelocityX) || !double.IsFinite(dto.VelocityY) || !double.IsFinite(dto.VelocityZ) ||
             !float.IsFinite(dto.FacingAngle) || !double.IsFinite(dto.ReentryGraceSeconds) || dto.ReentryGraceSeconds < 0)
             throw new InvalidDataException("Physical movement values must be finite and valid.");
-        if(!float.IsFinite(dto.FallSpeed)||dto.FallSpeed<0||dto.FallSpeed>6)
+        if(!float.IsFinite(dto.FallSpeed)||dto.FallSpeed<0||dto.FallSpeed>GroundGravity.TerminalFallSpeed)
             throw new InvalidDataException("Invalid physical fall speed.");
         if(dto.Jump is { } jump&&(context==PhysicalMovementContext.Space||!float.IsFinite(jump.Elapsed)||
             !float.IsFinite(jump.Duration)||jump.Duration<=0||jump.Elapsed<0||jump.Elapsed>=jump.Duration||
             !float.IsFinite(jump.Height)||!float.IsFinite(jump.Facing)))
             throw new InvalidDataException("Invalid physical jump state.");
+        if(dto.Jump is { } velocityJump&&
+            (velocityJump.UpwardSpeed.HasValue!=velocityJump.HorizontalSpeed.HasValue||
+             velocityJump.UpwardSpeed is { } up&&(!float.IsFinite(up)||up<0||up>GroundGravity.JumpLaunchSpeed||up>0&&dto.FallSpeed>0)||
+             velocityJump.HorizontalSpeed is { } horizontal&&(!float.IsFinite(horizontal)||horizontal<=0)))
+            throw new InvalidDataException("Invalid physical jump velocity.");
         if (!position.IsValid||SpatialCoordinateMath.Normalize(position, size) != position)
             throw new InvalidDataException("Physical save position is not normalized.");
         return new PhysicalMovementSnapshot(position, context, dto.BodyId, dto.VelocityX, dto.VelocityY,

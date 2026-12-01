@@ -64,7 +64,17 @@ public sealed class PhysicalPlayerMotion
         var position=SpatialCoordinateMath.Normalize(restored?.Position??initial.Position,Size);
         _velocity=restored is null?initial.SpaceVelocityTilesPerSecond:(restored.VelocityX,restored.VelocityY,restored.VelocityZ);
         _grace=restored?.ReentryGraceSeconds??0;
-        _gravity.Restore(restored?.FallSpeed??0);
+        var fall=restored?.FallSpeed??0;
+        var upward=restored?.Jump?.UpwardSpeed??0;
+        if(restored?.Jump is {UpwardSpeed:null} legacyJump&&fall==0)
+        {
+            // Convert the old sine-arc phase into the new signed velocity,
+            // retaining the already saved canonical position.
+            var velocity=GroundGravity.JumpLaunchSpeed*(1-2*legacyJump.Elapsed/legacyJump.Duration);
+            upward=Math.Max(0,velocity);
+            fall=Math.Max(0,-velocity);
+        }
+        _gravity.Restore(fall,upward);
         BodyId=restored?.BodyId??(Context==PhysicalMovementContext.Space?null:FindClosest(position)?.Region.Id);
         if(Context!=PhysicalMovementContext.Space && CurrentSphere is null)
             throw new InvalidOperationException("Physical ground movement requires a celestial body.");
@@ -214,14 +224,14 @@ public sealed class PhysicalPlayerMotion
         var aligned=_connectorTurns.AlignForTurn(Position,new Vector3(direction.X,direction.Y,0),remaining,Radius);
         if(aligned!=Position)
         {
-            _gravity.Reset();
+            if(_gravity.UpwardSpeed==0)_gravity.Reset();
             Commit(aligned);
             UpdateGroundContext();
             return;
         }
         var stairPosition=_stairs.Advance(Position,direction,remaining,Radius,body);
         if(stairPosition==Position)return;
-        _gravity.Reset();
+        if(_gravity.UpwardSpeed==0)_gravity.Reset();
         Commit(stairPosition);
         UpdateGroundContext();
         _activeStairTraversal=Context==PhysicalMovementContext.Underground;
@@ -356,7 +366,29 @@ public sealed class PhysicalPlayerMotion
         }
     }
 
-    public void ApplyGroundGravity(float seconds)
+    public float UpwardSpeed=>_gravity.UpwardSpeed;
+
+    public bool TryBeginJump()
+    {
+        if(Context==PhysicalMovementContext.Space||_gravity.UpwardSpeed>0||!IsSupported)return false;
+        _activeStairTraversal=false;
+        _gravity.LaunchJump();
+        return true;
+    }
+
+    /// <summary>Advance the same vertical solver used by ordinary falling;
+    /// return actual displacement along the starting local up direction.</summary>
+    public float AdvanceJumpGravity(float seconds)
+    {
+        if(Context==PhysicalMovementContext.Space)return 0;
+        var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
+        var before=Position;
+        ApplyGroundGravity(seconds,false);
+        var (x,y,z)=SpatialCoordinateMath.RelativeTo(Position,before,Size);
+        return (float)(x*up.X+y*up.Y+z*up.Z);
+    }
+
+    public void ApplyGroundGravity(float seconds,bool allowStairTraversal=true)
     {
         if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
         if(Context==PhysicalMovementContext.Space||seconds==0)return;
@@ -366,30 +398,27 @@ public sealed class PhysicalPlayerMotion
         // actor on an open bridge has no support from the annotation itself.
         var activeStair=_activeStairTraversal;
         _activeStairTraversal=false;
-        if(Context==PhysicalMovementContext.Underground&&activeStair)
+        if(allowStairTraversal&&Context==PhysicalMovementContext.Underground&&activeStair&&_gravity.UpwardSpeed==0)
         {
             _gravity.Reset();
             return;
         }
-        if(Context==PhysicalMovementContext.Surface)
+        // Re-evaluate the local up vector and context at each bounded step.
+        // Crossing the carved surface mouth retains vertical speed rather than
+        // restarting gravity; only the active gravity frame changes.
+        if(seconds>250)throw new ArgumentOutOfRangeException(nameof(seconds));
+        var remaining=seconds;
+        while(remaining>0&&Context!=PhysicalMovementContext.Space)
         {
-            // Limit radial falling so a single large timestep cannot cross the
-            // opening and continue under a different gravity direction.
-            var remaining=seconds;
-            while(remaining>0 && Context==PhysicalMovementContext.Surface)
-            {
-                var step=Math.Min(.025f,remaining);
-                var before=Position;
-                Commit(_gravity.Step(_actorClearance,Position,Radius,Radial(Position,sphere),step));
-                UpdateGroundContext();
-                if(Position==before)break;
-                remaining-=step;
-            }
-            if(Context==PhysicalMovementContext.Underground)_gravity.Reset();
-            return;
+            var step=Math.Min(.025f,remaining);
+            var before=Position;
+            var wasRising=_gravity.UpwardSpeed>0;
+            var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
+            Commit(_gravity.Step(_actorClearance,Position,Radius,up,step));
+            UpdateGroundContext();
+            remaining-=step;
+            if(Position==before&&!wasRising&&IsSupported)break;
         }
-        Commit(_gravity.Step(_actorClearance,Position,Radius,Vector3.UnitZ,seconds));
-        UpdateGroundContext();
     }
 
     private void MoveSurface(Vector2 direction,float distance)
