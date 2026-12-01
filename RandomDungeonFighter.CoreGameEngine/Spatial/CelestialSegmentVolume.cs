@@ -49,6 +49,12 @@ public sealed class CelestialSegmentVolume : ISegmentVolume
         return VoxelTypeClassifier.Classify(_body, ax, ay, az);
     }
 
+    public int GetStructureId(int x,int y,int z)
+    {
+        var (ax,ay,az)=GetAbsolute(x,y,z);
+        return _body.GetStructureId(ax,ay,az);
+    }
+
     public DefinitionId? GetSolidMaterial(int x, int y, int z)
     {
         if (GetKind(x, y, z) != SegmentTileKind.Rock)
