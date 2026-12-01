@@ -40,4 +40,40 @@ public sealed class ItemPrimitiveGeometryTest
         item.Parts.Remove(root.PartId);
         Assert.That(ItemPrimitiveGeometry.ForHeldItem(item), Is.Empty);
     }
+
+    [Test]
+    public void EquippedStarterWeaponUsesWorldScaleForEveryPartAndOffset()
+    {
+        var handle = Part(Transform3D.Identity);
+        handle.Width = 15; handle.Height = 60; handle.Depth = 1;
+        var blade = Part(new Transform3D(0, -54, 5, 0, 1, 1, 1));
+        blade.Width = 30; blade.Height = 80; blade.Depth = 1;
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), EntityId.New(), handle.PartId);
+        item.Parts[handle.PartId] = handle;
+        item.Parts[blade.PartId] = blade;
+
+        var geometry = ItemPrimitiveGeometry.ForHeldItem(item, ItemPrimitiveGeometry.EquippedAssemblyScale);
+        var grip = geometry.Single(g => g.PartId == handle.PartId);
+        var edge = geometry.Single(g => g.PartId == blade.PartId);
+        Assert.That(grip.Center, Is.EqualTo(Vector3.Zero));
+        Assert.That(grip.Size.Y, Is.EqualTo(1.2f).Within(.0001f));
+        Assert.That(edge.Size.X, Is.EqualTo(.6f).Within(.0001f));
+        Assert.That(edge.Size.Y, Is.EqualTo(1.6f).Within(.0001f));
+        Assert.That(edge.Size.Z, Is.EqualTo(.02f).Within(.0001f));
+        Assert.That(edge.Center.Y, Is.EqualTo(1.08f).Within(.0001f));
+        Assert.That(edge.Center.Z, Is.EqualTo(.1f).Within(.0001f));
+        Assert.That(handle.Height, Is.EqualTo(60));
+        Assert.That(blade.Transform.Y, Is.EqualTo(-54));
+    }
+
+    [Test]
+    public void EquippedConversionPrecedesClampingAndPreservesWornOrigin()
+    {
+        var part = Part(new Transform3D(15, 20, 30, 90, 1, 2, 1));
+        part.Height = 150;
+        var geometry = ItemPrimitiveGeometry.FromPart(part, part.Transform, ItemPrimitiveGeometry.EquippedAssemblyScale);
+        Assert.That(geometry.Center, Is.EqualTo(Vector3.Zero));
+        Assert.That(geometry.Size.Y, Is.EqualTo(6f).Within(.0001f));
+        Assert.That(geometry.RotationRadians, Is.EqualTo(-MathF.PI / 2).Within(.0001f));
+    }
 }
