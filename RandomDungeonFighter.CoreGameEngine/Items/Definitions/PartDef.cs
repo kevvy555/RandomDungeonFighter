@@ -36,7 +36,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         /// Non-armour parts (weapons, handles) default to 0.0.
         /// Typical values: cloth 0.05, leather 0.15, chain 0.2, plate 0.3.
         /// </summary>
-        double Thickness = 0.0);
+        double Thickness = 0.0)
+    {
+        // Legacy authoring coordinates remain unchanged. An explicitly calibrated catalogue
+        // supplies the conversion to physical metres; other definitions retain their contract.
+        public double? MetresPerAuthoringUnit { get; init; }
+    }
 
     /// <summary>
     /// Defines an attachment slot on a part.
