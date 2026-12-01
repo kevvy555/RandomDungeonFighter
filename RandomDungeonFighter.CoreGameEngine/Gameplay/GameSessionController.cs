@@ -148,6 +148,8 @@ public sealed class GameSessionController
     /// <summary>True when the player is currently sprinting.</summary>
     public float PhysicalCollisionRadius=>_physicalMotion?.Radius??PhysicalActorCollision.Radius(World.Player.CollisionRadius);
     private bool _activePhysicalVerticalMotion;
+    private float _acceptedVerticalSpeed;
+    public float PhysicalVerticalSpeed=>_activePhysicalVerticalMotion?_acceptedVerticalSpeed:_physicalMotion?.SignedVerticalSpeed??0;
     public PhysicalGroundState PhysicalMotionState
     {
         get
@@ -483,6 +485,7 @@ public sealed class GameSessionController
     {
         _activePhysicalVerticalMotion=false;
         PhysicalLocalTravel=System.Numerics.Vector2.Zero;
+        _acceptedVerticalSpeed=0;
         var jumpRequested=input.Jump&&!_physicalJumpHeld;
         _physicalJumpHeld=input.Jump;
         if (!IsPlaying) return;
@@ -494,8 +497,14 @@ public sealed class GameSessionController
         var injury=_characterService?.GetCurrentCharacter() is { } actor?GetInjuryModifiers(actor):StatModifierSet.None;
         if(motion.Context!=PhysicalMovementContext.Space&&injury.SpecialEffects.Contains("CannotWalk"))
         {input=InputState.None;verticalDirection=0;}
+        var beforeVertical=motion.Position;
         var verticalAdvanced=verticalDirection!=0&&(!IsJumping||motion.Context==PhysicalMovementContext.Space)&&
             motion.TryAdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
+        if(verticalAdvanced&&seconds>0&&motion.Context!=PhysicalMovementContext.Space)
+        {
+            var delta=PhysicalSight.Difference(motion.Position,beforeVertical,Session.Config.SegmentSizeTiles);
+            _acceptedVerticalSpeed=verticalDirection*delta.Length()/seconds;
+        }
         if (motion.Context==PhysicalMovementContext.Space)
         {
             EffectiveSpeedTilesPerSecond=0;

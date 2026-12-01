@@ -40,7 +40,8 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         if(player is not null)
             Sample(player,view.Position,size,new(seconds,controller.EffectiveSpeedTilesPerSecond,
                 controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null,playerSwing,kickSide,kickProgress,nodProgress)
-                {LocalTravel=controller.PhysicalLocalTravel,Running=controller.IsRunning},live,
+                {LocalTravel=controller.PhysicalLocalTravel,Running=controller.IsRunning,
+                    MotionState=controller.PhysicalMotionState,VerticalSpeed=controller.PhysicalVerticalSpeed},live,
                 action:actions?.GetValueOrDefault(player.Id),world:view.Context==PhysicalMovementContext.Space?null:world,rigFrame:playerFrame);
         if(controller.CurrentDigState is { } body&&view.Context!=PhysicalMovementContext.Space)
         {
@@ -76,7 +77,7 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
             var facing=creature.FacingAngle;
             var right=(float)(d.X*MathF.Cos(facing)+d.Y*MathF.Sin(facing));
             var forward=(float)(d.X*MathF.Sin(facing)-d.Y*MathF.Cos(facing));
-            frame=frame with {SpeedTilesPerSecond=(float)(Math.Sqrt(d.X*d.X+d.Y*d.Y)/frame.Seconds),LocalTravel=new Vector2(right,forward)};
+            frame=frame with {SpeedTilesPerSecond=(float)(Math.Sqrt(d.X*d.X+d.Y*d.Y)/frame.Seconds),LocalTravel=new Vector2(right,forward),VerticalSpeed=(float)(d.Z/frame.Seconds)};
         }
         entry.Previous=position;
         if(action is not null)

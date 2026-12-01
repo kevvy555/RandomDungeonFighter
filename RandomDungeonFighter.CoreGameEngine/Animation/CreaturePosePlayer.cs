@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Animation.Clips;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -12,6 +13,8 @@ public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTile
     public bool Running {get;init;}
     public Vector3? LocalAim {get;init;}
     public float? SwingImpactFraction {get;init;}
+    public PhysicalGroundState MotionState {get;init;}
+    public float VerticalSpeed {get;init;}
 }
 
 public sealed record PhysicalActionPose(float Progress,EquippedGripAssessment? Grip)
@@ -37,6 +40,8 @@ public sealed class CreaturePosePlayer
     public bool IsWalking => _walking;
     private readonly WalkTuning _tuning;
     private readonly NativeGaitPlayer _nativeGait;
+    private readonly NativeVerticalPosePlayer _nativeVertical;
+    public bool LandedThisFrame=>_nativeVertical.LandedThisFrame;
     public float WalkPhase=>_walking&&_base is not null?_base.CurrentTime/_walk.DurationSeconds:0;
     public float StrideMultiplier=>_walking?1-_tuning.StrideAmplitude*MathF.Cos(4*MathF.PI*WalkPhase):1;
     public float BobScale=>_walking?1-_tuning.BobAmplitude*MathF.Cos(4*MathF.PI*WalkPhase):1;
@@ -46,6 +51,7 @@ public sealed class CreaturePosePlayer
     {
         _tuning=tuning??new WalkTuning();
         _parts = layout.Parts;
+        _nativeVertical=new NativeVerticalPosePlayer(_parts);
         _nativeGait=new NativeGaitPlayer(layout,_tuning);
         // Include severed slots in the clip indexing. Losing a left limb must
         // not renumber the remaining right limb or reset other pairs' gait.
@@ -100,21 +106,14 @@ public sealed class CreaturePosePlayer
     /// Kick and nod retain their existing legacy samples until migrated.</summary>
     public NativeCreaturePose? SampleNativeLocomotion(CreatureMotionFrame frame,EquippedGripAssessment? grip)
     {
-        var native=_nativeGait.Step(frame);
-        var grounded=frame.Grounded&&!frame.JumpProgress.HasValue;
-        if(!grounded)
-        {
-            if(frame.SwingProgress is not { } airborneSwing||grip is null)return null;
-            // Retain legacy airborne legs until S15; native arms still obey
-            // the actual action timeline and rigid attachment contract.
-            native=new NativeCreaturePose();
-            NativeSwingPose.Apply(native,_parts,grip,airborneSwing,frame.LocalAim,frame.SwingImpactFraction);
-            return native;
-        }
-        GroundContact=_nativeGait.GroundContact;
+        var grounded=frame.Grounded&&!frame.JumpProgress.HasValue&&
+            frame.MotionState is PhysicalGroundState.Unavailable or PhysicalGroundState.Grounded;
+        var native=_nativeGait.Step(frame with {Grounded=grounded});
+        _nativeVertical.Apply(native,frame with {Grounded=grounded});
+        GroundContact=grounded?_nativeGait.GroundContact:GroundContactInfo.FullyAirborne;
         if(frame.SwingProgress is { } swing&&grip is not null)
             NativeSwingPose.Apply(native,_parts,grip,swing,frame.LocalAim,frame.SwingImpactFraction);
-        if(frame.KickSide is { } side&&frame.KickProgress.HasValue)
+        if(grounded&&frame.KickSide is { } side&&frame.KickProgress.HasValue)
         {
             foreach(var p in _parts.Where(p=>p.PoseIndex==side&&
                 p.Part.PartType is BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot or BodyPartType.Toe))

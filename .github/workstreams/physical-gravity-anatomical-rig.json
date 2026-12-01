@@ -214,7 +214,8 @@
       "id": "S15",
       "issue": 95,
       "title": "Jump, falling, landing and climbing animation",
-      "status": "planned"
+      "status": "native-vertical-pose-integration-pending-validation",
+      "notes": "Native vertical action pose state, signed accepted travel and gravity velocity, visual landing compression/recovery on actual support transition, no airborne foot planting; managed/runtime tests pending. Actual climb grip targets and game visuals remain pending."
     },
     {
       "id": "S16",

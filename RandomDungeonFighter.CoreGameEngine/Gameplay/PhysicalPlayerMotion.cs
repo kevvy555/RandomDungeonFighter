@@ -373,6 +373,7 @@ public sealed class PhysicalPlayerMotion
     }
 
     public float UpwardSpeed=>_gravity.UpwardSpeed;
+    public float SignedVerticalSpeed=>_gravity.UpwardSpeed-_gravity.Speed;
 
     public bool TryBeginJump()
     {
