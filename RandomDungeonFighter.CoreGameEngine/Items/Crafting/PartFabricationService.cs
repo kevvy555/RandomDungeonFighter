@@ -70,7 +70,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
                 var partVolume = partDef.DefaultWidth * partDef.DefaultHeight * partDef.DefaultDepth;
                 var density = defs.TryGetMaterial(request.PrimaryMaterialId, out var md)
                     ? md.BaseProps.Density : 1.0;
-                var requiredMass = partVolume * density;
+                var requiredMass = partDef.MetresPerAuthoringUnit.HasValue
+                    ? PhysicalItemMeasurements.MaterialCost(partDef,defs.GetMaterial(request.PrimaryMaterialId))*
+                        Math.Abs(request.BuildParameters.DefaultTransform.ScaleX*request.BuildParameters.DefaultTransform.ScaleY)
+                    : partVolume * density;
 
                 var resolvedChunks = new List<ResourceChunkEntity>();
                 foreach (var chunkId in request.AdditionalChunkIds)
