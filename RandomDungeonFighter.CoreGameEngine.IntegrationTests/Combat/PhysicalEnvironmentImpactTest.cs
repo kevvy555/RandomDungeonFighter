@@ -24,9 +24,11 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;
 
 public sealed class PhysicalEnvironmentImpactTest
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public void CanonicalSwingProducesExactlyOneYieldAndRejectsBrokenTool(bool broken)
+    [TestCase(false,false)]
+    [TestCase(true,false)]
+    [TestCase(false,true)]
+    [TestCase(true,true)]
+    public void CanonicalSwingProducesTerrainImpactAndRejectsBrokenTool(bool broken,bool physicalCatalogue)
     {
         var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
@@ -35,10 +37,10 @@ public sealed class PhysicalEnvironmentImpactTest
             var species=new SpeciesDefinitionStore();InitialSpeciesData.SeedAll(species);
             var anatomy=new SpeciesDefinitionService(species);
             var definitions=new GameDefinitionStore(GameDataSeeder.CreateSeedDocument(),
-                new StubPartDefinitionService(new PartLibraryStorage(Path.Combine(path,"parts.json")),true));
+                new StubPartDefinitionService(new PartLibraryStorage(Path.Combine(path,"parts.json")),true),physicalCatalogue);
             var items=new ItemStorageService();var equip=new EquipService();
             var player=new ArenaCharacterFactory(species,definitions,items,equip).CreatePlayer(
-                new ArenaConfig(PlayerStrength:100,PlayerStaminaMax:1000,PlayerWeaponArchetype:"Long Sword"),EntityId.New());
+                new ArenaConfig(PlayerStrength:physicalCatalogue?10:100,PlayerStaminaMax:physicalCatalogue?100:1000,PlayerWeaponArchetype:physicalCatalogue?"Short Sword":"Long Sword"),EntityId.New());
             var weapon=items.GetItem(player.MainHandItemId!.Value)!;
             Assert.That(weapon,Is.Not.Null);
             if(broken)weapon.LifecycleState=ItemLifecycleState.Broken;
@@ -65,6 +67,12 @@ public sealed class PhysicalEnvironmentImpactTest
                 Assert.That(body.Geometry.PartialDamage,Is.Empty);
                 Assert.That(player.StaminaCurrent,Is.EqualTo(stamina));
                 Assert.That(physical.LastAction,Does.Contain("broken"));
+            }
+            else if(physicalCatalogue)
+            {
+                Assert.That(physical.LastAction,Does.Contain("Terrain"));
+                Assert.That(player.StaminaCurrent,Is.LessThan(stamina));
+                Assert.That(body.Geometry.PartialDamage.Count+body.ResourceChunks.Count,Is.GreaterThan(0));
             }
             else
             {
