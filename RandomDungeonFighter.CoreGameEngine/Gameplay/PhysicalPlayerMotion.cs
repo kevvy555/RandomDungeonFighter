@@ -32,8 +32,9 @@ public sealed class PhysicalPlayerMotion
     private const double ReentryDistanceSegments=.3;
     private const double LaunchGrace=2;
     private const double EscapeVelocitySegments=.5;
-    // Existing underground fallback radius is .35 tiles; anatomy sizing belongs to S31/S37.
-    public float Radius=>PhysicalActorCollision.Radius(_player.CollisionRadius);
+    // Keep the legacy world calibration until the actor/spawn/pose migration is complete.
+    public PhysicalClearanceShape Clearance=>new(PhysicalActorCollision.Radius(_player.CollisionRadius));
+    public float Radius=>Clearance.Radius;
     private int Size=>_queries.SegmentSize;
 
     public PhysicalPlayerMotion(WorldEntity player,SpatialManager spatial,WorldVolumeQueries queries,
@@ -46,13 +47,17 @@ public sealed class PhysicalPlayerMotion
         bool DoorBlocked(SpatialCoordinate position,float radius) =>
             BodyId is { } id && getBodyState?.Invoke(id) is { } body &&
             PhysicalDoorCollision.IsBlocked(body.Doors,position,radius,Size);
-        _terrain=new TerrainMotionSolver(queries,DoorBlocked);
+        bool DoorEnvelopeBlocked(SpatialCoordinate position,Vector3 halfExtents) =>
+            BodyId is { } id && getBodyState?.Invoke(id) is { } body &&
+            PhysicalDoorCollision.IsBlocked(body.Doors,position,halfExtents,Size);
+        _terrain=new TerrainMotionSolver(queries,DoorBlocked,DoorEnvelopeBlocked);
         _strength=getStrength??(()=>10);
         _getBodyState=getBodyState;
         _actors=new PhysicalActorCollision(_terrain,()=>BodyId is { } id?getBodyState?.Invoke(id):null,
             spatial.NotifyEntitySegmentChanged);
         _actorClearance=new TerrainMotionSolver(queries,(p,r)=>
-            DoorBlocked(p,r)||_actors.IsBlocked(p,r));
+            DoorBlocked(p,r)||_actors.IsBlocked(p,r),(p,half)=>
+            DoorEnvelopeBlocked(p,half)||_actors.IsEnvelopeBlocked(p,half));
         Navigation = new PhysicalPathfinder(queries,_actorClearance);
         _stairs=new PhysicalStairMotion(queries,_actorClearance);
         _surfaceEntrance=new PhysicalSurfaceEntranceMotion(queries,_actorClearance);
@@ -85,7 +90,7 @@ public sealed class PhysicalPlayerMotion
             var cell=VoxelAddress.FromPosition(position,Size);
             position=new SpatialCoordinate(cell.Segment,new LocalPosition(position.Local.X,position.Local.Y,cell.Z+.5f));
         }
-        if(Context!=PhysicalMovementContext.Space&&!_terrain.CanOccupy(position,Radius))
+        if(Context!=PhysicalMovementContext.Space&&!Clearance.CanOccupy(_terrain,position))
             throw new InvalidOperationException("Physical player position overlaps solid terrain.");
         _player.Position=position;
     }
@@ -116,7 +121,7 @@ public sealed class PhysicalPlayerMotion
         if(KindAt(marker)==SegmentTileKind.Space)
         {
             if(_surfaceEntrance.FindMouth(VoxelAddress.FromPosition(marker,Size),Radial(marker,sphere)) is null||
-               !_actorClearance.CanOccupy(marker,Radius))return false;
+               !Clearance.CanOccupy(_actorClearance,marker))return false;
             _gravity.Reset();
             _velocity=(0,0,0);
             Commit(marker);
@@ -126,11 +131,11 @@ public sealed class PhysicalPlayerMotion
         if(!double.IsFinite(entry.Theta)||!double.IsFinite(entry.Phi))return false;
         var normal=new Vector3((float)(Math.Sin(entry.Theta)*Math.Cos(entry.Phi)),
             (float)(Math.Sin(entry.Theta)*Math.Sin(entry.Phi)),(float)Math.Cos(entry.Theta));
-        var radius=sphere.Radius*Size+Radius;
+        var radius=sphere.Radius*Size+Clearance.HalfHeight;
         for(var i=0;i<=12;i++)
         {
             var candidate=AtRadius(sphere,normal,radius+i*.125);
-            if(KindAt(candidate)!=SegmentTileKind.Space||!_actorClearance.CanOccupy(candidate,Radius))continue;
+            if(KindAt(candidate)!=SegmentTileKind.Space||!Clearance.CanOccupy(_actorClearance,candidate))continue;
             _gravity.Reset();
             _velocity=(0,0,0);
             Commit(candidate);
@@ -155,7 +160,7 @@ public sealed class PhysicalPlayerMotion
             // Preserve the actual approach position; only resolve overlap if the step crossed the physical shell.
             var landing=body.Position;
             BodyId=body.Region.Id;
-            if(!_actorClearance.CanOccupy(landing,Radius)||SurfaceDistance(landing,body.Sphere)<0)
+            if(!Clearance.CanOccupy(_actorClearance,landing)||SurfaceDistance(landing,body.Sphere)<0)
             {
                 if(!TryFindClearSurfacePosition(landing,body.Sphere,out landing))
                 {
@@ -178,7 +183,7 @@ public sealed class PhysicalPlayerMotion
         var away=PhysicalSight.Difference(Position,source,Size);away.Z=0;
         if(away.LengthSquared()<=.0001f)return false;
         var start=Position;
-        var candidate=_actorClearance.Sweep(start,Vector3.Normalize(away)*distance,Radius,false);
+        var candidate=Clearance.Sweep(_actorClearance,start,Vector3.Normalize(away)*distance,false);
         if(candidate==start)return false;
         ReleaseDoorPush();
         Commit(candidate);
@@ -206,7 +211,7 @@ public sealed class PhysicalPlayerMotion
             return;
         }
         var start=Position;
-        Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius,_strength(),
+        Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*distance,Clearance,_strength(),
             p=>KindAt(p)==SegmentTileKind.Space));
         UpdateGroundContext();
         if(Context!=PhysicalMovementContext.Underground||BodyId is not { } id||
@@ -216,18 +221,18 @@ public sealed class PhysicalPlayerMotion
         var remaining=distance-(float)Math.Sqrt(x*x+y*y+z*z);
         if(remaining<=.0001f){ReleaseDoorPush();return;}
         var doors=new PhysicalDoorMotion(_queries,body);
-        var contact=doors.FindPushContact(Position,direction,remaining,Radius);
+        var contact=doors.FindPushContact(Position,direction,remaining,Clearance);
         if(contact!=_pushedDoor)ReleaseDoorPush();
-        if(contact is not null&&doors.TryPush(contact,Position,Radius,remaining))
+        if(contact is not null&&doors.TryPush(contact,Position,Clearance,remaining))
         {
             _pushedDoor=contact;_pushedDoors=body.Doors;
-            Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*remaining,Radius,_strength(),
+            Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*remaining,Clearance,_strength(),
                 p=>KindAt(p)==SegmentTileKind.Space));
             UpdateGroundContext();
             return;
         }
         if(!allowConnectorAssist)return;
-        var aligned=_connectorTurns.AlignForTurn(Position,new Vector3(direction.X,direction.Y,0),remaining,Radius);
+        var aligned=_connectorTurns.AlignForTurn(Position,new Vector3(direction.X,direction.Y,0),remaining,Clearance);
         if(aligned!=Position)
         {
             if(_gravity.UpwardSpeed==0)_gravity.Reset();
@@ -235,7 +240,7 @@ public sealed class PhysicalPlayerMotion
             UpdateGroundContext();
             return;
         }
-        var stairPosition=_stairs.Advance(Position,direction,remaining,Radius,body);
+        var stairPosition=_stairs.Advance(Position,direction,remaining,Clearance,body);
         if(stairPosition==Position)return;
         if(_gravity.UpwardSpeed==0)_gravity.Reset();
         Commit(stairPosition);
@@ -253,7 +258,7 @@ public sealed class PhysicalPlayerMotion
     public void AdvanceDoorMotion(float seconds)
     {
         if(BodyId is { } id&&_getBodyState?.Invoke(id) is { } body)
-            new PhysicalDoorMotion(_queries,body).Advance(seconds,Position,Radius);
+            new PhysicalDoorMotion(_queries,body).Advance(seconds,Position,Clearance);
         else ReleaseDoorPush();
     }
 
@@ -279,7 +284,7 @@ public sealed class PhysicalPlayerMotion
         else if(tiles<0)
             DescendSurface(tiles,sphere);
         else
-            Commit(_actorClearance.Sweep(Position,up*(float)tiles,Radius,false));
+            Commit(Clearance.Sweep(_actorClearance,Position,up*(float)tiles,false));
         if(Context==PhysicalMovementContext.Surface&&SurfaceDistance(Position,sphere)>=LaunchAltitude)
         {
             up=Radial(Position,sphere);
@@ -320,11 +325,11 @@ public sealed class PhysicalPlayerMotion
                 // marked connector. Ordinary rooms cannot grant free flight.
                 var target=cell.Offset(0,0,Math.Sign(tiles),Size);
                 if(!_queries.IsVerticalConnector(target)||
-                   !Navigation.TryGetWaypoint(cell,Radius,out _))break;
+                   !Navigation.TryGetWaypoint(cell,Clearance,out _))break;
             }
-            var next=_actorClearance.Sweep(current,delta,Radius,false);
+            var next=Clearance.Sweep(_actorClearance,current,delta,false);
             if(next==current)
-                next=_connectorTurns.AlignForTurn(current,delta,delta.Length(),Radius);
+                next=_connectorTurns.AlignForTurn(current,delta,delta.Length(),Clearance);
             if(next==current)break;
             current=next;
             if(KindAt(current)==SegmentTileKind.Space)break;
@@ -342,8 +347,8 @@ public sealed class PhysicalPlayerMotion
         {
             var radial=Radial(Position,sphere);
             var distance=(float)(-tiles/steps);
-            var next=_surfaceEntrance.TryDescend(Position,radial,distance,Radius,out var throughMouth)
-                ?throughMouth:_actorClearance.Sweep(Position,-radial*distance,Radius,false);
+            var next=_surfaceEntrance.TryDescend(Position,radial,distance,Clearance,out var throughMouth)
+                ?throughMouth:Clearance.Sweep(_actorClearance,Position,-radial*distance,false);
             if(next==Position)break;
             Commit(next);
             UpdateGroundContext();
@@ -357,7 +362,7 @@ public sealed class PhysicalPlayerMotion
         if(delta==0||Context==PhysicalMovementContext.Space)return 0;
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
         var before=Position;
-        Commit(_actorClearance.Sweep(Position,up*delta,Radius,false));
+        Commit(Clearance.Sweep(_actorClearance,Position,up*delta,false));
         var actual=SpatialCoordinateMath.RelativeTo(Position,before,Size);
         return (float)(actual.X*up.X+actual.Y*up.Y+actual.Z*up.Z);
     }
@@ -368,7 +373,7 @@ public sealed class PhysicalPlayerMotion
         {
             if(Context==PhysicalMovementContext.Space)return false;
             var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
-            return GroundGravity.HasSupport(_actorClearance,Position,Radius,up);
+            return GroundGravity.HasSupport(_actorClearance,Position,Clearance,up);
         }
     }
 
@@ -421,7 +426,7 @@ public sealed class PhysicalPlayerMotion
             var before=Position;
             var wasRising=_gravity.UpwardSpeed>0;
             var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
-            Commit(_gravity.Step(_actorClearance,Position,Radius,up,step));
+            Commit(_gravity.Step(_actorClearance,Position,Clearance,up,step));
             UpdateGroundContext();
             remaining-=step;
             if(Position==before&&!wasRising&&IsSupported)break;
@@ -441,12 +446,12 @@ public sealed class PhysicalPlayerMotion
             east=Vector3.Normalize(east);
             var north=Vector3.Normalize(Vector3.Cross(radial,east));
             var tangent=east*direction.X-north*direction.Y;
-            var radius=sphere.Radius*Size+Math.Max(Radius,SurfaceDistance(Position,sphere));
-            var angle=distance/steps/radius*_actors.CorpseSpeed(Position,Radius);
+            var radius=sphere.Radius*Size+Math.Max(Clearance.HalfHeight,SurfaceDistance(Position,sphere));
+            var angle=distance/steps/radius*_actors.CorpseSpeed(Position,Clearance);
             var normal=Vector3.Normalize(radial*(float)Math.Cos(angle)+tangent*(float)Math.Sin(angle));
             var candidate=AtRadius(sphere,normal,radius);
             var step=PhysicalSight.Difference(candidate,Position,Size);
-            var reached=_actorClearance.Sweep(Position,step,Radius,false);
+            var reached=Clearance.Sweep(_actorClearance,Position,step,false);
             if(PhysicalSight.Difference(candidate,reached,Size).LengthSquared()>.000001f)
             {
                 if(SurfaceDistance(Position,sphere)>2||!TryFollowSurfaceStep(candidate,sphere,out reached))break;
@@ -477,15 +482,15 @@ public sealed class PhysicalPlayerMotion
         // Only actual terrain warrants a step-up, never an actor or a door in the way.
         var rock=new TerrainMotionSolver(_queries);
         var direct=PhysicalSight.Difference(desired,Position,Size);
-        if(PhysicalSight.Difference(rock.Sweep(Position,direct,Radius,false),desired,Size).LengthSquared()<.000001f)return false;
+        if(PhysicalSight.Difference(Clearance.Sweep(rock,Position,direct,false),desired,Size).LengthSquared()<.000001f)return false;
         var up=Radial(Position,sphere);
         for(var i=1;i<=12;i++)
         {
             var rise=i*.125f;
-            var lifted=_actorClearance.Sweep(Position,up*rise,Radius,false);
+            var lifted=Clearance.Sweep(_actorClearance,Position,up*rise,false);
             if(PhysicalSight.Difference(lifted,Position,Size).Length()<rise-.001f)break;
             var target=AtRadius(sphere,Radial(desired,sphere),sphere.Radius*Size+SurfaceDistance(Position,sphere)+rise);
-            var across=_actorClearance.Sweep(lifted,PhysicalSight.Difference(target,lifted,Size),Radius,false);
+            var across=Clearance.Sweep(_actorClearance,lifted,PhysicalSight.Difference(target,lifted,Size),false);
             if(PhysicalSight.Difference(across,target,Size).LengthSquared()>.000001f)continue;
             reached=across;return true;
         }
@@ -499,11 +504,11 @@ public sealed class PhysicalPlayerMotion
     private bool TryFindClearSurfacePosition(SpatialCoordinate near,SphereRegionShape sphere,out SpatialCoordinate position)
     {
         var radial=Radial(near,sphere);
-        var start=sphere.Radius*Size+Math.Max(Radius,SurfaceDistance(near,sphere));
+        var start=sphere.Radius*Size+Math.Max(Clearance.HalfHeight,SurfaceDistance(near,sphere));
         for(var i=0;i<=12;i++)
         {
             var candidate=AtRadius(sphere,radial,start+i*.125);
-            if(_actorClearance.CanOccupy(candidate,Radius)){position=candidate;return true;}
+            if(Clearance.CanOccupy(_actorClearance,candidate)){position=candidate;return true;}
         }
         position=SpatialCoordinate.None;return false;
     }

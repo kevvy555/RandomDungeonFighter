@@ -11,6 +11,24 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Gameplay;
 public sealed class PhysicalPlayerMotionTest
 {
     [Test]
+    public void PlayerClearanceAndNavigationUseTheSameLegacyShapeUntilScaleCutover()
+    {
+        var body=new CelestialBodyState();body.SetRoom(1,1,7);body.SetRoom(2,1,7);
+        var motion=CreateUndergroundMotion(body,7);
+        Assert.That(motion.Clearance.Anatomy,Is.Null);
+        Assert.That(motion.Clearance.Radius,Is.EqualTo(motion.Radius));
+        var start=VoxelAddress.FromAbsolute(1,1,7,8);var end=VoxelAddress.FromAbsolute(2,1,7,8);
+        Assert.That(motion.Navigation.FindPath(start,end,motion.Clearance),
+            Is.EqualTo(motion.Navigation.FindPath(start,end,motion.Radius)));
+        Assert.That(motion.Navigation.TryGetWaypoint(start,motion.Clearance,out var waypoint),Is.True);
+        motion.ApplyGroundGravity(1);
+        Assert.That(motion.Position.Local.Z,Is.EqualTo(waypoint.Local.Z).Within(.026));
+        motion.MoveGround(InputState.None with {StrafeRight=true},0,1);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8),Is.EqualTo(end));
+        Assert.That(motion.IsSupported,Is.True);
+    }
+
+    [Test]
     public void ClimbingCrossesSegmentBoundaryButCannotContinueThroughUnmarkedRoom()
     {
         var body=new CelestialBodyState();

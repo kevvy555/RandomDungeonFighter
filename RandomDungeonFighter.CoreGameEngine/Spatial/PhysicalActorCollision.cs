@@ -28,6 +28,9 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             PhysicalCorpseStacks.BlocksVolume(state,position,shape.HalfExtents,Size);
     }
 
+    public bool IsEnvelopeBlocked(SpatialCoordinate position,Vector3 halfExtents)
+        =>IsEnvelopeBlocked(position,halfExtents,actor=>Shape(actor).HalfExtents);
+
     /// <summary>Read-only envelope query for the coordinated collision migration.
     /// The caller supplies the other actor's stable, posture-aware half extents.
     /// Use the same extents as the shape resolver when staging pushes.</summary>

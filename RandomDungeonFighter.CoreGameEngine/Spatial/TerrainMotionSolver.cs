@@ -49,9 +49,12 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
     {
         var half=shape.HalfExtents;
         var minimum=SpatialCoordinateMath.Translate(center,SegmentSize,-half.X,-half.Y,-half.Z);
-        return world.HasClearance(minimum,2d*half.X,2d*half.Y,2d*half.Z) &&
-            !(isEnvelopeBlocked?.Invoke(center,half)??false) &&
-            (shape.Anatomy||!(isDynamicBlocked?.Invoke(center,shape.StepRadius)??false));
+        if(!world.HasClearance(minimum,2d*half.X,2d*half.Y,2d*half.Z))return false;
+        // When both contracts are installed, choose by shape. Applying the
+        // anatomical AABB to legacy spheres would change established movement.
+        return shape.Anatomy||isDynamicBlocked is null
+            ?!(isEnvelopeBlocked?.Invoke(center,half)??false)
+            :!isDynamicBlocked(center,shape.StepRadius);
     }
 
     private SpatialCoordinate Sweep(SpatialCoordinate start,Vector3 displacement,Clearance shape,bool slide)

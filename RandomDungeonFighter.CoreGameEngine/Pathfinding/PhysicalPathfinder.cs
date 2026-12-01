@@ -18,8 +18,8 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
         bool excludeStairsAndShafts=false,Func<VoxelAddress,bool>? extraBlocked=null)
         =>FindPath(start,goal,new PhysicalClearanceShape(envelope,Vector3.UnitZ),excludeStairsAndShafts,extraBlocked);
 
-    private VoxelAddress[]? FindPath(VoxelAddress start,VoxelAddress goal,PhysicalClearanceShape shape,
-        bool excludeStairsAndShafts,Func<VoxelAddress,bool>? extraBlocked)
+    public VoxelAddress[]? FindPath(VoxelAddress start,VoxelAddress goal,PhysicalClearanceShape shape,
+        bool excludeStairsAndShafts=false,Func<VoxelAddress,bool>? extraBlocked=null)
     {
         if (!Walkable(start,shape,excludeStairsAndShafts,extraBlocked) ||
             !Walkable(goal,shape,excludeStairsAndShafts,extraBlocked)) return null;
@@ -55,7 +55,7 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
         bool excludeStairsAndShafts=false,Func<VoxelAddress,bool>? extraBlocked=null)
         =>IsValidLink(from,to,new PhysicalClearanceShape(envelope,Vector3.UnitZ),excludeStairsAndShafts,extraBlocked);
 
-    private bool IsValidLink(VoxelAddress from,VoxelAddress to,PhysicalClearanceShape shape,bool exclude,Func<VoxelAddress,bool>? blocked)
+    public bool IsValidLink(VoxelAddress from,VoxelAddress to,PhysicalClearanceShape shape,bool exclude=false,Func<VoxelAddress,bool>? blocked=null)
         =>Walkable(from,shape,exclude,blocked)&&Neighbors(from,shape,exclude,blocked).Contains(to);
 
     private IEnumerable<VoxelAddress> Neighbors(VoxelAddress cell,PhysicalClearanceShape shape,bool exclude,
@@ -89,7 +89,7 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
     public bool TryGetWaypoint(VoxelAddress cell,AnatomicalCollisionEnvelope envelope,out SpatialCoordinate position)
         =>TryGetWaypoint(cell,new PhysicalClearanceShape(envelope,Vector3.UnitZ),out position);
 
-    private bool TryGetWaypoint(VoxelAddress cell,PhysicalClearanceShape shape,out SpatialCoordinate position)
+    public bool TryGetWaypoint(VoxelAddress cell,PhysicalClearanceShape shape,out SpatialCoordinate position)
     {
         shape.Anatomy?.Validate();
         if(!float.IsFinite(shape.Radius)||shape.Radius<=0||shape.Radius>=.5f)

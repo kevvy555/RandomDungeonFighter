@@ -122,4 +122,40 @@ public sealed class AnatomicalCollisionEnvelopeTest
         Assert.Throws<InvalidOperationException>(()=>solver.CanOccupyAnatomyTerrain(start,
             new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ));
     }
+
+    [Test]
+    public void DualDynamicContractsKeepLegacyAndAnatomicalQueriesIndependent()
+    {
+        var world=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,SegmentTileKind.Space));
+        var legacyCalls=0;var anatomyCalls=0;
+        var solver=new TerrainMotionSolver(world,(p,r)=>{legacyCalls++;return false;},
+            (p,half)=>{anatomyCalls++;return true;});
+        var center=new SpatialCoordinate(0,0,0,2,2,2);
+        var legacy=new PhysicalClearanceShape(.35f);
+        var anatomy=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        Assert.That(legacy.CanOccupy(solver,center),Is.True);
+        Assert.That(legacyCalls,Is.EqualTo(1));Assert.That(anatomyCalls,Is.Zero);
+        Assert.That(anatomy.CanOccupy(solver,center),Is.False);
+        Assert.That(legacyCalls,Is.EqualTo(1));Assert.That(anatomyCalls,Is.EqualTo(1));
+        var envelopeOnly=new TerrainMotionSolver(world,isEnvelopeBlocked:(p,half)=>true);
+        Assert.That(legacy.CanOccupy(envelopeOnly,center),Is.False);
+    }
+
+    [Test]
+    public void EnvelopeQueryUsesTheSameResolvedActorShapeAsPushCollision()
+    {
+        var world=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,SegmentTileKind.Open));
+        var body=new CelestialBodyState();
+        var actor=new MonsterInstance{IsActive=true,State=MonsterState.Alive};
+        actor.SetPhysicalLocation(new SpatialCoordinate(0,0,0,2,2,2),0,0,8);
+        body.Monsters.Add(actor);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        var actors=new PhysicalActorCollision(new TerrainMotionSolver(world),()=>body,resolveShape:_=>shape);
+        var candidate=new SpatialCoordinate(0,0,0,2,2,2.7f);
+        Assert.That(actors.IsEnvelopeBlocked(candidate,shape.HalfExtents),Is.True);
+        Assert.That(actors.IsBlocked(candidate,shape),Is.True);
+        candidate=new SpatialCoordinate(0,0,0,2,2,3);
+        Assert.That(actors.IsEnvelopeBlocked(candidate,shape.HalfExtents),Is.False);
+        Assert.That(actors.IsBlocked(candidate,shape),Is.False);
+    }
 }
