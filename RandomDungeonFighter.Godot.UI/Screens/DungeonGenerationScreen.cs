@@ -49,7 +49,11 @@ public sealed class DungeonGenerationScreen
         seedRow.AddChild(GameControls.Text("Universe seed", 14));
         _seed.CustomMinimumSize = new Vector2(155, 0);
         seedRow.AddChild(_seed);
-        _randomSeed = CompactButton("Randomise seed", () => _seed.Text = System.Environment.TickCount.ToString());
+        _randomSeed = CompactButton("Randomise seed", () =>
+        {
+            _seed.Text = System.Environment.TickCount.ToString();
+            Refresh();
+        });
         seedRow.AddChild(_randomSeed);
         var hint = Note("Same seed and settings reproduce the world.");
         hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -397,7 +401,7 @@ public sealed class DungeonGenerationScreen
         return layout;
     }
 
-    private static void SetRange(Godot.Range control, int min, int max, int value)
+    private static void SetRange(global::Godot.Range control, int min, int max, int value)
     {
         // Set the upper bound first when expanding upwards, otherwise the lower bound first.
         if (min > control.MaxValue) control.MaxValue = max;
