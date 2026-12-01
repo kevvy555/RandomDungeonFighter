@@ -13,7 +13,7 @@ public sealed class DoorPanelRenderer(Node3D root,GameSession session,TerrainMat
     private readonly Dictionary<(Guid,EntityId),MeshInstance3D> _nodes=new();
     private const double ViewRadius=32;
 
-    public void Update(SpatialCoordinate player,RenderCoordinateMapper mapper)
+    public void Update(SpatialCoordinate player,RenderCoordinateMapper mapper,(long Segment,int Local)? upperLayer=null)
     {
         var visible=new HashSet<(Guid,EntityId)>();
         foreach(var (bodyId,body) in session.SphereDigStates)
@@ -21,6 +21,7 @@ public sealed class DoorPanelRenderer(Node3D root,GameSession session,TerrainMat
         {
             if(!door.IsAlive)continue;
             var panel=PhysicalDoorPanel.FromDoor(door,mapper.SegmentSize);
+            if(!WorldCutaway.Includes(panel.Hinge,mapper.SegmentSize,upperLayer))continue;
             var d=SpatialCoordinateMath.RelativeTo(panel.Hinge,player,mapper.SegmentSize);
             if(Math.Abs(d.X)>ViewRadius+panel.Width||Math.Abs(d.Y)>ViewRadius+panel.Width||Math.Abs(d.Z)>ViewRadius)continue;
             var key=(bodyId,door.DoorId);
