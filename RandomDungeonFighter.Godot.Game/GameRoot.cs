@@ -70,6 +70,7 @@ public partial class GameRoot : Node
     public GodotInputActionSource ProcessingInput { get; } = new(new ProcessingKeyMap());
     public bool WorldInputBlocked { get; set; }
     private bool _attackHeld;
+    private bool _mouseLookRequested=true;
 
     private Control CreateCharacterPreview(RandomDungeonFighter.CoreGameEngine.Models.Character character)
     {
@@ -92,12 +93,108 @@ public partial class GameRoot : Node
 
     public override void _Input(InputEvent inputEvent)
     {
+        if(TryHandleDungeonMouseLook(inputEvent))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (inputEvent is not InputEventKey key || key.Echo)
             return;
         var physical = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
         if (GodotPhysicalKeyTranslator.Translate(physical, key.Location) is { } gameKey)
             foreach (var source in InputSources)
                 source.SetKey(gameKey, key.Pressed);
+    }
+
+    private GameSessionController? ActiveUndergroundController()
+    {
+        if(!_initialized||_services is null||_mountedScreen!=Services.App.Flow.State.Screen)return null;
+        var controller=_mountedScreen switch
+        {
+            GameFlowScreen.Dungeon=>Services.Session.Controller,
+            GameFlowScreen.ArenaFight when _arena?.Fight.Outcome is null=>_arena?.Controller,
+            _=>null
+        };
+        return controller is {IsPlaying:true}&&controller.GetPhysicalPlayerView().Context==PhysicalMovementContext.Underground
+            ?controller:null;
+    }
+
+    private bool MouseCaptured=>global::Godot.Input.MouseMode==global::Godot.Input.MouseModeEnum.Captured;
+
+    private void RefreshMouseCapture()
+    {
+        var desired=_mouseLookRequested&&ActiveUndergroundController() is not null&&
+            !WorldInputBlocked&&_worldDiagnostics?.Root.Visible!=true;
+        if(desired==MouseCaptured)return;
+        if(desired)
+        {
+            GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
+            global::Godot.Input.MouseMode=global::Godot.Input.MouseModeEnum.Captured;
+        }
+        else ReleaseMouseCapture();
+    }
+
+    private void ReleaseMouseCapture()
+    {
+        if(MouseCaptured)global::Godot.Input.MouseMode=global::Godot.Input.MouseModeEnum.Visible;
+        _attackHeld=false;
+    }
+
+    private void OnWorldFocusExited()
+    {
+        _mouseLookRequested=false;
+        ReleaseMouseCapture();
+        ResetInput();
+    }
+
+    private bool TryHandleDungeonMouseLook(InputEvent inputEvent)
+    {
+        if(ActiveUndergroundController() is not { } controller||_physicalPresentation is not { } presentation||
+            WorldInputBlocked)return false;
+        if(inputEvent is InputEventKey {Pressed:true,Echo:false} key&&
+            GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit))
+        {
+            var physical=key.PhysicalKeycode!=Key.None?key.PhysicalKeycode:key.Keycode;
+            if(physical==Key.Tab)
+            {
+                _mouseLookRequested=!_mouseLookRequested;
+                RefreshMouseCapture();
+                return true;
+            }
+            if(physical==Key.C)
+            {
+                presentation.CameraControls.TogglePerspective();
+                return true;
+            }
+        }
+        if(!MouseCaptured||_worldDiagnostics?.Root.Visible==true)return false;
+        if(inputEvent is InputEventMouseMotion motion)
+        {
+            controller.FacingAngle=DungeonMouseLook.Turn(controller.FacingAngle,motion.Relative.X);
+            presentation.CameraControls.LookVertical(motion.Relative.Y);
+            return true;
+        }
+        if(inputEvent is not InputEventMouseButton mouse)return false;
+        if(mouse.ButtonIndex==MouseButton.Left)
+        {
+            _attackHeld=mouse.Pressed;
+            if(mouse.Pressed)
+                (_arena?.Frame??Services.PhysicalFrame)?.RequestPlayerAttack(presentation.AimDirection(mouse.Position,controller.FacingAngle));
+            return true;
+        }
+        if(!mouse.Pressed)return false;
+        if(mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+        {
+            presentation.CameraControls.ZoomStep(mouse.ButtonIndex==MouseButton.WheelUp?1:-1);
+            return true;
+        }
+        if(mouse.ButtonIndex==MouseButton.Right)
+        {
+            if(_mountedScreen==GameFlowScreen.Dungeon)
+                Services.PhysicalFrame?.Interact(controller,presentation.AimDirection(mouse.Position,controller.FacingAngle));
+            return true;
+        }
+        return false;
     }
 
     private void ResetInput()
@@ -113,7 +210,7 @@ public partial class GameRoot : Node
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit = false;
-        GetWindow().FocusExited += ResetInput;
+        GetWindow().FocusExited += OnWorldFocusExited;
         _scenes = new SceneHost(GetNode<Node3D>("World"), GetNode<Control>("Interface/Screen"));
         GetNode<Control>("Interface/Screen").Theme = GameTheme.Create();
         ShowStatus("Loading game data...");
@@ -166,13 +263,14 @@ public partial class GameRoot : Node
         while (_pendingFlow.TryDequeue(out var nextState))
             OnFlowChanged(nextState);
 
+        RefreshMouseCapture();
         var focus = GetViewport().GuiGetFocusOwner();
         var textFocus = focus is LineEdit or TextEdit;
-        var dungeonUiFocus = focus is not null;
+        var dungeonUiFocus = !MouseCaptured && focus is not null;
         var hovered=GetViewport().GuiGetHoveredControl();
-        var diagnosticHover=_worldDiagnostics is {Root.Visible:true} debug&&hovered is not null&&
+        var diagnosticHover=!MouseCaptured&&_worldDiagnostics is {Root.Visible:true} debug&&hovered is not null&&
             (hovered==debug.Root||debug.Root.IsAncestorOf(hovered));
-        if(dungeonUiFocus||diagnosticHover||hovered is BaseButton||WorldInputBlocked||
+        if(dungeonUiFocus||diagnosticHover||(!MouseCaptured&&hovered is BaseButton)||WorldInputBlocked||
             _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight)||
             !global::Godot.Input.IsMouseButtonPressed(MouseButton.Left))_attackHeld=false;
         DungeonInput.BeginFrame(dungeonUiFocus || diagnosticHover || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
@@ -211,7 +309,7 @@ public partial class GameRoot : Node
                     var frame = Services.PhysicalFrame ?? throw new InvalidOperationException("Physical frame services are not initialized.");
                     ApplyGameplayShortcuts(controller);
                     SubmitPhysicalActions(frame,controller);
-                    frame.Advance(controller, DungeonInput.ReadMovement(), vertical, seconds);
+                    frame.Advance(controller, DungeonMouseLook.Movement(DungeonInput.ReadMovement(),controller.GetPhysicalPlayerView().Context), vertical, seconds);
                     if (Services.Characters.CurrentCharacter?.IsDead == true)
                     {
                         _deathSaved = false;
@@ -810,7 +908,7 @@ public partial class GameRoot : Node
             ApplyGameplayShortcuts(run.Controller);
             SubmitPhysicalActions(run.Frame,run.Controller);
         }
-        run.Advance(DungeonInput.ReadMovement(),seconds);
+        run.Advance(DungeonMouseLook.Movement(DungeonInput.ReadMovement(),run.Controller.GetPhysicalPlayerView().Context),seconds);
         UpdateCameraControls(seconds);
         var physical=run.World;physical.Refresh();
         var controller=run.Controller;
@@ -852,7 +950,7 @@ public partial class GameRoot : Node
         if(WorldInputBlocked||_physicalPresentation is null||!controller.IsPlaying)return;
         var view=controller.GetPhysicalPlayerView();
         if(_attackHeld&&view.Context is PhysicalMovementContext.Underground or PhysicalMovementContext.Surface)
-            frame.RequestPlayerAttack(_physicalPresentation.AimDirection(GetViewport().GetMousePosition()));
+            frame.RequestPlayerAttack(_physicalPresentation.AimDirection(GetViewport().GetMousePosition(),MouseCaptured?controller.FacingAngle:null));
         if(DungeonInput.WasPressed(InputAction.DungeonHeadNod))frame.RequestPlayerNod();
         if(DungeonInput.WasPressed(InputAction.LegKickLeft))frame.RequestPlayerKick(0);
         else if(DungeonInput.WasPressed(InputAction.LegKickRight))frame.RequestPlayerKick(1);
@@ -984,6 +1082,8 @@ public partial class GameRoot : Node
             _campaignDiagnosticsVisible=_worldDiagnostics?.Root.Visible==true;
         }
         ResetInput();
+        ReleaseMouseCapture();
+        _mouseLookRequested=true;
         _sound?.StopAll();
         if(_feedback is { } feedback){feedback.Root.GetParent()?.RemoveChild(feedback.Root);feedback.Root.QueueFree();_feedback=null;}
         _services?.PhysicalFrame?.DrainFeedback();
@@ -1046,7 +1146,7 @@ public partial class GameRoot : Node
 
     public override void _ExitTree()
     {
-        GetWindow().FocusExited -= ResetInput;
+        GetWindow().FocusExited -= OnWorldFocusExited;
         ResetInput();
         UnmountPhysicalWorld();
         _lifetime.Cancel();
