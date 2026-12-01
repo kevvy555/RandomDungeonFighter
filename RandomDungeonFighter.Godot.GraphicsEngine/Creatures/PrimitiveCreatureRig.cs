@@ -140,6 +140,7 @@ public sealed class PrimitiveCreatureRig
     {
         if(!_joints.TryGetValue(id,out var joint))return;
         joint.Material.AlbedoColor=color;
+        joint.Material.Transparency=color.A<.99f?BaseMaterial3D.TransparencyEnum.Alpha:BaseMaterial3D.TransparencyEnum.Disabled;
         joint.Material.EmissionEnabled=selected;
         joint.Material.Emission=new Color(.75f,.48f,.12f);
         joint.Material.EmissionEnergyMultiplier=selected?.45f:0;
