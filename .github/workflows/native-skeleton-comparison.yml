@@ -66,8 +66,14 @@ jobs:
           New-Item -ItemType Directory -Force $output | Out-Null
           $exe = Join-Path $output 'RandomDungeonFighter.exe'
           $exportLog = Join-Path $env:RUNNER_TEMP 'godot-export.log'
+          # Godot resolves the solution from the host assembly name; the root
+          # regression solution remains independent of the export entry point.
+          $hostSolution = 'RandomDungeonFighter.Godot.Game/RandomDungeonFighter.Godot.Game.sln'
+          if (!(Test-Path $hostSolution)) { throw 'Godot host export solution missing' }
           & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game --export-debug 'Windows Desktop' $exe 2>&1 | Tee-Object $exportLog
           if ($LASTEXITCODE -ne 0 -or !(Test-Path $exe)) { throw 'Windows desktop export failed' }
+          # Godot can emit an executable even when .NET export reports errors.
+          if (Select-String -Path $exportLog -Pattern 'ERROR: Export \.NET Project|ERROR: System\.InvalidOperationException' -Quiet) { throw 'Godot reported a .NET export error' }
           $env:RDF_VALIDATION_STORE = Join-Path $env:RUNNER_TEMP ('rdf-export-startup-' + [Guid]::NewGuid().ToString('N'))
           $log = Join-Path $env:RUNNER_TEMP 'godot-export-startup.log'
           $stderr = Join-Path $env:RUNNER_TEMP 'godot-export-stderr.log'
