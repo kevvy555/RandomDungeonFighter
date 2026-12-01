@@ -68,7 +68,7 @@ public sealed class CreatureRigLayout
                     : Attachment(part.PartType, stable.LateralIndex, stable.LateralCount, parent, size,
                         stable.SiblingIndex, stable.SiblingCount);
                 var mesh = MeshOffset(type, size);
-                result.Add(new RigPart(part, parent?.Part.ComponentId, pivot, mesh, stable.PoseIndex)
+                result.Add(new RigPart(part, parent?.Part.ComponentId, pivot, mesh, size, stable.PoseIndex)
                     {StableAttachment=stable});
             }
         }
