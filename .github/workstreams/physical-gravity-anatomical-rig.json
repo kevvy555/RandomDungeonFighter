@@ -147,7 +147,8 @@
       "id": "S11",
       "issue": 91,
       "title": "POC native Godot Skeleton3D versus joint Node3D hierarchy",
-      "status": "planned"
+      "status": "prototype-implemented-runtime-pending",
+      "notes": "Isolated native Godot comparison scene and CI using official Godot .NET 4.5.1. Checks shared Core matrices, skeleton and node transforms, visibility, and timing/managed allocations for six species. Native results, actual attached mesh/equipment and crowd comparison pending; no production renderer switch."
     },
     {
       "id": "S12",

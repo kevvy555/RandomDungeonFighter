@@ -1,0 +1,53 @@
+name: Native skeleton comparison
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [feature/godot-3d-migration]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'RandomDungeonFighter.Godot.Game/Diagnostics/SkeletonComparison.*'
+      - 'RandomDungeonFighter.CoreGameEngine/Animation/**'
+      - '.github/workflows/native-skeleton-comparison.yml'
+permissions:
+  contents: read
+jobs:
+  skeleton-runtime:
+    if: github.head_ref == 'feature/physical-gravity-anatomical-rig' || github.ref == 'refs/heads/feature/physical-gravity-anatomical-rig'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Fetch official Godot .NET 4.5.1
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'godot-runtime'
+          $zip = Join-Path $env:RUNNER_TEMP 'godot-runtime.zip'
+          Invoke-WebRequest -Uri 'https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_mono_win64.zip' -OutFile $zip
+          Expand-Archive $zip $dir -Force
+          $exe = Get-ChildItem $dir -Recurse -Filter '*_console.exe' | Select-Object -First 1
+          if (!$exe) { throw 'Godot console executable missing' }
+          "GODOT_EXE=$($exe.FullName)" | Out-File $env:GITHUB_ENV -Append
+      - name: Build and import
+        shell: pwsh
+        run: |
+          dotnet build RandomDungeonFighter.Godot.sln -c Debug
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          & $env:GODOT_EXE --headless --editor --path RandomDungeonFighter.Godot.Game --import
+          if ($LASTEXITCODE -ne 0) { throw 'Godot import failed' }
+      - name: Run isolated native comparison
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'skeleton-comparison.log'
+          & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game res://Diagnostics/SkeletonComparison.tscn 2>&1 | Tee-Object $log
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'SKELETON_COMPARISON_PASS' -Quiet)) { throw 'Native skeleton comparison failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skeleton-runtime-evidence
+          path: ${{ runner.temp }}/skeleton-comparison.log
+          if-no-files-found: ignore
