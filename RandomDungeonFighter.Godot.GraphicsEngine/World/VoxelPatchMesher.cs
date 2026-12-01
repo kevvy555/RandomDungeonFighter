@@ -59,8 +59,7 @@ public static class VoxelPatchMesher
         {
             var cell = patch.Minimum.Offset(x, y, z, segmentSize);
             // Only presentation is cut away; neighbor queries still see the real rock.
-            if (upperLayer is { } limit && (cell.Segment.SegZ > limit.Segment ||
-                cell.Segment.SegZ == limit.Segment && cell.Z > limit.Local)) continue;
+            if (!WorldCutaway.Includes(cell,upperLayer)) continue;
             if (Kind(cell)!=SegmentTileKind.Rock) continue;
             Color? color = null;
             foreach (var (dx,dy,dz) in Directions)
