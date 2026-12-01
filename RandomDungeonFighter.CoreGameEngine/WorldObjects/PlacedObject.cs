@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using System;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -33,6 +34,7 @@ public sealed class PlacedObject
     public double PhysicalWidth { get; set; }
     public double PhysicalHeight { get; set; }
     public double PhysicalDepth { get; set; }
+    public DetachedAnatomyShape? DetachedAnatomy { get; set; }
 
     /// <summary>Vertical depth layer within a dungeon floor (0 = ground level).</summary>
     public int DepthLevel { get; set; }

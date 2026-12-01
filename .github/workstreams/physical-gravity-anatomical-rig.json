@@ -184,15 +184,15 @@
       "id": "S13",
       "issue": 93,
       "title": "Foot placement and terrain-aware inverse kinematics",
-      "status": "stance-lock-refinement-pending-validation",
+      "status": "stance-lock-managed-passed-partial-runtime-pending",
       "notes": "Native limb IK mapping, canonical rig frame, voxel ray targets, planted foot locks and live shared Core snapshot integration using current pose scale. Reach/limit rejection, airborne/missing/segment resets. Root fixed; terrain stairs, uneven and radial runtime, drift/perf and final scale validation pending.",
       "validation": {
-        "sha": "e2fe54c8973e957ab16ab1e395b06746ddfcf51f",
-        "run": 46656419626,
-        "core": 759,
+        "sha": "d30d2302b20a15575429973a2c884ba46056d1b8",
+        "run": 46661797646,
+        "core": 769,
         "dal": 9,
         "godot": 129,
-        "nativeRun": 46656419650
+        "nativeRun": 46661797641
       }
     },
     {
@@ -214,14 +214,23 @@
       "id": "S15",
       "issue": 95,
       "title": "Jump, falling, landing and climbing animation",
-      "status": "native-vertical-pose-integration-pending-validation",
-      "notes": "Native vertical action pose state, signed accepted travel and gravity velocity, visual landing compression/recovery on actual support transition, no airborne foot planting; managed/runtime tests pending. Actual climb grip targets and game visuals remain pending."
+      "status": "native-vertical-pose-managed-passed-partial-runtime-pending",
+      "notes": "Native vertical action pose state, signed accepted travel and gravity velocity, visual landing compression/recovery on actual support transition, no airborne foot planting; managed/runtime tests pending. Actual climb grip targets and game visuals remain pending.",
+      "validation": {
+        "sha": "9aec04d6267986a3b4353342c28ac9f358a4c420",
+        "run": 46661474724,
+        "core": 767,
+        "dal": 9,
+        "godot": 129,
+        "nativeRun": 46661474299
+      }
     },
     {
       "id": "S16",
       "issue": 96,
       "title": "Severance, detached limb meshes and lifecycle parity",
-      "status": "planned"
+      "status": "detached-branch-geometry-pending-validation",
+      "notes": "Optional persisted branch shapes, shared ground/held mesh and ray selection, one object identity and root mass retained; no initial impact settling or visual acceptance."
     },
     {
       "id": "S17",

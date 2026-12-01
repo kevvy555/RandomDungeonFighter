@@ -125,7 +125,8 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
         var direction=new Vector3(MathF.Sin(view.FacingAngle),-MathF.Cos(view.FacingAngle),0);
         var location=view.Context==PhysicalMovementContext.Surface?PlacedLocationContext.Surface:PlacedLocationContext.Dungeon;
-        if(!TryFindDropPosition(world,body,view.Position,direction,limb.Width,limb.Height,limb.Depth,out var position))
+        var extent=PhysicalObjectBox.FromPlaced(limb.ToPlaced()).Size;
+        if(!TryFindDropPosition(world,body,view.Position,direction,extent,out var position))
             return (false,"No clear space to drop limb");
         if(body.PlacedObjects.Any(o=>o.ObjectId==id.Value))return (false,"Limb already exists in world");
         if(!player.TryTakeHeldBodyPart(id,out _))return (false,"Limb is no longer carried");
@@ -138,8 +139,16 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
     {
         position=SpatialCoordinate.None;
         if(!origin.IsValid||!double.IsFinite(width)||!double.IsFinite(height)||!double.IsFinite(depth)||width<=0||height<=0||depth<=0||!float.IsFinite(direction.LengthSquared())||direction.LengthSquared()<.00001f)return false;
+        return TryFindDropPosition(world,body,origin,direction,PhysicalObjectBox.FromDimensions(origin,width,height,depth).Size,out position);
+    }
+
+    private static bool TryFindDropPosition(WorldVolumeQueries world,CelestialBodyState body,
+        SpatialCoordinate origin,Vector3 direction,Vector3 extent,out SpatialCoordinate position)
+    {
+        position=SpatialCoordinate.None;
+        if(!origin.IsValid||!float.IsFinite(extent.LengthSquared())||extent.X<=0||extent.Y<=0||extent.Z<=0||
+            !float.IsFinite(direction.LengthSquared())||direction.LengthSquared()<.00001f)return false;
         direction=Vector3.Normalize(direction);
-        var extent=PhysicalObjectBox.FromDimensions(origin,width,height,depth).Size;
         foreach(var distance in new[]{.75f,.5f,0f})
         {
             var candidate=SpatialCoordinateMath.Translate(origin,world.SegmentSize,direction.X*distance,direction.Y*distance,direction.Z*distance);

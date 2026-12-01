@@ -13,7 +13,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 public static class PhysicalCombatDrops
 {
     public static void PlaceSeverance(CelestialBodyState body,PhysicalMeleeContact hit,
-        SeveranceReport report,int size,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density=null)
+        SeveranceReport report,int size,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density=null,
+        PhysicalRigSnapshot? beforeCut=null)
     {
         if(report.PhysicalConsequencesApplied||report.CreatedPlacedObject is not { } limb||
             !hit.Position.IsValid||size<=0||body.PlacedObjects.Any(o=>o.ObjectId==limb.ObjectId))return;
@@ -26,6 +27,7 @@ public static class PhysicalCombatDrops
         limb.PhysicalWidth=part.Width;limb.PhysicalHeight=part.Height;limb.PhysicalDepth=part.Depth;
         limb.MaterialId=part.MaterialId;limb.PartType=part.PartType.ToString();
         limb.GameSecondsCreated=gameSeconds;
+        limb.DetachedAnatomy=DetachedAnatomyShape.Capture(hit.Creature,part,beforeCut);
         body.PlacedObjects.Add(limb);
         report.PhysicalConsequencesApplied=true;
         // Use the same anatomical parent mapping as physical contact and presentation.

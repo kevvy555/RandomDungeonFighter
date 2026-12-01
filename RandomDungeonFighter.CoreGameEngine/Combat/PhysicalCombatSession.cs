@@ -333,7 +333,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         if(report is not null)
         {
             PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds,items,
-                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
+                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0,_poses.Get(hit.Creature.Id));
             _feedback.Add(new($"{report.SeveredPart.PartType} severed!",PhysicalFeedbackKind.Severance,
                 monster is null?hit.Position:null));
         }

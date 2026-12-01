@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using System;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
@@ -33,6 +34,7 @@ public sealed class PlacedObjectDto
     public double PhysicalWidth { get; set; }
     public double PhysicalHeight { get; set; }
     public double PhysicalDepth { get; set; }
+    public DetachedAnatomyShape? DetachedAnatomy { get; set; }
 
     /// <summary>Vertical depth layer within a dungeon floor.</summary>
     public int DepthLevel { get; set; }

@@ -16,7 +16,7 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
 {
     private readonly record struct Key(EntityId BodyId, EntityId ItemId, EntityId PartId, int Layer);
     private readonly Dictionary<Key, PrimitiveItemMesh> _meshes = new();
-    private readonly Dictionary<Key,MeshInstance3D> _limbs=new();
+    private readonly Dictionary<Key,Node3D> _limbs=new();
 
     public void Refresh(IEnumerable<(RigPart Layout, Node3D Node)> joints,int? kickSide=null)
     {
@@ -69,11 +69,12 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
         if(!active.Add(key))return;
         if(!_limbs.TryGetValue(key,out var mesh))
         {
-            mesh=new MeshInstance3D{Mesh=new BoxMesh{Size=Vector3.One},
-                MaterialOverride=new StandardMaterial3D{AlbedoColor=palette.GetColor(limb.PrimaryMaterialId)}};
+            mesh=limb.DetachedAnatomy is { } anatomy?DetachedLimbVisual.Build(anatomy,palette):
+                new MeshInstance3D{Mesh=palette.CreatureMesh(limb.PartType,false),
+                    MaterialOverride=new StandardMaterial3D{AlbedoColor=palette.GetColor(limb.PrimaryMaterialId)},
+                    Scale=new Vector3((float)limb.Width,(float)limb.Height,(float)limb.Depth)};
             joint.AddChild(mesh);_limbs.Add(key,mesh);
         }
-        mesh.Scale=new Vector3((float)limb.Width,(float)limb.Height,(float)limb.Depth);
         var center=layout.MeshCenter;
         mesh.Position=new Vector3(center.X,center.Y,center.Z+layout.Size.Z*.6f);
     }
