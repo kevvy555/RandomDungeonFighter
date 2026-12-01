@@ -80,6 +80,51 @@ public sealed class CreatureRigLayoutTest
     }
 
     [Test]
+    public void GeneratedAttachmentIdentityAndRestPivotsSurviveReorderingAndMissingSibling()
+    {
+        var store=new SpeciesDefinitionStore();InitialSpeciesData.SeedAll(store);
+        var species=store.AllSpecies.Single(s=>s.SpeciesId=="orc_spider");
+        var parts=new SpeciesBodyGenerator().Generate(species,42);
+        var before=CreatureRigLayout.Build(parts);
+        var missing=before.Parts.Where(p=>p.Part.PartType==BodyPartType.UpperArm).OrderByDescending(p=>p.PoseIndex).First();
+        var removed=before.Parts.Where(p=>p.ParentId==missing.Part.ComponentId).ToArray();
+        parts.Remove(missing.Part);
+        parts.Reverse();
+        var after=CreatureRigLayout.Build(parts);
+        foreach(var current in after.Parts)
+        {
+            var previous=before.Parts.Single(p=>p.Part.ComponentId==current.Part.ComponentId);
+            Assert.That(current.PoseIndex,Is.EqualTo(previous.PoseIndex));
+            if(previous.ParentId==missing.Part.ComponentId)
+                Assert.That(current.ParentId,Is.Null);
+            else
+            {
+                Assert.That(current.ParentId,Is.EqualTo(previous.ParentId));
+                Assert.That(current.Pivot,Is.EqualTo(previous.Pivot));
+            }
+        }
+        foreach(var child in removed)
+            Assert.That(after.GetDetachedPartIds(),Does.Contain(child.Part.ComponentId));
+    }
+
+    [Test]
+    public void SymmetricArmsHaveMirroredAttachmentAndOverlapTheirParent()
+    {
+        var parts=new SpeciesBodyGenerator().Generate(InitialSpeciesData.Human.Definition,42);
+        var layout=CreatureRigLayout.Build(parts);
+        var arms=layout.Parts.Where(p=>p.Part.PartType==BodyPartType.UpperArm).OrderBy(p=>p.PoseIndex).ToArray();
+        Assert.That(arms[0].Pivot.X,Is.EqualTo(-arms[1].Pivot.X).Within(.000001));
+        Assert.That(arms[0].Pivot.Y,Is.EqualTo(arms[1].Pivot.Y).Within(.000001));
+        foreach(var arm in arms)
+        {
+            var forearm=layout.Parts.Single(p=>p.ParentId==arm.Part.ComponentId&&p.Part.PartType==BodyPartType.LowerArm);
+            Assert.That(forearm.Pivot.Y,Is.GreaterThan(-arm.Size.Y));
+            Assert.That(forearm.Pivot.Y,Is.LessThan(-arm.Size.Y*.9f));
+            Assert.That(forearm.Pivot.X,Is.Zero);
+        }
+    }
+
+    [Test]
     public void MissingAnatomyDoesNotGenerateFakeBodyParts()
     {
         var layout = CreatureRigLayout.Build(Array.Empty<BodyPartComponent>());

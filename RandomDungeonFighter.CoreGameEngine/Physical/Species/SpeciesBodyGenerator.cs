@@ -117,7 +117,9 @@ public sealed class SpeciesBodyGenerator
     private static void ScaleStandingHeight(List<BodyPartComponent> parts, double targetHeight)
     {
         if (parts.Count == 0) return;
-        var height = CreatureRigLayout.Build(parts).BoundsSize.Y;
+        var layout = CreatureRigLayout.Build(parts);
+        foreach(var part in layout.Parts)part.Part.Attachment=part.StableAttachment;
+        var height = layout.BoundsSize.Y;
         if (!double.IsFinite(targetHeight) || targetHeight <= 0 || height <= 0)
             throw new InvalidOperationException("Species has invalid standing height.");
         var scale = targetHeight / height;

@@ -44,6 +44,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     MaterialId = bp.MaterialId.Value,
                     PartType = (int)bp.PartType,
                     SideIndex = bp.HasKnownSideIndex ? bp.SideIndex : null,
+                    Attachment = bp.Attachment,
                     Tissues = bp.Tissues.Select(tissue => (int)tissue).ToList(),
                     WoundSeverity = (int)bp.CurrentWound,
                     ScratchCount = bp.ScratchCount,
@@ -214,6 +215,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     {
                         SideIndex = bp.SideIndex ?? 0,
                         HasKnownSideIndex = bp.SideIndex.HasValue,
+                        Attachment = bp.Attachment,
                         Tissues = bp.Tissues?.Select(t => (BodyPartTissue)t).ToArray() ?? new[] { BodyPartTissue.Skin, BodyPartTissue.Flesh },
                         ScratchCount = bp.ScratchCount,
                         CutCount = bp.CutCount,

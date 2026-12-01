@@ -14,7 +14,8 @@ public sealed class AnatomyPersistenceTest
         var part = new BodyPartComponent(EntityId.New(), new DefinitionId("Hand"), BodyPartType.Hand, .1, .2, .1)
         {
             SideIndex = 1, Tissues = new[] { BodyPartTissue.Skin, BodyPartTissue.Flesh, BodyPartTissue.Bone },
-            IsSevered = true
+            IsSevered = true,
+            Attachment = new BodyPartAttachment(Guid.NewGuid(),1,1,2,1,2)
         };
         part.MaterialId = new DefinitionId("mat_flesh");
         character.SetBodyParts(new[] { part });
@@ -24,6 +25,8 @@ public sealed class AnatomyPersistenceTest
         Assert.That(restored.HasKnownSideIndex, Is.True);
         Assert.That(restored.Tissues, Is.EqualTo(part.Tissues));
         Assert.That(restored.IsSevered, Is.True);
+        Assert.That(restored.Attachment,Is.EqualTo(part.Attachment));
+        Assert.That(restored.IsOrgan,Is.False);
     }
 
     [Test]

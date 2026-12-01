@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 
 namespace RandomDungeonFighter.CoreGameEngine.Models;
@@ -436,6 +437,7 @@ public sealed class BodyPartDto
     public string MaterialId { get; set; } = string.Empty;
     public int PartType { get; set; }
     public int? SideIndex { get; set; }
+    public BodyPartAttachment? Attachment { get; set; }
     public List<int>? Tissues { get; set; }
     /// <summary>Legacy single-severity field. Kept for backward compatibility with older saves.</summary>
     public int WoundSeverity { get; set; }

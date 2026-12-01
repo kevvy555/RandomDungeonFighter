@@ -91,21 +91,36 @@
       "id": "S07",
       "issue": 87,
       "title": "Correct character forward axis and face UV mapping",
-      "status": "implementation-complete-pending-validation",
-      "notes": "Directional head sphere atlas, neutral missing faces, shared surface camera tangent. Four-view runtime check pending."
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Directional head sphere atlas, neutral missing faces, shared surface camera tangent. Four-view runtime check pending.",
+      "validation": {
+        "sha": "d74f0985b101452fe57636dc15397ecb6bbdf94e",
+        "run": 46624979853,
+        "core": 720,
+        "dal": 9,
+        "godot": 127
+      }
     },
     {
       "id": "S08",
       "issue": 88,
       "title": "Generate anatomical mesh profiles instead of boxes",
-      "status": "implementation-in-progress",
-      "notes": "Shared anatomical profiles for torso, arms, hands, legs, feet, digits, antenna and tail; cached directional meshes; exact analytic contact proxy and shared inspection. Species-specific wing geometry, runtime review and joint overlaps pending."
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Shared anatomical profiles for torso, arms, hands, legs, feet, digits, antenna and tail; cached directional meshes; exact analytic contact proxy and shared inspection. Species-specific wing geometry, runtime review and joint overlaps pending.",
+      "validation": {
+        "sha": "d0ec959f23424f66238f882ddd560f1adf87bf9d",
+        "run": 46625406538,
+        "core": 731,
+        "dal": 9,
+        "godot": 127
+      }
     },
     {
       "id": "S09",
       "issue": 89,
       "title": "Correct rest transforms and anatomical joint attachments",
-      "status": "planned"
+      "status": "implementation-in-progress",
+      "notes": "Stable persisted external attachments, fixed rest pivots and joint overlap. Legacy inferred layout retained when metadata absent. Native pose/IK and runtime checks still pending."
     },
     {
       "id": "S10",
