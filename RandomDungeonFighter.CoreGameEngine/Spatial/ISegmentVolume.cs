@@ -10,6 +10,9 @@ public interface ISegmentVolume : ISegmentContent
     SegmentTileKind GetKind(int x, int y, int z);
     DefinitionId? GetSolidMaterial(int x, int y, int z);
 
+    /// <summary>Read-only structure identity for deterministic visual variation.</summary>
+    int GetStructureId(int x,int y,int z)=>0;
+
     /// <summary>Geometry semantics; door panels remain dynamic objects, not baked solids.</summary>
     VoxelTileType GetTileType(int x, int y, int z) => GetKind(x, y, z) switch
     {
