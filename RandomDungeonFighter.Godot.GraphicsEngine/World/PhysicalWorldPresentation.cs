@@ -50,21 +50,22 @@ public sealed class PhysicalWorldPresentation : IDisposable
 
     public PhysicalWorldPresentation(GameSession session, SpatialVolumeStream stream, RenderCoordinateMapper mapper,
         MaterialColorLookup? colors, ISpeciesDefinitionService? species = null,
-        Func<EntityId, ItemInstance?>? resolveItem = null, Func<EntityId,PhysicalRigSnapshot?>? resolvePose = null)
+        Func<EntityId, ItemInstance?>? resolveItem = null, Func<EntityId,PhysicalRigSnapshot?>? resolvePose = null,
+        LegacyWorldTextures? worldTextures=null,LegacyCreatureTextures? creatureTextures=null)
     {
         _session=session;
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         Root.AddChild(_environmentRoot);Root.AddChild(_remoteRoot);
         _diagnostics=new PhysicalDiagnosticsRenderer(Root);
         _bodies = new CelestialBodyRenderer(_environmentRoot,spatial,mapper);
-        var palette = new TerrainMaterialPalette(colors);
+        var palette = new TerrainMaterialPalette(colors,creatureTextures);
         _queries = stream.Queries;
         _remotePlayers = new RemotePlayerRenderer(_remoteRoot);
         _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem,resolvePose);
         _drops=new PhysicalDropRenderer(Root,palette,resolveItem);
         _blood=new PhysicalBloodRenderer(Root);
         _doors = new DoorPanelRenderer(_environmentRoot,session,palette);
-        _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor);
+        _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor,worldTextures);
         _entries = new SurfaceEntryRenderer(_environmentRoot,session,_bodies.Bodies,mapper.SegmentSize);
         _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
         Root.AddChild(_camera);
