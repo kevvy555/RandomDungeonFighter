@@ -82,7 +82,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         Root.AddChild(new WorldEnvironment { Environment = _environment });
         _sun = new DirectionalLight3D { RotationDegrees = new Vector3(-45,-35,0), LightEnergy = 1.1f, ShadowEnabled = true };
         Root.AddChild(_sun);
-        _dungeonLight = new OmniLight3D { LightEnergy = 1.5f, OmniRange = 8, ShadowEnabled = true };
+        _dungeonLight = new OmniLight3D { LightEnergy = 1.15f, OmniRange = 8, ShadowEnabled = false };
         Root.AddChild(_dungeonLight);
         _stars = StarField.Create(spatial.MasterSeed,4096);
         Root.AddChild(_stars);
@@ -161,9 +161,9 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _sun.Visible = player.Context != PhysicalMovementContext.Underground;
         _dungeonLight.Visible = player.Context == PhysicalMovementContext.Underground;
         // Keep the source in the occupied physical cell, independent of debug camera offsets.
-        _dungeonLight.Position = mapper.ToRender(player.Position);
+        _dungeonLight.Position = mapper.ToRender(player.Position)+Vector3.Up*.35f*mapper.UnitsPerTile;
         _dungeonLight.OmniRange=8*mapper.UnitsPerTile;
-        _environment.AmbientLightEnergy=player.Context==PhysicalMovementContext.Underground?.025f:.22f;
+        _environment.AmbientLightEnergy=player.Context==PhysicalMovementContext.Underground?.38f:.22f;
     }
 
     public void UpdateDiagnostics(GameSessionController controller,RenderCoordinateMapper mapper,double seconds)
