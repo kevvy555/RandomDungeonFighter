@@ -58,6 +58,10 @@ public partial class GameRoot : Node
     private bool _initialized;
     private GameFlowScreen? _mountedScreen;
     private PhysicalWorldPresentation? _physicalPresentation;
+    private LegacyWorldTextures? _worldTextures;
+    private LegacyCreatureTextures? _creatureTextures;
+    private LegacyWorldTextures WorldTextures => _worldTextures ??= new(Path.Combine(AppContext.BaseDirectory,"Textures"));
+    private LegacyCreatureTextures CreatureTextures => _creatureTextures ??= new(Path.Combine(AppContext.BaseDirectory,"Textures"));
     private WorldDebugOverlay? _worldDiagnostics;
     private LimbInspectionPreview? _limbPreview;
     private PhysicalSoundPlayer? _sound;
@@ -76,7 +80,7 @@ public partial class GameRoot : Node
     {
         var character=Services.Characters.CurrentCharacter??throw new InvalidOperationException("No current character.");
         var catalog=Services.Catalog??throw new InvalidOperationException("Character definitions unavailable.");
-        var palette=new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions));
+        var palette=new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions),CreatureTextures);
         return new BodyDamageScreen(character,Services.App.Flow.BackFromBodyDamage,(organs,select)=>
         {
             var preview=new AnatomyInspectionPreview(character,catalog.SpeciesDefinitions.GetDefinition(character.SpeciesId),
@@ -90,7 +94,7 @@ public partial class GameRoot : Node
         var catalog = Services.Catalog ?? throw new InvalidOperationException("Character definitions unavailable.");
         var preview = new LimbInspectionPreview(character,
             catalog.SpeciesDefinitions.GetDefinition(character.SpeciesId),
-            new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)), Services.Items.GetItem);
+            new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions),CreatureTextures), Services.Items.GetItem);
         return preview.Root;
     }
 
@@ -492,7 +496,7 @@ public partial class GameRoot : Node
         // retain that scope without introducing a new pickup/reach rule.
         var work=new ProcessingWorkspace(character,catalog.Definitions,Services.Crafting.Processing,
             ()=>session?.CharacterId==character.Id?session.SphereDigStates.Values.SelectMany(b=>b.PlacedObjects).ToArray():Array.Empty<PlacedObject>());
-        var preview=new MaterialChunkPreview(catalog.Definitions,new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
+        var preview=new MaterialChunkPreview(catalog.Definitions,new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions),CreatureTextures));
         _processingScreen = new ProcessingScreen(work,catalog.Definitions,preview.Root,preview.Show,async worldChanged=>
         {
             if(worldChanged)
@@ -513,7 +517,7 @@ public partial class GameRoot : Node
         var drop=(EntityId id)=>Services.PhysicalFrame is { } frame&&Services.Session.Controller is { } controller
             ?frame.DropInventoryObject(controller,id):(false,"No active physical session.");
         if(catalog is null)return new InventoryScreen(Services.Characters,null,flow.BackFromInventory,drop,SaveInventoryWorldAsync).Root;
-        var palette=new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions));
+        var palette=new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions),CreatureTextures);
         var assembly=new AssemblyPreview(palette);
         assembly.Root.CustomMinimumSize=new Vector2(300,200);
         var physical=new MaterialChunkPreview(catalog.Definitions,palette);
@@ -552,7 +556,7 @@ public partial class GameRoot : Node
         var crafting=Services.Crafting;
         var draft=_pendingAssemblyDraft??CreateAssemblyDraft();
         _pendingAssemblyDraft=null;
-        var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
+        var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions),CreatureTextures));
         var initial=_assemblyInitialPart;_assemblyInitialPart=null;
         var screen=new AssemblyCanvasScreen(draft,character,catalog.Definitions,catalog.Parts,crafting.Derived,crafting.Analysis,
             preview.Root,(item,selected,anchors,snap)=>preview.Show(item,catalog.Definitions,selected,anchors,snap),
@@ -582,7 +586,7 @@ public partial class GameRoot : Node
     {
         var catalog=Services.Catalog??throw new InvalidOperationException("Definitions unavailable.");
         var flow=Services.App.Flow;var store=TemplateStore();
-        var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
+        var preview=new AssemblyPreview(new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions),CreatureTextures));
         return new TemplateBrowserScreen(
             ()=>store.Read().Select(e=>new TemplateBrowserEntry(e.Name,e.CreatedUtc,e.CreatePreview())).ToArray(),
             store.Delete,entry=>
@@ -885,7 +889,7 @@ public partial class GameRoot : Node
             var colors=new MaterialColorLookup(catalog.Definitions);
             var physical=prepared.World;
             _physicalPresentation=new PhysicalWorldPresentation(prepared.Controller.Session,physical.Stream,
-                physical.Origin.Mapper,colors,catalog.SpeciesDefinitions,prepared.Items.GetItem,prepared.Frame.GetPose);
+                physical.Origin.Mapper,colors,catalog.SpeciesDefinitions,prepared.Items.GetItem,prepared.Frame.GetPose,WorldTextures,CreatureTextures);
             ShowWorld(_physicalPresentation.Root);
             MountDiagnostics(prepared.Player,prepared.Items.GetItem,colors,prepared.Frame.WalkTuning);
             _physicalPresentation.Refresh(physical.Player,physical.Origin.Mapper,prepared.Player);
@@ -1045,7 +1049,7 @@ public partial class GameRoot : Node
         var physical = Services.Session.PhysicalWorld
             ?? throw new InvalidOperationException("Session has no physical world.");
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
-        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
+        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id),WorldTextures,CreatureTextures);
         ShowWorld(_physicalPresentation.Root);
         MountDiagnostics(Services.Characters.CurrentCharacter,Services.Items.GetItem,colors,Services.PhysicalFrame?.WalkTuning);
         if(_campaignCamera is { } camera)_physicalPresentation.CameraControls.Restore(camera);
@@ -1069,7 +1073,7 @@ public partial class GameRoot : Node
         if(current is not null&&Services.Catalog is { } inspectorCatalog)
         {
             var preview=new LimbInspectionPreview(current,inspectorCatalog.SpeciesDefinitions.GetDefinition(current.SpeciesId),
-                new TerrainMaterialPalette(colors),items);
+                new TerrainMaterialPalette(colors,CreatureTextures),items);
             _limbPreview=preview;
             inspector=LimbInspectorPanel.Create(preview.Root,preview.Parts,id=>preview.Selection=id,
                 ExecuteLimbInspection,mode=>preview.Playback=mode,speed=>preview.Speed=speed);
