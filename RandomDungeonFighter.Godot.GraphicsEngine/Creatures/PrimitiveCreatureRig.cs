@@ -30,6 +30,9 @@ public sealed class PrimitiveCreatureRig
     private ComponentRenderMode _bodyMode=ComponentRenderMode.FullGraphics,_bloodMode=ComponentRenderMode.FullGraphics;
     public Node3D Root { get; } = new();
     public CreatureEntity Creature { get; }
+    public IEnumerable<(BodyPartComponent Part,MeshInstance3D Mesh)> InspectionMeshes =>
+        _joints.Values.Select(j=>(j.Layout.Part,j.Mesh));
+    public bool ShowEquipment {get;set;}=true;
 
     public PrimitiveCreatureRig(CreatureEntity creature, TerrainMaterialPalette palette, SpeciesDefinition? species,
         Func<EntityId, ItemInstance?>? resolveItem = null,bool firstPerson=false)
@@ -121,7 +124,8 @@ public sealed class PrimitiveCreatureRig
             joint.Material.ShadingMode=_bodyMode==ComponentRenderMode.Debug
                 ?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
         }
-        _equipment?.Refresh(_joints.Values.Select(j => (j.Layout, j.Node)),snapshot.KickSide);
+        _equipment?.Refresh(ShowEquipment?_joints.Values.Select(j => (j.Layout, j.Node)):
+            Enumerable.Empty<(RigPart,Node3D)>(),snapshot.KickSide);
         if(!_firstPerson)_corpseBlood.Refresh(Creature,_layout.LargestExtent);
     }
 
@@ -130,6 +134,15 @@ public sealed class PrimitiveCreatureRig
     public void SetInspectionMeshVisible(EntityId id,bool visible)
     {
         if(_joints.TryGetValue(id,out var joint))joint.Mesh.Visible=visible;
+    }
+
+    public void SetInspectionColor(EntityId id,Color color,bool selected)
+    {
+        if(!_joints.TryGetValue(id,out var joint))return;
+        joint.Material.AlbedoColor=color;
+        joint.Material.EmissionEnabled=selected;
+        joint.Material.Emission=new Color(.75f,.48f,.12f);
+        joint.Material.EmissionEnergyMultiplier=selected?.45f:0;
     }
 
     private void BuildJoint(RigPart part)
