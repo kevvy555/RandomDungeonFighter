@@ -115,7 +115,7 @@ public sealed class BodyDamageScreen
         if(!organs)
         {
             var equipment=new CheckButton{Text="Equipment"};
-            equipment.Toggled+=preview.ShowEquipment;
+            equipment.Toggled+=visible=>preview.ShowEquipment(visible);
             controls.AddChild(equipment);
         }
         panel.AddChild(GameControls.Text("Click to select | Drag to rotate | Wheel to zoom",14,GameTheme.Muted));
