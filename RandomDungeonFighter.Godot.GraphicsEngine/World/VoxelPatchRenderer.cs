@@ -11,6 +11,9 @@ public sealed class VoxelPatchRenderer
     private readonly Node3D _root;
     private readonly Func<SegmentAddress, ISegmentVolume> _getVolume;
     private readonly Func<DefinitionId?, Color> _getColor;
+    private readonly LegacyWorldTextures? _textures;
+    private readonly ShaderMaterial? _texturedMaterial;
+    private bool _debug;
     private readonly StandardMaterial3D _material = new() { VertexColorUseAsAlbedo = true, Roughness = 1 };
     private readonly StandardMaterial3D _contourMaterial=new()
     {ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,AlbedoColor=new Color(.25f,.9f,1)};
@@ -24,16 +27,37 @@ public sealed class VoxelPatchRenderer
     private int _radius = -1;
 
     public VoxelPatchRenderer(Node3D root, Func<SegmentAddress, ISegmentVolume> getVolume,
-        Func<DefinitionId?, Color> getColor)
+        Func<DefinitionId?, Color> getColor,LegacyWorldTextures? textures=null)
     {
         _root = root;
         _getVolume = getVolume;
         _getColor = getColor;
+        _textures=textures;
+        if(textures?.Array is { } array)
+        {
+            _texturedMaterial=new ShaderMaterial{Shader=new Shader{Code="""
+                shader_type spatial;
+                uniform sampler2DArray terrain_tiles : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+                uniform bool debug_enabled=false;
+                void fragment() {
+                    vec3 color = UV2.x > 0.5 ? texture(terrain_tiles,vec3(UV,UV2.x)).rgb : COLOR.rgb;
+                    ALBEDO = debug_enabled ? vec3(0.0) : color;
+                    EMISSION = debug_enabled ? COLOR.rgb : vec3(0.0);
+                    ROUGHNESS = 1.0;
+                }
+                """}};
+            _texturedMaterial.SetShaderParameter("terrain_tiles",array);
+        }
     }
 
     public int BuiltCount => _built.Count;
-    public void SetDebug(bool debug)=>_material.ShadingMode=debug
-        ?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
+    public void SetDebug(bool debug)
+    {
+        if(_debug==debug)return;
+        _debug=debug;
+        _material.ShadingMode=debug?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
+        _texturedMaterial?.SetShaderParameter("debug_enabled",debug);
+    }
 
     public void SetOptions(VoxelFaceVisibility visibility,bool contours,(long Segment,int Local)? upperLayer=null)
     {
@@ -106,7 +130,7 @@ public sealed class VoxelPatchRenderer
 
     private void Rebuild(VoxelPatch patch, RenderCoordinateMapper mapper)
     {
-        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor,_visibility,_upperLayer);
+        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor,_visibility,_upperLayer,_textures is null?null:_textures.Resolve);
         Remove(patch);
         if (geometry.FaceCount == 0)
         {
@@ -119,9 +143,11 @@ public sealed class VoxelPatchRenderer
         arrays[(int)Mesh.ArrayType.Normal] = geometry.Normals;
         arrays[(int)Mesh.ArrayType.Color] = geometry.Colors;
         arrays[(int)Mesh.ArrayType.Index] = geometry.Indices;
+        arrays[(int)Mesh.ArrayType.TexUV]=geometry.UVs;
+        arrays[(int)Mesh.ArrayType.TexUV2]=geometry.TextureLayers;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(0,_material);
+        mesh.SurfaceSetMaterial(0,(Material?)_texturedMaterial??_material);
         if(_contours)AddContours(mesh,geometry);
         var node = new MeshInstance3D
         {
