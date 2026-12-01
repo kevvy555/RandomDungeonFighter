@@ -120,6 +120,9 @@ public sealed class TerrainFootPlacementTest
                 Assert.That(feet.TryGetLockedTarget(j.Layout.Part.ComponentId,out var target),Is.True);
                 return target;
             });
+        var independent=feet.Copy();
+        independent.Clear();
+        Assert.That(feet.LockedFeet,Is.EqualTo(locks.Count));
         var d=frame.Forward*.002f;
         var moved=SpatialCoordinateMath.Translate(center,8,d.X,d.Y,d.Z);
         var next=Sample(moved);
@@ -148,7 +151,7 @@ public sealed class TerrainFootPlacementTest
     }
 
     [Test]
-    public void TrialPoseAndContactCacheDoNotMutateOriginal()
+    public void TrialPoseDoesNotMutateOriginal()
     {
         var pose=new NativeCreaturePose{RootTranslation=new Vector3(1,2,3)};
         pose.Set(BodyPartType.UpperLeg,0,new(.2f));
