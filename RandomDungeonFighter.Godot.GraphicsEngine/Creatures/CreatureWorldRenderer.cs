@@ -25,7 +25,7 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
         CelestialBodyVisual? body, CreatureMotionFrame frame, WorldVolumeQueries queries)
     {
         var visible = new HashSet<EntityId>();
-        if (character is not null && player.Context != PhysicalMovementContext.Underground)
+        if (character is not null)
         {
             var point = mapper.ToRender(player.Position);
             var up = Vector3.Up;
@@ -49,6 +49,7 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
                 if (!monster.UsesPhysicalPosition || !monster.Position.IsValid || !monster.IsActive || !monster.IsVisible ||
                     visible.Contains(monster.Id)) continue;
                 var relative = SpatialCoordinateMath.RelativeTo(monster.Position, player.Position, mapper.SegmentSize);
+                if (player.Context == PhysicalMovementContext.Underground && relative.Z > .99) continue;
                 if (relative.X * relative.X + relative.Y * relative.Y + relative.Z * relative.Z > DrawDistance * DrawDistance)
                     continue;
                 var speed = 0f;
