@@ -24,13 +24,31 @@ public sealed class WorldCameraPoseTest
     }
 
     [Test]
-    public void UndergroundCameraUsesLocalCellAndLegacyHeading()
+    public void UndergroundCameraFollowsFullBodyFromAboveAndBehind()
     {
         var position = new SpatialCoordinate(1,2,3,4,5,6);
         var mapper = new RenderCoordinateMapper(position,8);
         var player = new PhysicalPlayerView(position,PhysicalMovementContext.Underground,0,(0,0,0));
         var pose = WorldCameraPose.Resolve(player,mapper,null);
-        Assert.That(pose.Position,Is.EqualTo(Vector3.Zero));
-        Assert.That(pose.Target,Is.EqualTo(new Vector3(0,0,1)));
+        Assert.That(pose.Position,Is.EqualTo(new Vector3(0,3.2f,-1.8f)));
+        Assert.That(pose.Target,Is.EqualTo(Vector3.Zero));
+        Assert.That(pose.Up,Is.EqualTo(Vector3.Up));
+        var turned=WorldCameraPose.Resolve(player with { FacingAngle=MathF.PI/2 },mapper,null);
+        Assert.That(turned.Position.X,Is.EqualTo(-1.8f).Within(.0001f));
+        Assert.That(turned.Position.Y,Is.EqualTo(3.2f));
+        Assert.That(turned.Position.Z,Is.EqualTo(0).Within(.0001f));
+    }
+    [Test]
+    public void UndergroundMouseTargetsPlayerPlaneRatherThanCameraDirection()
+    {
+        var player=new Vector3(4,2,5);
+        var camera=player+new Vector3(0,3.2f,-1.8f);
+        var target=player+new Vector3(2,0,1);
+        var aim=WorldCameraPose.UndergroundAim(camera,(target-camera).Normalized(),player,Vector3.Back);
+        Assert.That(aim.X,Is.EqualTo(2/MathF.Sqrt(5)).Within(.0001f));
+        Assert.That(aim.Y,Is.Zero);
+        Assert.That(aim.Z,Is.EqualTo(1/MathF.Sqrt(5)).Within(.0001f));
+        Assert.That(WorldCameraPose.UndergroundAim(camera,Vector3.Up,player,Vector3.Back),Is.EqualTo(Vector3.Back));
+        Assert.That(WorldCameraPose.UndergroundAim(camera,(player-camera).Normalized(),player,Vector3.Back),Is.EqualTo(Vector3.Back));
     }
 }
