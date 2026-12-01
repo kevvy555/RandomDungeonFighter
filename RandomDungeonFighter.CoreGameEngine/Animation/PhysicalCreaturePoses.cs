@@ -96,6 +96,10 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
                     frame.KickSide,nativePose:native,resolvedCenter:snapshot.CenterOffset);
         }
         else entry.Feet.Clear();
+        if(native is not null&&grip is not null&&action?.WeaponId is { } weaponId&&resolveItem(weaponId) is { } weapon&&
+            NativeSupportGrip.Apply(snapshot,native,grip,weapon,definition))
+            snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,definition,pose,entry.Player.GroundContact,
+                frame.KickSide,nativePose:native,resolvedCenter:snapshot.CenterOffset);
         entry.Snapshot=snapshot;
         live.Add(creature.Id);
     }

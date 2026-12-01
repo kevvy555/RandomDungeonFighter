@@ -199,8 +199,8 @@
       "id": "S14",
       "issue": 94,
       "title": "Native 3D weapon swings and grip IK",
-      "status": "managed-validation-passed-partial-runtime-pending",
-      "notes": "Native shoulder/elbow/wrist/finger swing on recorded grip participants, same timeline and aim, no limb translation. Existing combat and mining ray targeting, scale, two-hand grip IK and native contact alignment pending.",
+      "status": "native-support-grip-integration-pending-validation",
+      "notes": "Shared palm anchor, bounded secondary hand grip IK and exact impact phase sampling. Actual weapon contact and all-phase visual alignment/scale remain open.",
       "validation": {
         "sha": "e2fe54c8973e957ab16ab1e395b06746ddfcf51f",
         "run": 46656419626,

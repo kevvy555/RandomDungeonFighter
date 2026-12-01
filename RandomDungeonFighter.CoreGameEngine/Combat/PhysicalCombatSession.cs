@@ -175,8 +175,12 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             if(swing.Attacker is MonsterInstance m)m.SwingTimer=Math.Max(0,swing.Timeline.Duration-swing.Timeline.Elapsed);
         }
         var progress=player is not null&&_swings.TryGetValue(player.Id,out var action)?action.Timeline.Progress:(float?)null;
+        var impactActors=impacts.Select(s=>s.Attacker.Id).ToHashSet();
+        // Long frames may cross the impact phase. Sample its exact pose once
+        // for shared contact and presentation without rewinding gameplay time.
         var actionPoses=_swings.ToDictionary(p=>p.Key,p=>new PhysicalActionPose(
-            p.Value.Timeline.Progress,p.Value.Grip){Direction=p.Value.Direction,ImpactFraction=p.Value.Timeline.ImpactFraction,WeaponId=p.Value.WeaponId});
+            impactActors.Contains(p.Key)?p.Value.Timeline.ImpactFraction:p.Value.Timeline.Progress,p.Value.Grip)
+            {Direction=p.Value.Direction,ImpactFraction=p.Value.Timeline.ImpactFraction,WeaponId=p.Value.WeaponId});
         _poses.Advance(controller,player,seconds,progress,actionPoses,
             _kick is { } activeKick?activeKick.Side:null,
             _kick is { } kickPhase?kickPhase.Elapsed/LegKickClipFactory.DurationSeconds:null,

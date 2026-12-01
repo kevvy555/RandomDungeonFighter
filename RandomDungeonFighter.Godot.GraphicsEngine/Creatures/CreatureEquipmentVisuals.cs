@@ -86,7 +86,7 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
             var key = new Key(layout.Part.ComponentId, item.ItemId, geometry.PartId, -1);
             // The root component is the hand-local grip origin. Additional
             // assembled parts retain all three saved translation axes.
-            var origin = layout.MeshCenter + new NumericsVector(0, 0, layout.Size.Z * .6f);
+            var origin=PhysicalGripGeometry.PalmAnchor(layout);
             Show(key, joint, item.Parts[geometry.PartId], geometry with { Center = geometry.Center + origin }, active);
         }
     }
