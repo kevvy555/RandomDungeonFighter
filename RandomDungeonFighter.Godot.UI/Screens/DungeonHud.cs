@@ -103,7 +103,7 @@ public sealed class DungeonHud
         {
             PhysicalMovementContext.Surface=>"W/S move | A/D turn | Q/E strafe\nT/F ascend/descend | R/G next/prev entry\n+ / X speed | Wheel zoom",
             PhysicalMovementContext.Space=>"W/S thrust | A/D turn | Q/E strafe\nT/F vertical thrust | + / X speed\nWheel zoom",
-            _=>"W/S move | A/D turn | Q/E strafe\nT/F climb | Shift run | Space jump\n+ / X speed | Wheel zoom"
+            _=>"W/S move | A/D turn | Q/E strafe\nMouse look | C camera | Tab cursor\nT/F climb | Shift run | Space jump\n+ / X speed | Wheel zoom"
         };
         Show(_health, _healthBar, "Health", character?.Health, character?.MaxHealth);
         Show(_stamina, _staminaBar, "Stamina", character?.StaminaCurrent, character?.StaminaMax);
