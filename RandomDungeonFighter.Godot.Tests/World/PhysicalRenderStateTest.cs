@@ -15,6 +15,8 @@ public sealed class PhysicalRenderStateTest
         Assert.That(state.Corpses,Is.EqualTo(ComponentRenderMode.FullGraphics));
         Assert.That(state.Environment,Is.EqualTo(ComponentRenderMode.FullGraphics));
         state.Apply(InputAction.CycleCreatures);
+        Assert.That(state.Creatures,Is.EqualTo(ComponentRenderMode.Debug));
+        state.Apply(InputAction.CycleCreatures);
         Assert.That(state.Creatures,Is.EqualTo(ComponentRenderMode.Invisible));
         state.Apply(InputAction.CycleBlood);
         Assert.That(state.Blood,Is.EqualTo(ComponentRenderMode.FullGraphics));
@@ -24,8 +26,10 @@ public sealed class PhysicalRenderStateTest
     public void MasterRestoresFullBeforeSwitchingToDebugAndCoordinateToggleIsIndependent()
     {
         var state=new PhysicalRenderState();
-        state.Apply(InputAction.MasterDebugToggle);
         Assert.That(state.Creatures,Is.EqualTo(ComponentRenderMode.FullGraphics));
+        Assert.That(state.Collision,Is.EqualTo(ComponentRenderMode.Invisible));
+        Assert.That(state.Los,Is.EqualTo(ComponentRenderMode.Invisible));
+        Assert.That(state.CombatDebug,Is.EqualTo(ComponentRenderMode.Invisible));
         state.Apply(InputAction.MasterDebugToggle);
         Assert.That(state.Creatures,Is.EqualTo(ComponentRenderMode.Debug));
         Assert.That(state.Environment,Is.EqualTo(ComponentRenderMode.Debug));
@@ -38,6 +42,10 @@ public sealed class PhysicalRenderStateTest
         Assert.That(state.ShowTileCoordinates,Is.True);
         state.Apply(InputAction.MasterDebugToggle);
         Assert.That(state.ShowTileCoordinates,Is.True);
+        Assert.That(state.Creatures,Is.EqualTo(ComponentRenderMode.FullGraphics));
+        Assert.That(state.Collision,Is.EqualTo(ComponentRenderMode.Invisible));
+        Assert.That(state.Los,Is.EqualTo(ComponentRenderMode.Invisible));
+        Assert.That(state.CombatDebug,Is.EqualTo(ComponentRenderMode.Invisible));
         Assert.That(new PhysicalRenderState().ShowTileCoordinates,Is.False);
     }
 }
