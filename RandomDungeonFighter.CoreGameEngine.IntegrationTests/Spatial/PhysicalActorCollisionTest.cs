@@ -172,4 +172,40 @@ public sealed class PhysicalActorCollisionTest
         Assert.That(terrain.CanOccupy(SpatialCoordinateMath.Translate(b.Position,8,0,0,-.025),.35f),Is.False);
         Assert.That(b.Position.Local.X,Is.LessThanOrEqualTo(3.35f));
     }
+
+    [Test]
+    public void AnatomicalPushUsesHeightAndWidthAcrossSegmentBoundary()
+    {
+        var body=new CelestialBodyState();
+        var actor=Monster(7.85f,2,2.4f,5);body.Monsters.Add(actor);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.16f,.45f),Vector3.UnitZ);
+        var world=new WorldVolumeQueries(8,p=>new UniformSegmentVolume(p,8,SegmentTileKind.Open));
+        var collision=new PhysicalActorCollision(new TerrainMotionSolver(world),()=>body,resolveShape:_=>shape);
+        var end=collision.MovePlayer(At(7.4f,2,2),Vector3.UnitX*.9f,shape,50);
+        Assert.That(actor.Position.Segment.SegX,Is.EqualTo(1));
+        Assert.That(collision.IsBlocked(end,shape),Is.False);
+        Assert.That(PhysicalSight.Difference(end,At(7.4f,2,2),8).X,Is.GreaterThan(.4f));
+    }
+
+    [Test]
+    public void AnatomicalOverlapRecoveryPreservesFixedPlayerAndClearsStandingHeight()
+    {
+        var body=new CelestialBodyState();var actor=Monster(2.1f,2,2.6f);body.Monsters.Add(actor);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.2f,.45f),Vector3.UnitZ);
+        var world=new WorldVolumeQueries(8,p=>new UniformSegmentVolume(p,8,SegmentTileKind.Open));
+        var collision=new PhysicalActorCollision(new TerrainMotionSolver(world),()=>body,resolveShape:_=>shape);
+        var player=At(2,2,2);
+        Assert.That(collision.IsBlocked(player,shape),Is.True);
+        for(var i=0;i<12;i++)actor.Position=collision.RecoverMonster(actor,player,shape,30);
+        Assert.That(collision.IsBlocked(player,shape),Is.False);
+    }
+
+    [Test]
+    public void AnatomicalRelativeSweepCannotCrossAnActorBetweenEndpoints()
+    {
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        Assert.That(shape.SweptConflict(new(-1,0,.7f),new(1,0,.7f),shape),Is.True);
+        Assert.That(shape.SweptConflict(new(-1,0,1),new(1,0,1),shape),Is.False);
+        Assert.That(shape.SweptConflict(new(-1,.5f,0),new(1,.5f,0),shape),Is.False);
+    }
 }

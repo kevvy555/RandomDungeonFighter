@@ -43,14 +43,17 @@ public static class PhysicalCorpseStacks
     /// <summary>An existing overlap may be escaped, but never deepened or used to
     /// enter a different blocking stack. Useful when a corpse forms under a creature.</summary>
     public static bool AllowsMotion(CelestialBodyState body,SpatialCoordinate start,SpatialCoordinate end,float radius,int size)
+        =>AllowsMotion(body,start,end,new Vector3(radius),size);
+
+    public static bool AllowsMotion(CelestialBodyState body,SpatialCoordinate start,SpatialCoordinate end,Vector3 halfExtents,int size)
     {
-        if(!BlocksVolume(body,end,radius,size))return true;
+        if(!BlocksVolume(body,end,halfExtents,size))return true;
         foreach(var cell in BlockingCells(body,size))
         {
             double Penetration(SpatialCoordinate position)
             {
                 var (x,y,z)=SpatialCoordinateMath.RelativeTo(position,cell.Center,size);
-                return Math.Max(0,.5+radius-Math.Max(Math.Abs(x),Math.Max(Math.Abs(y),Math.Abs(z))));
+                return Math.Max(0,Math.Min(.5+halfExtents.X-Math.Abs(x),Math.Min(.5+halfExtents.Y-Math.Abs(y),.5+halfExtents.Z-Math.Abs(z))));
             }
             var after=Penetration(end);
             if(after>1e-7&&after>=Penetration(start)-1e-7)return false;
