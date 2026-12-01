@@ -52,13 +52,17 @@ public sealed class GameServices : IDisposable
     public MultiplayerManager Multiplayer { get; }
     public SessionBinding Session { get; }
 
+    // Feature #80: approved production scale, 2026-12-01. The desktop
+    // composition owns the choice; Core only consumes explicit calibration.
+    public const float ProductionMetresPerTile=3f;
+
     public static GameServices CreateDesktop(PhysicalAnatomyCalibration? calibration=null,string? appDataPath=null)
     {
         PackagedGameResources.RequireSounds(Path.Combine(AppContext.BaseDirectory,"Sounds"));
         var storage = new DesktopStorageClient(appDataPath,failOnReadError: true);
         var catalog = GameDataCatalog.Open(storage.AppDataPath, Path.Combine(AppContext.BaseDirectory, "Data"));
         return new GameServices(new LocalCharacterStore(storage), new LocalItemStore(storage),
-            new LocalGameSettingsStore(storage), catalog, storage,calibration);
+            new LocalGameSettingsStore(storage), catalog, storage,calibration??new PhysicalAnatomyCalibration(ProductionMetresPerTile));
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)

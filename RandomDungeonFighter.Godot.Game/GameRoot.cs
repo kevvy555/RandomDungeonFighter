@@ -303,6 +303,12 @@ public partial class GameRoot : Node
                         ReportFailure("Startup validation failed",new InvalidOperationException("Main menu was not mounted."));
                         return;
                     }
+                    if(Services.AnatomyCalibration?.MetresPerTile!=GameServices.ProductionMetresPerTile)
+                    {
+                        ReportFailure("Startup validation failed",new InvalidOperationException("Production anatomy calibration was not installed."));
+                        return;
+                    }
+                    GD.Print($"RDF_PRODUCTION_METRES_PER_TILE={Services.AnatomyCalibration.MetresPerTile}");
                     GD.Print("RDF_STARTUP_VALIDATION_PASS");
                     GetTree().Quit(0);
                     return;

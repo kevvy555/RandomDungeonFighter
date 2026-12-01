@@ -17,6 +17,7 @@ Approved 2026-12-01. Branch feature/physical-gravity-anatomical-rig. Dependency 
 - D12: Core injury/combat/severance authority retained
 - D13: Shared pose for rendering and physical combat contact
 - D14: All species, not just player
+- S05 numerical decision (approved 2026-12-01): 3 metres per canonical tile; activate in desktop production composition. Existing movement tuning unchanged. Save incompatibility is not separately approved; incompatible populated unmarked worlds remain preserved and rejected with explicit error.
 
 ## Source review and sequencing
 - GroundGravity already sweeps collision; PhysicalPlayerMotion explicitly resets it in connector cells; PhysicalPlayerMotionTest asserts old idle hold. Change that contract rather than adding a second physics engine.

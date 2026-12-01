@@ -12,6 +12,7 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
     InjuryEffectService? defaultInjuryEffects = null,
     IInjuryEffectDefinitionService? defaultInjuryDefinitions = null,PhysicalAnatomyCalibration? calibration=null)
 {
+    public PhysicalAnatomyCalibration? AnatomyCalibration=>calibration;
     public GameSessionController? Controller { get; private set; }
     public PhysicalWorldBinding? PhysicalWorld { get; private set; }
 
