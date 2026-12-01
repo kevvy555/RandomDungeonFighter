@@ -37,8 +37,7 @@ public static class PhysicalMeleeTargeting
                 if(!Matrix4x4.Invert(joint.MeshTransform,out var inverse))continue;
                 var o=Vector3.Transform(localOrigin,inverse);
                 var d=Vector3.TransformNormal(localDirection,inverse);
-                var distance=PhysicalRigSnapshot.IsRounded(joint.Layout.Part.PartType)
-                    ?Sphere(o,d):Box(o,d);
+                var distance=AnatomicalPartShape.IntersectUnit(joint.Layout.Part.PartType,o,d);
                 if(distance is not { } t||t>reach||best is { } hit&&t>=hit.Distance)continue;
                 var point=SpatialCoordinateMath.Translate(origin,world.SegmentSize,direction.X*t,direction.Y*t,direction.Z*t);
                 if(!PhysicalSight.IsClear(world,body.Doors,origin,point)||
@@ -56,28 +55,4 @@ public static class PhysicalMeleeTargeting
         return new(v.X*cos+v.Y*sin,v.Z,v.X*sin-v.Y*cos);
     }
 
-    private static float? Sphere(Vector3 origin,Vector3 direction)
-    {
-        var a=direction.LengthSquared();
-        var b=Vector3.Dot(origin,direction);
-        var c=origin.LengthSquared()-.25f;
-        if(c<=0)return 0;
-        var discriminant=b*b-a*c;
-        if(a<=0||discriminant<0)return null;
-        var t=(-b-MathF.Sqrt(discriminant))/a;
-        return t>=0?t:null;
-    }
-
-    private static float? Box(Vector3 origin,Vector3 direction)
-    {
-        var enter=0f;var exit=float.PositiveInfinity;
-        bool Axis(float o,float d)
-        {
-            if(Math.Abs(d)<1e-8f)return o>=-.5f&&o<=.5f;
-            var a=(-.5f-o)/d;var b=(.5f-o)/d;
-            enter=Math.Max(enter,Math.Min(a,b));exit=Math.Min(exit,Math.Max(a,b));
-            return enter<=exit;
-        }
-        return Axis(origin.X,direction.X)&&Axis(origin.Y,direction.Y)&&Axis(origin.Z,direction.Z)?enter:null;
-    }
 }

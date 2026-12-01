@@ -77,8 +77,15 @@
       "id": "S06",
       "issue": 86,
       "title": "Generate symmetrical limbs and accurate assembled proportions",
-      "status": "implementation-in-progress",
-      "notes": "Paired samples and standing-height scaling implemented; explicit external parent IDs deferred to S09 due to organ-specific ParentBodyPartId semantics."
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Paired samples and standing-height scaling implemented; explicit external parent IDs deferred to S09 due to organ-specific ParentBodyPartId semantics.",
+      "validation": {
+        "sha": "714da8c13280d823b796360a3d6359c69010a315",
+        "run": 46624757299,
+        "core": 720,
+        "dal": 9,
+        "godot": 119
+      }
     },
     {
       "id": "S07",
@@ -91,7 +98,8 @@
       "id": "S08",
       "issue": 88,
       "title": "Generate anatomical mesh profiles instead of boxes",
-      "status": "planned"
+      "status": "implementation-in-progress",
+      "notes": "Shared anatomical profiles for torso, arms, hands, legs, feet, digits, antenna and tail; cached directional meshes; exact analytic contact proxy and shared inspection. Species-specific wing geometry, runtime review and joint overlaps pending."
     },
     {
       "id": "S09",
