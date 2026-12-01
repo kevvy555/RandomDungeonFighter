@@ -1,3 +1,8 @@
+using System.Numerics;
+using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Pathfinding;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -77,5 +82,67 @@ public sealed class PhysicalPathfinderTest
         var finder=new PhysicalPathfinder(world,new TerrainMotionSolver(world));
         Assert.That(finder.FindPath(VoxelAddress.FromAbsolute(0,0,0,8),
             VoxelAddress.FromAbsolute(0,0,1,8),.25f),Is.Null);
+    }
+
+    [TestCase(1)]
+    [TestCase(3)]
+    public void GeneratedEntranceAndStairRoutesAcceptAllSeededSpeciesAtCandidateScale(int levels)
+    {
+        const int size=16;
+        var sphere=new SphereRegionShape(0,0,0,3);
+        var config=new SessionConfig(size,42,6,RoomCount:3,MinRoomCount:1,
+            MinDungeonLevels:levels,MaxDungeonLevels:levels,StairChancePercent:100,
+            MinDoorsPerCorridor:0,MaxDoorsPerCorridor:0,MinDoorsPerRoom:0,MaxDoorsPerRoom:0)
+            {UseConnectedPhysicalStairs=true};
+        var generated=SphereDungeonGenerator.Generate(sphere,config,size,42);
+        var body=generated.DigState;
+        var world=new WorldVolumeQueries(size,a=>new CelestialSegmentVolume(a,size,sphere,body));
+        var solver=new TerrainMotionSolver(world);
+        var finder=new PhysicalPathfinder(world,solver);
+        var entry=generated.Layout.SurfaceEntries.Single();
+        var exterior=VoxelAddress.FromAbsolute(entry.AbsX,entry.AbsY,entry.AbsZ,size);
+        var radial=Vector3.Normalize(PhysicalSight.Difference(exterior.Center,
+            new SpatialCoordinate(0,0,0,0,0,0),size));
+        var mouth=new PhysicalSurfaceEntranceMotion(world,solver).FindMouth(exterior,radial);
+        Assert.That(mouth,Is.Not.Null);
+        var entrance=body.GetDungeonEntrance(entry.DungeonIndex);
+        Assert.That(entrance,Is.Not.Null);
+        var (x,y,z)=entrance!.Value;
+        var goal=VoxelAddress.FromAbsolute(x,y,z,size);
+        var store=new SpeciesDefinitionStore();InitialSpeciesData.SeedAll(store);
+        var calibration=new PhysicalAnatomyCalibration(AnatomicalCollisionEnvelope.CandidateMetresPerTile);
+        foreach(var species in store.AllSpecies)
+        {
+            var layout=CreatureRigLayout.Build(new SpeciesBodyGenerator().Generate(species,42));
+            var shape=calibration.Shape(layout,Vector3.UnitZ);
+            var envelope=shape.Anatomy!.Value;
+            Assert.That(solver.TrySweepReoriented(exterior.Center,mouth!.Value.Center,envelope,radial,Vector3.UnitZ,out var reached),
+                Is.True,$"{species.SpeciesId}: cannot enter generated mouth");
+            Assert.That(reached,Is.EqualTo(mouth.Value.Center));
+            Assert.That(solver.TrySweepReoriented(mouth.Value.Center,exterior.Center,envelope,Vector3.UnitZ,radial,out _),
+                Is.True,$"{species.SpeciesId}: cannot exit generated mouth");
+            AssertRoute(finder,mouth.Value,goal,shape,species.SpeciesId);
+            var previous=goal;
+            foreach(var level in generated.Layout.Levels.OrderBy(l=>l.Index).Skip(1))
+            {
+                var landing=generated.Layout.Junctions.Single(j=>j.LevelIndex==level.Index&&j.DungeonIndex==level.DungeonIndex&&
+                    j.Type==RandomDungeonFighter.CoreGameEngine.DungeonGen.Models.JunctionType.CorridorToStairsBottom);
+                var destination=VoxelAddress.FromAbsolute(landing.CenterAbsX,landing.CenterAbsY,level.AbsZ,size);
+                AssertRoute(finder,previous,destination,shape,species.SpeciesId);
+                previous=destination;
+            }
+        }
+    }
+
+    private static void AssertRoute(PhysicalPathfinder finder,VoxelAddress from,VoxelAddress to,
+        PhysicalClearanceShape shape,string species)
+    {
+        var forward=finder.FindPath(from,to,shape);
+        var reverse=finder.FindPath(to,from,shape);
+        Assert.That(forward,Is.Not.Null,$"{species}: no route from {from} to {to}");
+        Assert.That(reverse,Is.Not.Null,$"{species}: no return route from {to} to {from}");
+        foreach(var path in new[]{forward!,reverse!})
+        for(var i=1;i<path.Length;i++)
+            Assert.That(finder.IsValidLink(path[i-1],path[i],shape),Is.True,species);
     }
 }
