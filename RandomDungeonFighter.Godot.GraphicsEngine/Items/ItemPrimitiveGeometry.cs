@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -11,8 +12,8 @@ public readonly record struct ItemPrimitiveGeometry(EntityId PartId, Vector3 Cen
 {
     public Quaternion Orientation { get; init; } = Quaternion.Identity;
 
-    // Existing assembly convention: 50 authored pixels per world tile (WeaponReachTiles).
-    public const float EquippedAssemblyScale = 1f / 50f;
+    // Equipment uses the same conversion as Core mass and physical geometry.
+    public const float EquippedAssemblyScale = PhysicalItemMeasurements.CatalogueMetresPerUnit;
 
     public static ItemPrimitiveGeometry FromPart(ItemPartComponent part, Transform3D? origin = null, float assemblyScale = 1f)
     {
