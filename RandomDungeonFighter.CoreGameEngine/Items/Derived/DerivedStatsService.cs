@@ -31,6 +31,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var limits = defs.Limits;
             double mqWeightedSum = 0.0, aqWeightedSum = 0.0, qualityMassSum = 0.0;
 
+            var physicalCatalogue = item.Parts.Values.Any(p=>PhysicalItemMeasurements.TryGetScale(p,defs,out _));
+
             // Compute per-part mass and COM
             var partMass = new Dictionary<EntityId, double>();
             double totalMass = 0.0;
@@ -61,7 +63,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
             // MQ-derived modifiers (strength, durability, conductivity already in MaterialAggregation;
             // density reduction applies at derived level too)
-            var mqDensityReduction = limits.MaxDensityReductionFromMQ * DiminishingReturns(mqNorm, scale);
+            // Physical catalogue mass is conserved. Quality still modifies handling,
+            // durability and damage, but no longer silently removes physical material.
+            var mqDensityReduction = physicalCatalogue ? 0 : limits.MaxDensityReductionFromMQ * DiminishingReturns(mqNorm, scale);
 
             // AQ-derived modifiers
             var aqHandlingReduction = limits.MaxHandlingDemandReductionFromAQ * DiminishingReturns(aqNorm, scale);
@@ -141,7 +145,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 if (defs.TryGetPart(p.DefinitionId, out var rPartDef) && rPartDef.Category != PartCategory.Augment)
                     reachPixels += p.Height;
             }
-            var weaponReachTiles = reachPixels / 50.0;
+            var weaponReachTiles = physicalCatalogue
+                ? PhysicalItemMeasurements.Reach(item,defs) + (wielder is CreatureEntity creature
+                    ? Math.Clamp(creature.CollisionRadius,.01f,.49f) : .35f)
+                : reachPixels / 50.0;
 
             return new ItemDerivedStats(
                 TotalMass: totalMass,
@@ -206,6 +213,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
         private double ComputePartMass(ItemPartComponent part, IDefinitionStore defs)
         {
+            if(PhysicalItemMeasurements.TryGetScale(part,defs,out var physicalScale))
+                return PhysicalItemMeasurements.Mass(part,physicalScale,defs.GetMaterial(part.MaterialId));
+
             // If the part has a density resolver set, use PhysicalBase.Mass directly (W×H×D × density).
             if (part.HasDensityResolver)
                 return Math.Min(part.Mass, defs.Limits.MaxItemMass);
