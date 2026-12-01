@@ -64,4 +64,20 @@ public sealed class VoxelPatchMesherTest
         Assert.That(data.FaceCount,Is.EqualTo(6));
         Assert.That(data.Colors.Count(c=>c==Colors.Red),Is.EqualTo(4));
     }
+    [Test]
+    public void UndergroundCutawayRemovesCeilingButRetainsFloorAndWallsAndPhysicalRock()
+    {
+        var body=new CelestialBodyState();body.SetDug(3,3,3);
+        var sphere=new SphereRegionShape(.5,.5,.5,4);
+        var patch=new VoxelPatch(new VoxelAddress(SegmentAddress.Origin,0,0,0));
+        ISegmentVolume Volume(SegmentAddress address)=>new CelestialSegmentVolume(address,8,sphere,body);
+        var full=VoxelPatchMesher.Build(patch,8,Volume,_=>Colors.Gray);
+        var cut=VoxelPatchMesher.Build(patch,8,Volume,_=>Colors.Gray,upperLayer:(0L,3));
+        Assert.That(full.FaceCount,Is.EqualTo(6));
+        Assert.That(cut.FaceCount,Is.EqualTo(5));
+        Assert.That(cut.Normals.Contains(Vector3.Down),Is.False);
+        Assert.That(cut.Normals.Contains(Vector3.Up),Is.True);
+        Assert.That(Volume(SegmentAddress.Origin).GetKind(3,3,4),Is.EqualTo(SegmentTileKind.Rock));
+        Assert.That(body.IsDug(3,3,3),Is.True);
+    }
 }
