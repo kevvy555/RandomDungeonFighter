@@ -97,6 +97,21 @@ public sealed class PhysicalRigSnapshot
         return new(layout,joints,center,dead,scale,kickSide,bobScale,halfHeight,anatomical);
     }
 
+    /// <summary>Camera anchor in unscaled rig metres, from the visible eyes'
+    /// forward surfaces. Eyeless species use the forward head surface;
+    /// missing heads fall back to the occupied center. No new gameplay state.</summary>
+    public Vector3 EyeAnchor()
+    {
+        if(IsDead)return Vector3.Zero;
+        var eyes=Joints.Where(j=>j.Visible&&j.Layout.Part.PartType==BodyPartType.Eye).ToArray();
+        var anchors=eyes.Length>0?eyes:Joints.Where(j=>j.Visible&&j.Layout.Part.PartType==BodyPartType.Head).ToArray();
+        if(anchors.Length==0)return Vector3.Zero;
+        var sum=Vector3.Zero;
+        foreach(var joint in anchors)
+            sum+=Vector3.Transform(new Vector3(0,0,.5f),joint.MeshTransform);
+        return sum/anchors.Length;
+    }
+
     public static bool IsRounded(BodyPartType type)=>type is BodyPartType.Head or BodyPartType.Eye or BodyPartType.Shoulder;
 
     private static IReadOnlyDictionary<BodyPartType,JointConstraint> ResolveConstraints(SpeciesDefinition? species)

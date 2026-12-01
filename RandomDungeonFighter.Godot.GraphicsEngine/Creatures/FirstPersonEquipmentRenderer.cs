@@ -17,7 +17,8 @@ public sealed class FirstPersonEquipmentRenderer(Camera3D camera,TerrainMaterial
     private PrimitiveCreatureRig? _rig;
     public PhysicalRenderState RenderState {get;set;}=new();
 
-    public void Refresh(CreatureEntity? creature,bool underground,float unitsPerTile)
+    public void Refresh(CreatureEntity? creature,bool underground,float unitsPerTile,WorldCameraPose? actorFrame=null,
+        PhysicalRigSnapshot? sharedSnapshot=null)
     {
         if(!underground||creature is null||creature.IsDead)
         {
@@ -33,8 +34,17 @@ public sealed class FirstPersonEquipmentRenderer(Camera3D camera,TerrainMaterial
         // Framing is presentation-only. All actual part dimensions and attachments
         // retain their proportions; no proxy body enters the physical world.
         _rig.SetRenderModes(RenderState.Creatures,RenderState.Blood);
-        _rig.Place(new Vector3(0,-.08f,-.38f)*unitsPerTile,Vector3.Up,Vector3.Forward,.72f*unitsPerTile);
-        var snapshot=resolvePose?.Invoke(creature.Id);
+        var snapshot=sharedSnapshot??resolvePose?.Invoke(creature.Id);
+        if(snapshot is {UsesAnatomicalScale:true,IsDead:false}&&actorFrame is { } actor)
+        {
+            // Project the real upright body frame into the camera's local
+            // coordinates. Looking up/down cannot rotate or enlarge the weapon.
+            var inverse=camera.GlobalTransform.Basis.Inverse();
+            _rig.PlaceAtScale(camera.ToLocal(actor.Position),inverse*actor.Up,
+                inverse*(actor.Target-actor.Position),snapshot.Scale*unitsPerTile);
+        }
+        else
+            _rig.Place(new Vector3(0,-.08f,-.38f)*unitsPerTile,Vector3.Up,Vector3.Forward,.72f*unitsPerTile);
         if(snapshot is not null&&!snapshot.IsDead)_rig.ApplySnapshot(snapshot);
         else _rig.ApplyPose(null);
     }

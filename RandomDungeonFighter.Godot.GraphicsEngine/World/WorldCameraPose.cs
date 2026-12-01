@@ -1,4 +1,5 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.Godot.GraphicsEngine.Spatial;
 
@@ -45,9 +46,37 @@ public readonly record struct WorldCameraPose(Vector3 Position, Vector3 Target, 
         return (forward*MathF.Cos(pitch)+up*MathF.Sin(pitch)).Normalized();
     }
 
-    public static WorldCameraPose Resolve(PhysicalPlayerView player, RenderCoordinateMapper mapper,
-        CelestialBodyVisual? body,bool firstPerson=false,float lookPitch=0)
+    /// <summary>Same upright actor frame as the world character rig; the
+    /// camera's pitch is deliberately not part of the body transform.</summary>
+    public static WorldCameraPose ActorFrame(PhysicalPlayerView player,RenderCoordinateMapper mapper,CelestialBodyVisual? body)
     {
+        var point=mapper.ToRender(player.Position);
+        var up=player.Context==PhysicalMovementContext.Surface&&body is not null
+            ?SurfaceUp(point,body.RenderCenter(mapper)):Vector3.Up;
+        var forward=player.Context==PhysicalMovementContext.Surface&&body is not null
+            ?SurfaceLookDirection(up,player.FacingAngle,0):LookDirection(player.FacingAngle,0);
+        return new(point,point+forward,up);
+    }
+
+    public Vector3 ProjectRigPoint(System.Numerics.Vector3 metres,float renderUnitsPerMetre)
+    {
+        var forward=(Target-Position).Normalized();
+        var right=Up.Cross(forward).Normalized();
+        return Position+(right*metres.X+Up*metres.Y+forward*metres.Z)*renderUnitsPerMetre;
+    }
+
+    public static WorldCameraPose Resolve(PhysicalPlayerView player, RenderCoordinateMapper mapper,
+        CelestialBodyVisual? body,bool firstPerson=false,float lookPitch=0,PhysicalRigSnapshot? snapshot=null)
+    {
+        if(firstPerson&&snapshot is {UsesAnatomicalScale:true,IsDead:false}&&
+           (player.Context==PhysicalMovementContext.Underground||player.Context==PhysicalMovementContext.Surface&&body is not null))
+        {
+            var actor=ActorFrame(player,mapper,body);
+            var eye=actor.ProjectRigPoint(snapshot.EyeAnchor(),snapshot.Scale*mapper.UnitsPerTile);
+            var look=player.Context==PhysicalMovementContext.Surface
+                ?SurfaceLookDirection(actor.Up,player.FacingAngle,lookPitch):LookDirection(player.FacingAngle,lookPitch);
+            return new(eye,eye+look,actor.Up);
+        }
         var point = mapper.ToRender(player.Position);
         var scale = mapper.UnitsPerTile;
         var up = Vector3.Up;
