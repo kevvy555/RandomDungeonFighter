@@ -256,7 +256,7 @@ public partial class GameRoot : Node
             _startupValidation=OS.GetCmdlineUserArgs().Contains("--validate-startup");
             // Explicit validation mode never touches the player's normal
             // character/settings store. A fresh disposable store is required.
-            var validationPath=_startupValidation?Environment.GetEnvironmentVariable("RDF_VALIDATION_STORE"):null;
+            var validationPath=_startupValidation?System.Environment.GetEnvironmentVariable("RDF_VALIDATION_STORE"):null;
             if(_startupValidation&&(string.IsNullOrWhiteSpace(validationPath)||!Path.IsPathFullyQualified(validationPath)||
                 Directory.Exists(validationPath)&&Directory.EnumerateFileSystemEntries(validationPath).Any()))
                 throw new InvalidOperationException("Startup validation requires a new empty absolute RDF_VALIDATION_STORE.");
