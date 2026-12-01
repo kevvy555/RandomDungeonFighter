@@ -167,7 +167,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     }
 
     private bool TryPush(SpatialCoordinate start,SpatialCoordinate candidate,PhysicalClearanceShape shape,double strength,
-        MonsterInstance? moving,SpatialCoordinate? fixedPlayer,float playerShape,out SpatialCoordinate accepted,bool recover=false)
+        MonsterInstance? moving,SpatialCoordinate? fixedPlayer,PhysicalClearanceShape playerShape,out SpatialCoordinate accepted,bool recover=false)
     {
         accepted = start;
         var state = body();
