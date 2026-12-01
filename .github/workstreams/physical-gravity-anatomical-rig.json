@@ -168,7 +168,8 @@
       "id": "S13",
       "issue": 93,
       "title": "Foot placement and terrain-aware inverse kinematics",
-      "status": "planned"
+      "status": "prototype-implemented-production-migration-pending",
+      "notes": "Pure bounded two-link IK geometry with deterministic pole, reach and flexion clamping. Terrain target/cache, native angle mapping, shared collision scale and runtime foot placement remain pending."
     },
     {
       "id": "S14",
