@@ -52,10 +52,10 @@ public sealed class GameServices : IDisposable
     public MultiplayerManager Multiplayer { get; }
     public SessionBinding Session { get; }
 
-    public static GameServices CreateDesktop(PhysicalAnatomyCalibration? calibration=null)
+    public static GameServices CreateDesktop(PhysicalAnatomyCalibration? calibration=null,string? appDataPath=null)
     {
         PackagedGameResources.RequireSounds(Path.Combine(AppContext.BaseDirectory,"Sounds"));
-        var storage = new DesktopStorageClient(failOnReadError: true);
+        var storage = new DesktopStorageClient(appDataPath,failOnReadError: true);
         var catalog = GameDataCatalog.Open(storage.AppDataPath, Path.Combine(AppContext.BaseDirectory, "Data"));
         return new GameServices(new LocalCharacterStore(storage), new LocalItemStore(storage),
             new LocalGameSettingsStore(storage), catalog, storage,calibration);

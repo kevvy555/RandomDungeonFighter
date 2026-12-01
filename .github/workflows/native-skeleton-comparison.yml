@@ -4,17 +4,13 @@ on:
   pull_request:
     branches: [feature/godot-3d-migration]
     types: [opened, synchronize, reopened]
-    paths:
-      - 'RandomDungeonFighter.Godot.Game/Diagnostics/SkeletonComparison.*'
-      - 'RandomDungeonFighter.CoreGameEngine/Animation/**'
-      - '.github/workflows/native-skeleton-comparison.yml'
 permissions:
   contents: read
 jobs:
   skeleton-runtime:
     if: github.head_ref == 'feature/physical-gravity-anatomical-rig' || github.ref == 'refs/heads/feature/physical-gravity-anatomical-rig'
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,9 +41,49 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP 'skeleton-comparison.log'
           & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game res://Diagnostics/SkeletonComparison.tscn 2>&1 | Tee-Object $log
           if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'SKELETON_COMPARISON_PASS' -Quiet)) { throw 'Native skeleton comparison failed' }
+      - name: Smoke actual Godot game startup
+        shell: pwsh
+        run: |
+          $env:RDF_VALIDATION_STORE = Join-Path $env:RUNNER_TEMP ('rdf-editor-startup-' + [Guid]::NewGuid().ToString('N'))
+          $log = Join-Path $env:RUNNER_TEMP 'godot-startup.log'
+          & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game --quit-after 1800 -- --validate-startup 2>&1 | Tee-Object $log
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'RDF_STARTUP_VALIDATION_PASS' -Quiet)) { throw 'Game startup validation failed' }
+      - name: Install matching .NET Windows export templates
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'godot-templates.zip'
+          $expanded = Join-Path $env:RUNNER_TEMP 'godot-templates'
+          Invoke-WebRequest -Uri 'https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_mono_export_templates.tpz' -OutFile $archive
+          Expand-Archive $archive $expanded -Force
+          $dest = Join-Path $env:APPDATA 'Godot/export_templates/4.5.1.stable.mono'
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item (Join-Path $expanded 'templates/*') $dest -Recurse -Force
+          if (!(Test-Path (Join-Path $dest 'windows_debug_x86_64.exe'))) { throw 'Windows export template missing' }
+      - name: Export and launch Windows desktop package
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'rdf-windows-export'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          $exe = Join-Path $output 'RandomDungeonFighter.exe'
+          $exportLog = Join-Path $env:RUNNER_TEMP 'godot-export.log'
+          & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game --export-debug 'Windows Desktop' $exe 2>&1 | Tee-Object $exportLog
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $exe)) { throw 'Windows desktop export failed' }
+          $env:RDF_VALIDATION_STORE = Join-Path $env:RUNNER_TEMP ('rdf-export-startup-' + [Guid]::NewGuid().ToString('N'))
+          $log = Join-Path $env:RUNNER_TEMP 'godot-export-startup.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'godot-export-stderr.log'
+          $console = Get-ChildItem $output -Filter '*console.exe' | Select-Object -First 1
+          $launch = if ($console) { $console.FullName } else { $exe }
+          $process = Start-Process -FilePath $launch -ArgumentList @('--headless','--quit-after','1800','--','--validate-startup') -WorkingDirectory $output -PassThru -RedirectStandardOutput $log -RedirectStandardError $stderr
+          if (!$process.WaitForExit(120000)) { $process.Kill(); throw 'Exported game did not exit validation mode' }
+          if ($process.ExitCode -ne 0 -or !(Select-String -Path $log -Pattern 'RDF_STARTUP_VALIDATION_PASS' -Quiet)) { throw 'Exported game startup failed' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: skeleton-runtime-evidence
-          path: ${{ runner.temp }}/skeleton-comparison.log
+          path: |
+            ${{ runner.temp }}/skeleton-comparison.log
+            ${{ runner.temp }}/godot-startup.log
+            ${{ runner.temp }}/godot-export.log
+            ${{ runner.temp }}/godot-export-startup.log
+            ${{ runner.temp }}/godot-export-stderr.log
           if-no-files-found: ignore

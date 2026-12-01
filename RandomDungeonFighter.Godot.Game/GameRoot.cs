@@ -56,6 +56,7 @@ public partial class GameRoot : Node
     private string _completionMessage=string.Empty;
     private PhysicalSaveBinding? _saveBinding;
     private bool _initialized;
+    private bool _startupValidation;
     private GameFlowScreen? _mountedScreen;
     private PhysicalWorldPresentation? _physicalPresentation;
     private LegacyWorldTextures? _worldTextures;
@@ -252,7 +253,14 @@ public partial class GameRoot : Node
         ShowStatus("Loading game data...");
         try
         {
-            _services = GameServices.CreateDesktop();
+            _startupValidation=OS.GetCmdlineUserArgs().Contains("--validate-startup");
+            // Explicit validation mode never touches the player's normal
+            // character/settings store. A fresh disposable store is required.
+            var validationPath=_startupValidation?Environment.GetEnvironmentVariable("RDF_VALIDATION_STORE"):null;
+            if(_startupValidation&&(string.IsNullOrWhiteSpace(validationPath)||!Path.IsPathFullyQualified(validationPath)||
+                Directory.Exists(validationPath)&&Directory.EnumerateFileSystemEntries(validationPath).Any()))
+                throw new InvalidOperationException("Startup validation requires a new empty absolute RDF_VALIDATION_STORE.");
+            _services = GameServices.CreateDesktop(appDataPath:validationPath);
             _sound = new PhysicalSoundPlayer(Path.Combine(AppContext.BaseDirectory,"Sounds"));
             _startup = _services.InitializeAsync(_lifetime.Token);
         }
@@ -288,6 +296,17 @@ public partial class GameRoot : Node
                 Services.App.Flow.StateChanged += QueueFlowChange;
                 Services.Multiplayer.GameStarted += QueueNetworkStart;
                 OnFlowChanged(Services.App.Flow.State);
+                if(_startupValidation)
+                {
+                    if(_mountedScreen!=GameFlowScreen.MainMenu)
+                    {
+                        ReportFailure("Startup validation failed",new InvalidOperationException("Main menu was not mounted."));
+                        return;
+                    }
+                    GD.Print("RDF_STARTUP_VALIDATION_PASS");
+                    GetTree().Quit(0);
+                    return;
+                }
             }
             else if (startup.Exception is { } error)
                 ReportFailure("Startup failed", error.GetBaseException());
@@ -1175,6 +1194,7 @@ public partial class GameRoot : Node
     private void ReportFailure(string message, Exception error)
     {
         GD.PushError($"{message}: {error}");
+        if(_startupValidation){GetTree().Quit(1);return;}
         ShowStatus(message);
     }
 

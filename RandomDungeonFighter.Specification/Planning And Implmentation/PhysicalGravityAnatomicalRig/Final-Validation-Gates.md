@@ -15,3 +15,5 @@ Previous 5cd7a4c: managed and native workflows completed successfully (466959670
 
 ## Review
 Core owns policy, geometry and save admission. Godot owns composition and consumes shared state. Optional marker is additive; no duplicated terrain or combat engine. Controller is an existing >1000-line coordination class; the new scale admission rules extracted to PhysicalCalibrationTransition rather than adding migration logic to it. No unapproved production change or numerical tuning.
+
+Final native validation work: expanded the existing native workflow without weakening the skeleton comparison. Headless actual GameRoot must successfully mount MainMenu and emit RDF_STARTUP_VALIDATION_PASS using an isolated empty storage path. Matching official .NET 4.5.1 templates export the Windows Desktop debug package, and the exported executable must independently start and reach the same menu. Both process status and positive marker required; logs retained. This is a startup/package smoke, not gameplay/render/performance acceptance. First execution pending; no export pass asserted. Production world-scale default remains unchanged.
