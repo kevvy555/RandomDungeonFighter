@@ -16,6 +16,7 @@ public sealed class VoxelPatchRenderer
     {ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,AlbedoColor=new Color(.25f,.9f,1)};
     private VoxelFaceVisibility _visibility=VoxelFaceVisibility.All;
     private bool _contours;
+    private (long Segment,int Local)? _upperLayer;
     private readonly Dictionary<VoxelPatch, MeshInstance3D?> _built = new();
     private readonly HashSet<VoxelPatch> _dirty = new();
     private IReadOnlyList<VoxelPatch> _desired = Array.Empty<VoxelPatch>();
@@ -34,10 +35,10 @@ public sealed class VoxelPatchRenderer
     public void SetDebug(bool debug)=>_material.ShadingMode=debug
         ?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
 
-    public void SetOptions(VoxelFaceVisibility visibility,bool contours)
+    public void SetOptions(VoxelFaceVisibility visibility,bool contours,(long Segment,int Local)? upperLayer=null)
     {
-        if(_visibility==visibility&&_contours==contours)return;
-        _visibility=visibility;_contours=contours;InvalidateAll();
+        if(_visibility==visibility&&_contours==contours&&_upperLayer==upperLayer)return;
+        _visibility=visibility;_contours=contours;_upperLayer=upperLayer;InvalidateAll();
     }
 
     public void Update(SpatialCoordinate focus, RenderCoordinateMapper mapper, int radius = 2, int buildsPerFrame = 4)
@@ -105,7 +106,7 @@ public sealed class VoxelPatchRenderer
 
     private void Rebuild(VoxelPatch patch, RenderCoordinateMapper mapper)
     {
-        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor,_visibility);
+        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor,_visibility,_upperLayer);
         Remove(patch);
         if (geometry.FaceCount == 0)
         {
