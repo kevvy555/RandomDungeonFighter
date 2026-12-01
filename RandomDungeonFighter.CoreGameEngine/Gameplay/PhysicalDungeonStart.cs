@@ -8,7 +8,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// It selects existing generated geometry; there is no travel teleport or second world.</summary>
 public static class PhysicalDungeonStart
 {
-    public static ControllerSnapshot CreateSnapshot(GameSession session, Guid bodyId)
+    public static ControllerSnapshot CreateSnapshot(GameSession session, Guid bodyId,
+        PhysicalClearanceShape? playerShape=null)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (!session.IsPhysicalOnly || session.GetDigState(bodyId) is not { DungeonLayout: { } layout } body)
@@ -17,9 +18,10 @@ public static class PhysicalDungeonStart
         var size = session.Config.SegmentSizeTiles;
         var world = new WorldVolumeQueries(size, session.CreateVolume);
         var terrain = new TerrainMotionSolver(world,
-            (position, radius) => PhysicalDoorCollision.IsBlocked(body.Doors, position, radius, size));
+            (position, radius) => PhysicalDoorCollision.IsBlocked(body.Doors, position, radius, size),
+            (position, half) => PhysicalDoorCollision.IsBlocked(body.Doors, position, half, size));
         var navigation = new PhysicalPathfinder(world, terrain);
-        var radius = PhysicalActorCollision.Radius(session.World.Player.CollisionRadius);
+        var shape = playerShape??new PhysicalClearanceShape(PhysicalActorCollision.Radius(session.World.Player.CollisionRadius));
 
         foreach (var level in layout.Levels.OrderBy(l => l.DungeonIndex).ThenBy(l => l.Index))
         {
@@ -30,7 +32,7 @@ public static class PhysicalDungeonStart
                 var cell = VoxelAddress.FromAbsolute(room.CenterAbsX, room.CenterAbsY, level.AbsZ, size);
                 if (PhysicalDungeonLevel.Resolve(body, cell, size) != level ||
                     world.IsVerticalConnector(cell) || !world.IsSolid(cell.Offset(0, 0, -1, size)) ||
-                    !navigation.TryGetWaypoint(cell, radius, out var position))
+                    !navigation.TryGetWaypoint(cell, shape, out var position))
                     continue;
 
                 return new ControllerSnapshot

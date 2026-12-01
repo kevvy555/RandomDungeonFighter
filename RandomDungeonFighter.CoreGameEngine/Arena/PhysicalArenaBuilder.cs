@@ -10,7 +10,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Arena;
 /// coordinates as normal dungeon gameplay. Never publishes a global session.</summary>
 public static class PhysicalArenaBuilder
 {
-    public static GameSession Build(ArenaConfig config,EntityId playerId,IReadOnlyList<MonsterInstance> opponents)
+    public static GameSession Build(ArenaConfig config,EntityId playerId,IReadOnlyList<MonsterInstance> opponents,
+        PhysicalClearanceShape? playerShape=null,Func<MonsterInstance,PhysicalClearanceShape>? opponentShape=null)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(opponents);
@@ -29,7 +30,9 @@ public static class PhysicalArenaBuilder
         for(var z=0;z<3;z++)
             body.SetRoom(x,y,z);
         var center=side/2;
-        var position=new SpatialCoordinate(0,0,0,center+.5f,center+.5f,.5f);
+        var world=new WorldVolumeQueries(size,address=>new CelestialSegmentVolume(address,size,shape,body));
+        var terrain=new TerrainMotionSolver(world);
+        var position=SpawnPosition(center,center,size,terrain,playerShape);
         var session=GameSession.CreatePhysicalCarrier(playerId,new SessionConfig(size,config.Seed,5f,
             RoomCount:1,MinLevelCount:1,MaxLevelCount:1),spatial,position,isArena:true);
         session.LastControllerSnapshot=new ControllerSnapshot
@@ -38,12 +41,23 @@ public static class PhysicalArenaBuilder
             UndergroundMode=true,SurfaceModeChecked=true
         };
         session.SphereDigStates.Add(region.Id,body);
-        PlaceOpponents(config,opponents,body,center,size);
+        PlaceOpponents(config,opponents,body,center,size,terrain,opponentShape,position,playerShape);
         return session;
     }
 
+    private static SpatialCoordinate SpawnPosition(int x,int y,int size,TerrainMotionSolver terrain,PhysicalClearanceShape? clearance)
+    {
+        var cell=VoxelAddress.FromAbsolute(x,y,0,size);
+        if(clearance is not { } shape)return cell.Center;
+        var center=SpatialCoordinateMath.Translate(cell.Center,size,0,0,shape.HalfHeight-.5+.0001);
+        if(!shape.CanOccupy(terrain,center))
+            throw new InvalidOperationException("Arena spawn has insufficient anatomical clearance.");
+        return center;
+    }
+
     private static void PlaceOpponents(ArenaConfig config,IReadOnlyList<MonsterInstance> opponents,
-        CelestialBodyState body,int center,int size)
+        CelestialBodyState body,int center,int size,TerrainMotionSolver terrain,
+        Func<MonsterInstance,PhysicalClearanceShape>? opponentShape,SpatialCoordinate player,PhysicalClearanceShape? playerShape)
     {
         var random=new Random(config.Seed+1000);
         var cells=new List<(int X,int Y)>();
@@ -53,10 +67,23 @@ public static class PhysicalArenaBuilder
         if(cells.Count<opponents.Count)
             throw new InvalidOperationException("Arena room is too small to place all opponents without overlap.");
         random.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(cells));
+        // Stage every position before mutating opponents, so a failed candidate
+        // cannot leave a partially placed arena roster.
+        var staged=new List<(MonsterInstance Actor,SpatialCoordinate Position,PhysicalClearanceShape? Shape)>();
         for(var i=0;i<opponents.Count;i++)
         {
-            var monster=opponents[i];var cell=cells[i];
-            monster.SetPhysicalLocation(new SpatialCoordinate(0,0,0,cell.X+.5f,cell.Y+.5f,.5f),0,0,size);
+            var monster=opponents[i];var cell=cells[i];var clearance=opponentShape?.Invoke(monster);
+            var position=SpawnPosition(cell.X,cell.Y,size,terrain,clearance);
+            var actorShape=clearance??new PhysicalClearanceShape(PhysicalActorCollision.Radius(monster.CollisionRadius));
+            if((clearance.HasValue||playerShape.HasValue||opponentShape is not null)&&
+               (actorShape.Overlaps(PhysicalSight.Difference(position,player,size),playerShape??new PhysicalClearanceShape(.49f))||
+                staged.Any(p=>p.Shape is { } other&&actorShape.Overlaps(PhysicalSight.Difference(position,p.Position,size),other))))
+                throw new InvalidOperationException("Arena anatomical spawn positions overlap.");
+            staged.Add((monster,position,actorShape));
+        }
+        foreach(var (monster,position,_) in staged)
+        {
+            monster.SetPhysicalLocation(position,0,0,size);
             monster.OriginRoomCenterX=center+.5f;monster.OriginRoomCenterY=center+.5f;
             monster.OriginRoomRadius=ArenaSessionBuilder.GetRoomRadius(config.RoomSize);
             body.Monsters.Add(monster);

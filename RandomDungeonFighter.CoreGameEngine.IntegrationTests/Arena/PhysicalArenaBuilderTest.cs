@@ -1,3 +1,4 @@
+using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -71,4 +72,21 @@ public sealed class PhysicalArenaBuilderTest
     public void OversubscribedArenaCannotSpawnOverlappingActors()
         =>Assert.Throws<InvalidOperationException>(()=>PhysicalArenaBuilder.Build(new ArenaConfig(RoomSize:10,MonsterCount:100),
             EntityId.New(),Opponents(100)));
+
+    [Test]
+    public void CandidateArenaPlacesPlayerAndOpponentsAtTheirOwnStandingHeight()
+    {
+        var config=new ArenaConfig(Seed:420,RoomSize:20,MonsterCount:3);
+        var monsters=Opponents(3);
+        var player=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.3f),Vector3.UnitZ);
+        var opponent=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.2f,.45f),Vector3.UnitZ);
+        var session=PhysicalArenaBuilder.Build(config,EntityId.New(),monsters,player,_=>opponent);
+        Assert.That(session.LastControllerSnapshot!.Physical!.Position.Local.Z,Is.EqualTo(.3001f).Within(.0002));
+        var solver=new TerrainMotionSolver(new WorldVolumeQueries(session.Config.SegmentSizeTiles,session.CreateVolume));
+        foreach(var monster in monsters)
+        {
+            Assert.That(monster.Position.Local.Z,Is.EqualTo(.4501f).Within(.0002));
+            Assert.That(opponent.CanOccupy(solver,monster.Position),Is.True);
+        }
+    }
 }
