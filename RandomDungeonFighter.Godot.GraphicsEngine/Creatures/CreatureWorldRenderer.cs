@@ -30,13 +30,10 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
             var point = mapper.ToRender(player.Position);
             var up = Vector3.Up;
             if (player.Context == PhysicalMovementContext.Surface && body is not null)
-                up = (point - body.RenderCenter(mapper)).Normalized();
-            var east = Vector3.Up.Cross(up);
-            if (east.LengthSquared() < .00001f) east = Vector3.Right;
-            east = east.Normalized();
+                up = WorldCameraPose.SurfaceUp(point,body.RenderCenter(mapper));
             var forward = player.Context == PhysicalMovementContext.Surface
-                ? up.Cross(east) * MathF.Cos(player.FacingAngle) + east * MathF.Sin(player.FacingAngle)
-                : new Vector3(MathF.Sin(player.FacingAngle), 0, MathF.Cos(player.FacingAngle));
+                ? WorldCameraPose.SurfaceLookDirection(up,player.FacingAngle,0)
+                : WorldCameraPose.LookDirection(player.FacingAngle,0);
             Add(character, point, up, forward, mapper.UnitsPerTile, visible, frame);
         }
         // Only the current body's underground creatures can be nearby.

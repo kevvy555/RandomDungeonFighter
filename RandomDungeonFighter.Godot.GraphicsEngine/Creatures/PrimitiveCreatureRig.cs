@@ -160,7 +160,8 @@ public sealed class PrimitiveCreatureRig
         var rounded=PhysicalRigSnapshot.IsRounded(part.Part.PartType);
         var textures=_palette.CreatureTextures;
         var texture=textures?.Get(Creature.SpeciesId,part.Part.PartType,rounded);
-        Mesh mesh=rounded?new SphereMesh{Radius=.5f,Height=1,RadialSegments=16,Rings=8}
+        Mesh mesh=part.Part.PartType==BodyPartType.Head&&texture is not null&&textures is not null?textures.Head:
+            rounded?new SphereMesh{Radius=.5f,Height=1,RadialSegments=16,Rings=8}
             :texture is not null&&textures is not null?textures.Box:new BoxMesh{Size=Vector3.One};
         var instance = new MeshInstance3D { Mesh = mesh, Position = Convert(part.MeshCenter),
             Scale = size, MaterialOverride = material,

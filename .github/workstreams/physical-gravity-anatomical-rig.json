@@ -84,7 +84,8 @@
       "id": "S07",
       "issue": 87,
       "title": "Correct character forward axis and face UV mapping",
-      "status": "planned"
+      "status": "implementation-complete-pending-validation",
+      "notes": "Directional head sphere atlas, neutral missing faces, shared surface camera tangent. Four-view runtime check pending."
     },
     {
       "id": "S08",
