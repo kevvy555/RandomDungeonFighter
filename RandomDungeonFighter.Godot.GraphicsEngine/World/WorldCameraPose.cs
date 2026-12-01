@@ -6,6 +6,22 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.World;
 
 public readonly record struct WorldCameraPose(Vector3 Position, Vector3 Target, Vector3 Up)
 {
+    /// <summary>Pick on the occupied elevation, then aim from the actor, not the offset camera.</summary>
+    public static Vector3 UndergroundAim(Vector3 rayOrigin, Vector3 rayDirection, Vector3 playerPoint, Vector3 fallback)
+    {
+        if (Math.Abs(rayDirection.Y) > .00001f)
+        {
+            var distance = (playerPoint.Y-rayOrigin.Y)/rayDirection.Y;
+            if (distance >= 0)
+            {
+                var delta=rayOrigin+rayDirection*distance-playerPoint;
+                delta.Y=0;
+                if(delta.LengthSquared()>.00001f)return delta.Normalized();
+            }
+        }
+        return fallback;
+    }
+
     public static WorldCameraPose Resolve(PhysicalPlayerView player, RenderCoordinateMapper mapper,
         CelestialBodyVisual? body)
     {
@@ -26,9 +42,8 @@ public readonly record struct WorldCameraPose(Vector3 Position, Vector3 Target, 
         }
         if (player.Context == PhysicalMovementContext.Underground)
         {
-            // Physical position is the occupied cell center, not the old slice plane.
-            var eye = point;
-            return new(eye,eye+forward,up);
+            // Elevated chase view of the complete world rig, above the presentation cutaway.
+            return new(point + (up*3.2f-forward*1.8f)*scale,point,up);
         }
         return new(point - forward*5*scale + up*2*scale, point+forward*12*scale, up);
     }
