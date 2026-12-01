@@ -144,7 +144,20 @@ public sealed class GameSessionController
 
     /// <summary>True when the player is currently sprinting.</summary>
     public float PhysicalCollisionRadius=>_physicalMotion?.Radius??PhysicalActorCollision.Radius(World.Player.CollisionRadius);
-    public bool IsPhysicalGrounded => _physicalMotion is { Context: not PhysicalMovementContext.Space, IsSupported: true };
+    private bool _activePhysicalVerticalMotion;
+    public PhysicalGroundState PhysicalMotionState
+    {
+        get
+        {
+            if(_physicalMotion is not { } motion)return PhysicalGroundState.Unavailable;
+            if(motion.Context==PhysicalMovementContext.Space)return PhysicalGroundState.Space;
+            if(IsJumping)return PhysicalGroundState.Jumping;
+            if(_activePhysicalVerticalMotion&&motion.CanContinueVerticalMotion)
+                return motion.Context==PhysicalMovementContext.Surface?PhysicalGroundState.SurfaceThrust:PhysicalGroundState.Climbing;
+            return motion.IsSupported?PhysicalGroundState.Grounded:PhysicalGroundState.Falling;
+        }
+    }
+    public bool IsPhysicalGrounded => PhysicalMotionState==PhysicalGroundState.Grounded;
     public bool IsRunning { get; private set; }
 
     /// <summary>True when the player is currently mid-jump.</summary>
@@ -344,6 +357,7 @@ public sealed class GameSessionController
     /// </summary>
     public void RestoreSnapshot(ControllerSnapshot snapshot)
     {
+        _activePhysicalVerticalMotion=false;
         _restoredPhysical = snapshot.Physical;
         if(snapshot.PhysicalWalkSpeed is { } speed&&float.IsFinite(speed))SpeedTilesPerSecond=Math.Clamp(speed,2,40);
         _lastPhysicalEntry=snapshot.LastPhysicalEntry;
@@ -441,6 +455,7 @@ public sealed class GameSessionController
     public bool ApplyPhysicalKnockback(SpatialCoordinate source,float distance)
     {
         if(!IsPlaying||_physicalMotion is not { } motion||!motion.ApplyKnockback(source,distance))return false;
+        _activePhysicalVerticalMotion=false;
         _multiplayer.UpdateLocalPlayer(motion.Position);
         return true;
     }
@@ -454,6 +469,7 @@ public sealed class GameSessionController
 
     public void UpdatePhysical(InputState input,int verticalDirection,float seconds)
     {
+        _activePhysicalVerticalMotion=false;
         if (!IsPlaying) return;
         if (!float.IsFinite(seconds)||seconds<0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
@@ -463,8 +479,8 @@ public sealed class GameSessionController
         var injury=_characterService?.GetCurrentCharacter() is { } actor?GetInjuryModifiers(actor):StatModifierSet.None;
         if(motion.Context!=PhysicalMovementContext.Space&&injury.SpecialEffects.Contains("CannotWalk"))
         {input=InputState.None;verticalDirection=0;}
-        if (verticalDirection!=0)
-            motion.AdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
+        var verticalAdvanced=verticalDirection!=0&&(!IsJumping||motion.Context==PhysicalMovementContext.Space)&&
+            motion.TryAdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
         if (motion.Context==PhysicalMovementContext.Space)
         {
             EffectiveSpeedTilesPerSecond=0;
@@ -479,7 +495,7 @@ public sealed class GameSessionController
 
         var isMoving=input.Up||input.Down||input.StrafeLeft||input.StrafeRight;
         IsRunning=input.Run&&isMoving&&!IsExhausted&&!IsJumping;
-        if (!IsJumping&&input.Jump&&isMoving&&!IsExhausted&&motion.IsSupported)
+        if (!IsJumping&&!verticalAdvanced&&input.Jump&&isMoving&&!IsExhausted&&motion.IsSupported)
         {
             var strength=GetPlayerEffectiveStrength();
             var distance=JumpBaseDistance+Math.Max(0,(float)(strength-10)*JumpStrengthScale);
@@ -505,7 +521,8 @@ public sealed class GameSessionController
             EffectiveSpeedTilesPerSecond=seconds>0?(float)(Math.Sqrt(actual.X*actual.X+actual.Y*actual.Y+actual.Z*actual.Z)/seconds):0;
             if(isMoving) DrainStaminaForMovement(seconds,IsRunning?RunSpeedMultiplier:1f);
             else RegenStamina(seconds);
-            if(verticalDirection==0)motion.ApplyGroundGravity(seconds);
+            _activePhysicalVerticalMotion=verticalAdvanced&&motion.CanContinueVerticalMotion;
+            if(!_activePhysicalVerticalMotion)motion.ApplyGroundGravity(seconds);
         }
 
         motion.AdvanceDoorMotion(seconds);

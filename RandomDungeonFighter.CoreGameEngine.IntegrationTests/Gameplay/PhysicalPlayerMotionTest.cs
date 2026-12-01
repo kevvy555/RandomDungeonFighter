@@ -99,6 +99,21 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     [Test]
+    public void BlockedClimbDoesNotResetExistingFallSpeed()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(1,1,5);body.SetRoom(1,1,6);body.SetRoom(1,1,7);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.ApplyGroundGravity(.05f);
+        var speed=motion.Capture(0).FallSpeed;
+        Assert.That(speed,Is.GreaterThan(0));
+        Assert.That(motion.TryAdjustVertical(.2),Is.False);
+        Assert.That(motion.Capture(0).FallSpeed,Is.EqualTo(speed));
+        motion.ApplyGroundGravity(.05f);
+        Assert.That(motion.Capture(0).FallSpeed,Is.GreaterThan(speed));
+    }
+
+    [Test]
     public void OrdinaryUnsupportedRoomStillFalls()
     {
         var body=new CelestialBodyState();

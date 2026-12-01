@@ -21,7 +21,8 @@
       "id": "S02",
       "issue": 82,
       "title": "Explicit ground, airborne and climbing state",
-      "status": "planned"
+      "status": "implementation-complete-pending-validation",
+      "notes": "Actual vertical progress controls gravity suppression; explicit Core locomotion state and HUD status; no persisted input. S03 handles stair support and generated-route failure."
     },
     {
       "id": "S03",

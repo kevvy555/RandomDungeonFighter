@@ -237,18 +237,21 @@ public sealed class PhysicalPlayerMotion
         else ReleaseDoorPush();
     }
 
-    public void AdjustVertical(double tiles)
+    public void AdjustVertical(double tiles)=>TryAdjustVertical(tiles);
+
+    /// <summary>Reports actual accepted vertical movement, not merely requested input.</summary>
+    public bool TryAdjustVertical(double tiles)
     {
         if(!double.IsFinite(tiles))throw new ArgumentOutOfRangeException(nameof(tiles));
-        if(tiles==0)return;
+        if(tiles==0)return false;
         if(Context==PhysicalMovementContext.Space)
         {
             _velocity.Z+=tiles*SpaceFlightPhysics.ThrustMultiplier;
-            return;
+            return true;
         }
 
         ReleaseDoorPush();
-        _gravity.Reset();
+        var before=Position;
         var sphere=CurrentSphere??throw new InvalidOperationException("Missing body for ground movement.");
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
         if(Context==PhysicalMovementContext.Underground)
@@ -267,7 +270,16 @@ public sealed class PhysicalPlayerMotion
         }
         else
             UpdateGroundContext();
+        var advanced=Position!=before||Context==PhysicalMovementContext.Space;
+        if(advanced)_gravity.Reset();
+        return advanced;
     }
+
+    /// <summary>Active vertical intent can hold only while still in a traversable
+    /// connector or the existing surface ascent mode. Ordinary air is not support.</summary>
+    public bool CanContinueVerticalMotion => Context==PhysicalMovementContext.Surface||
+        Context==PhysicalMovementContext.Underground&&
+        _queries.IsVerticalConnector(VoxelAddress.FromPosition(Position,Size));
 
     // Recheck the canonical connector at each substep. A large frame or input
     // must not turn a single stair annotation into permission to fly through a room.

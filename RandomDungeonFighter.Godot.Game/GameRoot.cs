@@ -380,7 +380,7 @@ public partial class GameRoot : Node
                 {
                     _physicalPresentation.UpdateDiagnostics(motion,physical.Origin.Mapper,delta);
                     _hud?.RefreshLocation(PhysicalLocationStatus.Describe(motion.Session,physical.Player,
-                        motion.EffectiveSpeedTilesPerSecond,motion.IsPhysicalGrounded));
+                        motion.EffectiveSpeedTilesPerSecond,motion.IsPhysicalGrounded,motion.PhysicalMotionState));
                     RefreshDungeonStatus(motion.Session,physical.Player,(float)Math.Clamp(delta,0,.1));
                 }
             }
