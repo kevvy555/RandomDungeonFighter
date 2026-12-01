@@ -1,0 +1,17 @@
+# Feature #80 final validation gates
+
+Candidate calibration is now explicitly composable across Godot application services, the controller, Core collision, population, AI, combat, pose sampling and arena creation. Desktop factory accepts an optional calibration; no default is activated. The proposed 3 m/tile is still an explicit numerical decision (FeaturePlan.md). Managed tests exercise candidate scale in arena, fresh campaign attachment and saved-state admission; populated unmarked physical worlds and scale mismatches are explicitly rejected, not silently moved.
+
+## Evidence
+Previous 5cd7a4c: managed and native workflows completed successfully (46695967038 / 46695967206). New composition batch pending CI. Existing 853c1fb: 973/973 managed, native comparison successful.
+
+## Remaining validation matrix
+- Approval of the numerical scale and populated-save policy before enabling desktop production composition. Candidate save marker prevents accidental fallback.
+- Real Windows Godot 4.5.1 .NET session: surface spawn, pole transition, enter/exit generated shafts, jump/fall, stairs, wall/door contact, movement and monster pursuit, combat/mining with a range of equipped weapon assemblies; C, B, Tab and F12 UI; corpse loot, severance/pickup/redrop; save/reload and arena.
+- Inspect all seeded species in front/side/back and animated views. Confirm actual equipment contact and camera clearance. Record screenshots/video, match component IDs across gameplay and inspection.
+- Compare fixed-seed legacy and calibrated scenes at representative creature counts: frame time, allocation, solver query cost, mesh reuse and pose CPU. No benchmark result asserted for the new composition.
+- Existing limitations: bounded sampled strike geometry holds actor/target anchors at impact, not exact continuous collision; corpse stacks preserve whole-cell blocking, crowded layers may overlap, wall/airborne placement needs validation; foot IK on irregular stairs and manual parity still require evidence. Multiplayer requires matched calibration on all participants; production networking validation remains open.
+- Full build, regression and native tests at the final selected SHA, runtime smoke, Windows export launch and user acceptance. Keep draft and all story gates open until evidence exists; no merge.
+
+## Review
+Core owns policy, geometry and save admission. Godot owns composition and consumes shared state. Optional marker is additive; no duplicated terrain or combat engine. Controller is an existing >1000-line coordination class; the new scale admission rules extracted to PhysicalCalibrationTransition rather than adding migration logic to it. No unapproved production change or numerical tuning.
