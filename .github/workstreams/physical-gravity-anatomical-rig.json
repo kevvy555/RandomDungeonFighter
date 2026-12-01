@@ -8,13 +8,14 @@
     "feature": 1,
     "pullRequest": 62
   },
-  "status": "planned",
+  "status": "implementation-in-progress",
   "stories": [
     {
       "id": "S01",
       "issue": 81,
       "title": "Restore gravity in open shafts",
-      "status": "planned"
+      "status": "implementation-complete-pending-validation",
+      "notes": "Open shafts and entrance cells now fall; stair annotations temporarily retain existing traversal behavior pending S03. Existing tests updated for intentional contract change; build/runtime pending."
     },
     {
       "id": "S02",
@@ -118,5 +119,6 @@
       "title": "Full regression, performance and release validation",
       "status": "planned"
     }
-  ]
+  ],
+  "pullRequest": 99
 }

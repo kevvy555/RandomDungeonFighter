@@ -30,7 +30,7 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     [Test]
-    public void SupportedLandingAllowsClimbingAndIdleHoldsConnector()
+    public void SupportedLandingAllowsClimbingButReleasedInputFallsDownOpenShaft()
     {
         var body=new CelestialBodyState();
         body.SetRoom(1,1,7);
@@ -41,13 +41,60 @@ public sealed class PhysicalPlayerMotionTest
         motion.AdjustVertical(1.4);
         Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),
             Is.EqualTo((1L,1L,8L)));
-        var position=motion.Position;
-        motion.ApplyGroundGravity(2);
-        Assert.That(motion.Position,Is.EqualTo(position));
-        motion.AdjustVertical(-1.4);
+        Assert.That(motion.IsSupported,Is.False);
+        for(var i=0;i<120;i++)motion.ApplyGroundGravity(1f/60);
         Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),
             Is.EqualTo((1L,1L,7L)));
+        Assert.That(motion.IsSupported,Is.True);
+        var settled=motion.Position;
         motion.ApplyGroundGravity(1);
+        Assert.That(motion.Position,Is.EqualTo(settled));
+    }
+
+    [TestCase(6,10)]
+    [TestCase(-3,2)]
+    public void UnsupportedShaftFallsAcrossSegmentBoundaryAndStopsAtFirstSolidFloor(int floorCell,int startCell)
+    {
+        const int size=8;
+        var body=new CelestialBodyState();
+        body.SetRoom(1,1,floorCell);
+        for(var z=floorCell+1;z<=startCell;z++)body.SetShaft(1,1,z);
+        var motion=CreateUndergroundMotion(body,startCell);
+        var start=motion.Position;
+        Assert.That(motion.IsSupported,Is.False);
+        for(var i=0;i<240;i++)
+        {
+            var before=motion.Position;
+            motion.ApplyGroundGravity(1f/60);
+            var delta=SpatialCoordinateMath.RelativeTo(motion.Position,before,size);
+            Assert.That(delta.X,Is.EqualTo(0).Within(.0001));
+            Assert.That(delta.Y,Is.EqualTo(0).Within(.0001));
+            Assert.That(delta.Z,Is.LessThanOrEqualTo(.0001));
+            Assert.That(delta.Z,Is.GreaterThanOrEqualTo(-.101));
+        }
+        Assert.That(motion.Position.Segment.SegZ,Is.Not.EqualTo(start.Segment.SegZ));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,size).ToAbsolute(size),Is.EqualTo((1L,1L,(long)floorCell)));
+        Assert.That(motion.Position.Local.Z,
+            Is.EqualTo(VoxelAddress.FromAbsolute(1,1,floorCell,size).Z+motion.Radius).Within(.026));
+        Assert.That(motion.IsSupported,Is.True);
+        var landed=motion.Position;
+        motion.ApplyGroundGravity(1);
+        Assert.That(motion.Position,Is.EqualTo(landed));
+    }
+
+    [Test]
+    public void HorizontalShaftSettlesOntoItsFloorInsteadOfFloatingAtCellCenter()
+    {
+        var body=new CelestialBodyState();
+        body.SetShaft(1,1,7);
+        body.SetShaft(2,1,7);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.ApplyGroundGravity(1);
+        Assert.That(motion.Position.Local.Z,Is.EqualTo(7+motion.Radius).Within(.026));
+        Assert.That(motion.IsSupported,Is.True);
+        motion.MoveGround(InputState.None with {StrafeRight=true},0,1);
+        motion.ApplyGroundGravity(1);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((2L,1L,7L)));
         Assert.That(motion.IsSupported,Is.True);
     }
 
@@ -161,7 +208,11 @@ public sealed class PhysicalPlayerMotionTest
         Assert.That(motion.Position,Is.EqualTo(player.Position));
         var inside=motion.Position;
         motion.ApplyGroundGravity(1);
-        Assert.That(motion.Position,Is.EqualTo(inside));
+        var settling=SpatialCoordinateMath.RelativeTo(motion.Position,inside,8);
+        Assert.That(settling.X,Is.EqualTo(0).Within(.0001));
+        Assert.That(settling.Y,Is.EqualTo(0).Within(.0001));
+        Assert.That(settling.Z,Is.LessThanOrEqualTo(0));
+        Assert.That(motion.IsSupported,Is.True);
         motion.MoveGround(InputState.None with { StrafeRight=true },0,2);
         Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
         Assert.That(motion.BodyId,Is.EqualTo(region.Id));
@@ -321,7 +372,9 @@ public sealed class PhysicalPlayerMotionTest
             if(!leaving)
             {
                 Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
-                motion.ApplyGroundGravity(.05f);
+                // Deliberate vertical input uses the same exclusive climb/fall
+                // sequencing as UpdatePhysical. Horizontal movement still falls.
+                if(!(az>=ax&&az>=ay))motion.ApplyGroundGravity(.05f);
             }
         }
         Assert.Fail($"Generated connector movement did not reach {goal}.");

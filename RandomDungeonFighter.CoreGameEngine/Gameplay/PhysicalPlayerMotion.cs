@@ -345,11 +345,12 @@ public sealed class PhysicalPlayerMotion
         if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
         if(Context==PhysicalMovementContext.Space||seconds==0)return;
         var sphere=CurrentSphere!;
-        // Connector cells represent climbable stairs/shafts, including the
-        // face-connected intermediate cells. Releasing the climb input holds
-        // position rather than falling back down the connector every frame.
+        // Open entrance/shaft cells are empty space, not support. Stair treads
+        // still use the existing annotated walking model until their physical
+        // support and traversal are converted together (Feature #80, S03).
         if(Context==PhysicalMovementContext.Underground &&
-           _queries.IsVerticalConnector(VoxelAddress.FromPosition(Position,Size)))
+           _queries.GetTileType(VoxelAddress.FromPosition(Position,Size)) is
+               (VoxelTileType.Stairs or VoxelTileType.JunctionStairs or VoxelTileType.JunctionRoomStairs))
         {
             _gravity.Reset();
             return;
