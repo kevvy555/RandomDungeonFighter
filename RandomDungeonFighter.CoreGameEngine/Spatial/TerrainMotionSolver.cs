@@ -32,6 +32,37 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
         AnatomicalCollisionEnvelope envelope,Vector3 up,bool slide=true)
         =>Sweep(start,displacement,Anatomy(envelope,up),slide);
 
+    /// <summary>Check a change of up axis at a fixed center, including
+    /// intermediate orientations and the same dynamic collision layer.</summary>
+    public bool CanReorient(SpatialCoordinate center,AnatomicalCollisionEnvelope envelope,
+        Vector3 fromUp,Vector3 toUp)
+        =>CanOccupy(center,RotationClearance(envelope,fromUp,toUp));
+
+    /// <summary>All-or-nothing bounded motion through a frame transition.
+    /// Reserve the entire rotational envelope throughout the existing sweep.
+    /// This is intentionally conservative: never commit a partial move with
+    /// an orientation the caller cannot represent.</summary>
+    public bool TrySweepReoriented(SpatialCoordinate start,SpatialCoordinate destination,
+        AnatomicalCollisionEnvelope envelope,Vector3 fromUp,Vector3 toUp,out SpatialCoordinate reached)
+    {
+        reached=start;
+        var shape=RotationClearance(envelope,fromUp,toUp);
+        if(!CanOccupy(start,shape)||!CanOccupy(destination,shape))return false;
+        var delta=PhysicalSight.Difference(destination,start,SegmentSize);
+        var swept=Sweep(start,delta,shape,false);
+        if(PhysicalSight.Difference(destination,swept,SegmentSize).LengthSquared()>1e-10f)return false;
+        reached=destination;
+        return true;
+    }
+
+    private Clearance RotationClearance(AnatomicalCollisionEnvelope envelope,Vector3 fromUp,Vector3 toUp)
+    {
+        // Reuse the anatomy callback guard; a radius-only obstacle provider
+        // must not accidentally permit a rotated anatomical body.
+        var shape=Anatomy(envelope,fromUp);
+        return shape with { HalfExtents=envelope.ReorientationHalfExtents(fromUp,toUp) };
+    }
+
     private static Clearance Legacy(float radius)
     {
         if(!float.IsFinite(radius)||radius<=0)throw new ArgumentOutOfRangeException(nameof(radius));

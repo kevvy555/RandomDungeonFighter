@@ -51,6 +51,13 @@ public sealed class PhysicalSurfaceEntranceMotion(WorldVolumeQueries world,Terra
         if(toward.LengthSquared()<=.000001f)return true;
         var length=toward.Length();
         reached=shape.Sweep(clearance,position,toward*(Math.Min(distance,length)/length),false);
+        // A candidate anatomical actor entering the carved interior changes
+        // from radial up to canonical underground +Z. Both frames fitting
+        // individually is insufficient: reserve clearance for the turn too.
+        if(shape.Anatomy is { } anatomy&&
+           world.GetKind(VoxelAddress.FromPosition(reached,world.SegmentSize))==SegmentTileKind.Open&&
+           !clearance.TrySweepReoriented(position,reached,anatomy,shape.Up,Vector3.UnitZ,out reached))
+            reached=position;
         return true;
     }
 }

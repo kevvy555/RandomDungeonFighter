@@ -158,4 +158,42 @@ public sealed class AnatomicalCollisionEnvelopeTest
         Assert.That(actors.IsEnvelopeBlocked(candidate,shape.HalfExtents),Is.False);
         Assert.That(actors.IsBlocked(candidate,shape),Is.False);
     }
+
+    [Test]
+    public void ReorientationIncludesInteriorExtremaNotJustEndpointBounds()
+    {
+        var envelope=new AnatomicalCollisionEnvelope(.15f,.45f);
+        var from=Vector3.Normalize(new Vector3(1,0,1));
+        var to=Vector3.Normalize(new Vector3(1,0,-1));
+        var bound=envelope.ReorientationHalfExtents(from,to);
+        Assert.That(bound.X,Is.EqualTo(.45f).Within(.00001));
+        Assert.That(bound.Y,Is.EqualTo(.15f).Within(.00001));
+        Assert.That(bound.Z,Is.EqualTo(.15f+.3f/MathF.Sqrt(2)).Within(.00001));
+        Assert.That(envelope.ReorientationHalfExtents(Vector3.UnitZ,-Vector3.UnitZ),
+            Is.EqualTo(new Vector3(.45f)));
+    }
+
+    [TestCase(1,2,3,4,5,6)]
+    [TestCase(-2,1,3,4,-5,6)]
+    [TestCase(0,0,1,0,0,1)]
+    public void RotationBoundContainsEverySampledIntermediateAxis(float x,float y,float z,float a,float b,float c)
+    {
+        var envelope=new AnatomicalCollisionEnvelope(.13f,.43f);
+        var from=Vector3.Normalize(new Vector3(x,y,z));
+        var to=Vector3.Normalize(new Vector3(a,b,c));
+        var bound=envelope.ReorientationHalfExtents(from,to);
+        var dot=Math.Clamp(Vector3.Dot(from,to),-1,1);
+        var tangent=to-from*dot;
+        var angle=MathF.Atan2(tangent.Length(),dot);
+        if(tangent.LengthSquared()>1e-8f)tangent=Vector3.Normalize(tangent);
+        else tangent=Vector3.UnitX;
+        for(var i=0;i<=100;i++)
+        {
+            var t=angle*i/100;
+            var half=envelope.ConservativeHalfExtents(from*MathF.Cos(t)+tangent*MathF.Sin(t));
+            Assert.That(half.X,Is.LessThanOrEqualTo(bound.X+.00001f));
+            Assert.That(half.Y,Is.LessThanOrEqualTo(bound.Y+.00001f));
+            Assert.That(half.Z,Is.LessThanOrEqualTo(bound.Z+.00001f));
+        }
+    }
 }
