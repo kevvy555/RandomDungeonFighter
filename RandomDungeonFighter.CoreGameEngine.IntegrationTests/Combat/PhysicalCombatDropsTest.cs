@@ -23,7 +23,7 @@ public sealed class PhysicalCombatDropsTest
     public void SeveredArmReleasesDescendantGripWithoutDuplicatingWorldItem(bool sharedGrip)
     {
         BodyPartComponent Part(BodyPartType type) =>
-            new(EntityId.New(),new DefinitionId(type.ToString()),type,.2,.3,.2);
+            new(EntityId.New(),new DefinitionId(type.ToString()),type,.2,.3,.2){MaterialId=new DefinitionId("mat_meat")};
         var creature=new Character();
         var torso=Part(BodyPartType.Torso);
         var upper=Part(BodyPartType.UpperArm);
