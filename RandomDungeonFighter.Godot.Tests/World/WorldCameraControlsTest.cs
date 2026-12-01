@@ -47,4 +47,19 @@ public sealed class WorldCameraControlsTest
         Assert.That(controls.Apply(original),Is.EqualTo(original));
         Assert.That(controls.FieldOfView,Is.EqualTo(75));
     }
+    [Test]
+    public void PerspectiveAndMousePitchSurviveCameraRecreation()
+    {
+        var controls=new WorldCameraControls();
+        Assert.That(controls.FirstPerson,Is.False);
+        controls.TogglePerspective();
+        controls.LookVertical(-100);
+        Assert.That(controls.LookPitch,Is.EqualTo(.3f).Within(.0001f));
+        var restored=new WorldCameraControls();restored.Restore(controls.Capture());
+        Assert.That(restored.FirstPerson,Is.True);
+        Assert.That(restored.LookPitch,Is.EqualTo(controls.LookPitch));
+        restored.LookVertical(-10000);Assert.That(restored.LookPitch,Is.EqualTo(1.25f));
+        restored.LookVertical(10000);Assert.That(restored.LookPitch,Is.EqualTo(-1.25f));
+        restored.TogglePerspective();Assert.That(restored.FirstPerson,Is.False);
+    }
 }
