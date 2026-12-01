@@ -14,13 +14,14 @@ internal sealed class PhysicalBloodRenderer(Node3D parent)
     private CelestialBodyState? _body;
 
     public void Refresh(CelestialBodyState? body, SpatialCoordinate player, RenderCoordinateMapper mapper,
-        WorldVolumeQueries world, ComponentRenderMode mode, bool showFloor)
+        WorldVolumeQueries world, ComponentRenderMode mode, bool showFloor,(long Segment,int Local)? upperLayer=null)
     {
         if (!ReferenceEquals(_body, body)) { Clear(); _body = body; }
         var visible = new HashSet<(VoxelAddress Cell, uint Colour)>();
         if (body is not null && showFloor && mode != ComponentRenderMode.Invisible)
         {
             foreach (var mark in body.BloodMarks.Near(player, mapper.SegmentSize, 24)
+                .Where(m=>WorldCutaway.Includes(m.Cell,upperLayer))
                 .OrderBy(m => DistanceSquared(m.Cell.Center, player, mapper.SegmentSize)).Take(512))
             {
                 if (world.GetKind(mark.Cell) != SegmentTileKind.Open ||
