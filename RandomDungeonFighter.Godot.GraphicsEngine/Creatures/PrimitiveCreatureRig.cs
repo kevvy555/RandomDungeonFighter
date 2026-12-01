@@ -14,7 +14,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 /// <summary>One native joint and primitive per external component. All state is read from Core.</summary>
 public sealed class PrimitiveCreatureRig
 {
-    private sealed record Joint(RigPart Layout, Node3D Node, MeshInstance3D Mesh, StandardMaterial3D Material);
+    private sealed record Joint(RigPart Layout, Node3D Node, MeshInstance3D Mesh, StandardMaterial3D Material,Texture2D? Texture);
     private readonly Dictionary<EntityId, Joint> _joints = new();
     private readonly CreatureRigLayout _layout;
     private readonly Node3D _center = new();
@@ -110,7 +110,9 @@ public sealed class PrimitiveCreatureRig
                 snapshot.KickSide==sample.Layout.PoseIndex&&part.PartType is BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot;
             joint.Node.Position=Convert(joint.Layout.Pivot+sample.Local.Translation);
             joint.Node.Rotation=Convert(sample.Local.Rotation);
-            var color = _palette.GetColor(part.MaterialId);
+            var textured=_bodyMode==ComponentRenderMode.FullGraphics&&joint.Texture is not null;
+            joint.Material.AlbedoTexture=textured?joint.Texture:null;
+            var color = textured?Colors.White:_palette.GetColor(part.MaterialId);
             if (Creature.IsDead)
                 color = Creature.DeathState?.Stage switch
                 {
@@ -139,6 +141,7 @@ public sealed class PrimitiveCreatureRig
     public void SetInspectionColor(EntityId id,Color color,bool selected)
     {
         if(!_joints.TryGetValue(id,out var joint))return;
+        joint.Material.AlbedoTexture=null;
         joint.Material.AlbedoColor=color;
         joint.Material.Transparency=color.A<.99f?BaseMaterial3D.TransparencyEnum.Alpha:BaseMaterial3D.TransparencyEnum.Disabled;
         joint.Material.EmissionEnabled=selected;
@@ -154,14 +157,16 @@ public sealed class PrimitiveCreatureRig
         parent.AddChild(node);
         var material = new StandardMaterial3D { AlbedoColor = _palette.GetColor(part.Part.MaterialId) };
         var size = Convert(part.Size);
-        Mesh mesh = PhysicalRigSnapshot.IsRounded(part.Part.PartType)
-            ? new SphereMesh { Radius = .5f, Height = 1, RadialSegments = 8, Rings = 4 }
-            : new BoxMesh { Size = Vector3.One };
+        var rounded=PhysicalRigSnapshot.IsRounded(part.Part.PartType);
+        var textures=_palette.CreatureTextures;
+        var texture=textures?.Get(Creature.SpeciesId,part.Part.PartType,rounded);
+        Mesh mesh=rounded?new SphereMesh{Radius=.5f,Height=1,RadialSegments=16,Rings=8}
+            :texture is not null&&textures is not null?textures.Box:new BoxMesh{Size=Vector3.One};
         var instance = new MeshInstance3D { Mesh = mesh, Position = Convert(part.MeshCenter),
             Scale = size, MaterialOverride = material,
             Visible = !_firstPerson || part.Part.PartType is BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger };
         node.AddChild(instance);
-        _joints.Add(part.Part.ComponentId, new Joint(part, node, instance, material));
+        _joints.Add(part.Part.ComponentId, new Joint(part, node, instance, material,texture));
     }
 
     private static Vector3 Convert(NumericsVector v) => new(v.X,v.Y,v.Z);
