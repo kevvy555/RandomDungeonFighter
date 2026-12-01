@@ -21,14 +21,14 @@ public partial class SkeletonComparison : Node3D
         public List<(Node3D JointAnchor,Node3D BoneAnchor)> GripAnchors {get;}=new();
     }
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         try
         {
             var store=new SpeciesDefinitionStore();InitialSpeciesData.SeedAll(store);
             foreach(var species in store.AllSpecies)
-                CompareSpecies(species);
-            CompareCrowd(store.AllSpecies.Single(s=>s.SpeciesId=="human"),32);
+                await CompareSpecies(species);
+            await CompareCrowd(store.AllSpecies.Single(s=>s.SpeciesId=="human"),32);
             GD.Print("SKELETON_COMPARISON_PASS");
             GetTree().Quit(0);
         }
@@ -39,24 +39,24 @@ public partial class SkeletonComparison : Node3D
         }
     }
 
-    private void CompareSpecies(SpeciesDefinition species)
+    private async Task CompareSpecies(SpeciesDefinition species)
     {
         var creature=new Character {SpeciesId=species.SpeciesId};
         creature.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
         var layout=CreatureRigLayout.Build(creature.BodyParts);
         var pair=Build(layout);
         var snapshots=SampleSequence(creature,layout,species);
-        foreach(var snapshot in snapshots)Compare(pair,snapshot);
+        foreach(var snapshot in snapshots)await Compare(pair,snapshot);
         var severed=creature.BodyParts.FirstOrDefault(p=>p.PartType==BodyPartType.UpperArm);
         if(severed is not null)
         {
             severed.IsSevered=true;
-            Compare(pair,Sample(creature,layout,species,4));
+            await Compare(pair,Sample(creature,layout,species,4));
             severed.IsSevered=false;
         }
-        var nodeCost=Measure(()=>{foreach(var sample in snapshots)ApplyHierarchy(pair,sample);});
-        var boneCost=Measure(()=>{foreach(var sample in snapshots)ApplySkeleton(pair,sample);});
-        GD.Print($"SKELETON_METRIC {species.SpeciesId} parts={layout.Parts.Count} hierarchy_nodes={2*layout.Parts.Count+1+pair.GripAnchors.Count} skeleton_nodes={2*layout.Parts.Count+2+pair.GripAnchors.Count} hierarchy_ms={nodeCost.Milliseconds:F3} skeleton_ms={boneCost.Milliseconds:F3} hierarchy_alloc={nodeCost.Bytes} skeleton_alloc={boneCost.Bytes}");
+        var nodeCost=await Measure(i=>ApplyHierarchy(pair,snapshots[i%snapshots.Length]));
+        var boneCost=await Measure(i=>ApplySkeleton(pair,snapshots[i%snapshots.Length]));
+        GD.Print($"SKELETON_METRIC {species.SpeciesId} parts={layout.Parts.Count} hierarchy_nodes={2*layout.Parts.Count+1+pair.GripAnchors.Count} skeleton_nodes={2*layout.Parts.Count+2+pair.GripAnchors.Count} hierarchy_submit_ms={nodeCost.SubmitMilliseconds:F3} skeleton_submit_ms={boneCost.SubmitMilliseconds:F3} hierarchy_frame_wall_ms={nodeCost.FrameMilliseconds:F3} skeleton_frame_wall_ms={boneCost.FrameMilliseconds:F3} hierarchy_submit_alloc={nodeCost.Bytes} skeleton_submit_alloc={boneCost.Bytes}");
         Destroy(pair);
     }
 
@@ -66,25 +66,23 @@ public partial class SkeletonComparison : Node3D
         RemoveChild(pair.SkeletonRoot);pair.SkeletonRoot.Free();
     }
 
-    private void CompareCrowd(SpeciesDefinition species,int count)
+    private async Task CompareCrowd(SpeciesDefinition species,int count)
     {
         var creature=new Character{SpeciesId=species.SpeciesId};
         creature.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
         var layout=CreatureRigLayout.Build(creature.BodyParts);
         var samples=SampleSequence(creature,layout,species);
         var pairs=Enumerable.Range(0,count).Select(_=>Build(layout)).ToArray();
-        var phase=0;
-        var node=Measure(()=>{
+        var node=await Measure(phase=>{
             for(var i=0;i<pairs.Length;i++)ApplyHierarchy(pairs[i],samples[(phase+i)%samples.Length]);
-            phase=(phase+1)%samples.Length;
         });
-        phase=0;
-        var bone=Measure(()=>{
+        var bone=await Measure(phase=>{
             for(var i=0;i<pairs.Length;i++)ApplySkeleton(pairs[i],samples[(phase+i)%samples.Length]);
-            phase=(phase+1)%samples.Length;
         });
-        foreach(var pair in pairs)Compare(pair,samples[phase]);
-        GD.Print($"SKELETON_CROWD actors={count} hierarchy_ms_per_frame={node.Milliseconds:F3} skeleton_ms_per_frame={bone.Milliseconds:F3} hierarchy_alloc_per_frame={node.Bytes/32} skeleton_alloc_per_frame={bone.Bytes/32}");
+        // Both adapters now hold the last measured pose for each actor.
+        // Check the actual propagated crowd state without resubmitting poses.
+        for(var i=0;i<pairs.Length;i++)Verify(pairs[i],samples[(BenchmarkIterations-1+i)%samples.Length]);
+        GD.Print($"SKELETON_CROWD actors={count} hierarchy_submit_ms={node.SubmitMilliseconds:F3} skeleton_submit_ms={bone.SubmitMilliseconds:F3} hierarchy_frame_wall_ms={node.FrameMilliseconds:F3} skeleton_frame_wall_ms={bone.FrameMilliseconds:F3} hierarchy_submit_alloc={node.Bytes} skeleton_submit_alloc={bone.Bytes}");
         foreach(var pair in pairs)Destroy(pair);
     }
 
@@ -179,12 +177,26 @@ public partial class SkeletonComparison : Node3D
             pair.Skeleton.SetBonePoseRotation(part.Bone,local.Basis.GetRotationQuaternion());
             part.Attachment.Visible=joint.Visible;
         }
-        pair.Skeleton.ForceUpdateAllBoneTransforms();
     }
 
-    private static void Compare(Pair pair,PhysicalRigSnapshot sample)
+    // BoneAttachment3D consumes the skeleton_updated signal, emitted in
+    // Godot's deferred skeleton notification, not the synchronous bone
+    // matrix calculation. Give the engine a full process-frame interval.
+    private async Task CompletePoseFrame()
+    {
+        await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+    }
+
+    private async Task Compare(Pair pair,PhysicalRigSnapshot sample)
     {
         ApplyHierarchy(pair,sample);ApplySkeleton(pair,sample);
+        await CompletePoseFrame();
+        Verify(pair,sample);
+    }
+
+    private static void Verify(Pair pair,PhysicalRigSnapshot sample)
+    {
         foreach(var joint in sample.Joints)
         {
             var part=pair.Parts[joint.Layout.Part.ComponentId];
@@ -209,14 +221,28 @@ public partial class SkeletonComparison : Node3D
         }
     }
 
-    private static (double Milliseconds,long Bytes) Measure(Action action)
+    private const int BenchmarkIterations=32;
+
+    // Report submission cost separately from frame wall time: native
+    // deferred updates and frame pacing are not synchronous managed work.
+    // Never batch many skeleton poses into one deferred engine update.
+    private async Task<(double SubmitMilliseconds,double FrameMilliseconds,long Bytes)> Measure(Action<int> action)
     {
-        action();
-        var before=GC.GetAllocatedBytesForCurrentThread();
-        var timer=Stopwatch.StartNew();
-        for(var i=0;i<32;i++)action();
-        timer.Stop();
-        return(timer.Elapsed.TotalMilliseconds/32,GC.GetAllocatedBytesForCurrentThread()-before);
+        action(0);
+        await CompletePoseFrame();
+        double submission=0,frameWall=0;
+        long bytes=0;
+        for(var i=0;i<BenchmarkIterations;i++)
+        {
+            var start=Stopwatch.GetTimestamp();
+            var before=GC.GetAllocatedBytesForCurrentThread();
+            action(i);
+            bytes+=GC.GetAllocatedBytesForCurrentThread()-before;
+            submission+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            await CompletePoseFrame();
+            frameWall+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+        return(submission/BenchmarkIterations,frameWall/BenchmarkIterations,bytes/BenchmarkIterations);
     }
 
     private static Transform3D Local(PhysicalRigJoint joint)

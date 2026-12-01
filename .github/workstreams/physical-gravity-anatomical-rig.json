@@ -154,8 +154,8 @@
       "id": "S11",
       "issue": 91,
       "title": "POC native Godot Skeleton3D versus joint Node3D hierarchy",
-      "status": "prototype-runtime-passed-extended-comparison-pending",
-      "notes": "First actual Godot runtime comparison passed all six species, Node3D faster in single-rig transform update. Extended actual attachment mesh, grip anchors and 32-actor crowd benchmark pending; no production switch.",
+      "status": "extended-runtime-retry-pending",
+      "notes": "Extended comparison failed on synchronous attachment read; corrected to await actual deferred engine update, preserve strict assertions and separate submission/frame timing. Native rerun pending.",
       "validation": {
         "sha": "ee13453e692da6409c49e8c79fabbfb012eb7a3b",
         "run": 46628279768
@@ -179,8 +179,15 @@
       "id": "S13",
       "issue": 93,
       "title": "Foot placement and terrain-aware inverse kinematics",
-      "status": "prototype-implemented-production-migration-pending",
-      "notes": "Pure bounded two-link IK geometry with deterministic pole, reach and flexion clamping. Terrain target/cache, native angle mapping, shared collision scale and runtime foot placement remain pending."
+      "status": "prototype-managed-validation-passed-production-migration-pending",
+      "notes": "Pure bounded two-link IK geometry with deterministic pole, reach and flexion clamping. Terrain target/cache, native angle mapping, shared collision scale and runtime foot placement remain pending.",
+      "validation": {
+        "sha": "01d68d975a54c476566f11c2227bfdf063f9406a",
+        "run": 46628750002,
+        "core": 750,
+        "dal": 9,
+        "godot": 129
+      }
     },
     {
       "id": "S14",
