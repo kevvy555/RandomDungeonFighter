@@ -10,7 +10,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,CelestialBodyState body,
     Action<SegmentAddress,SegmentAddress>? segmentChanged=null,Action<PhysicalSoundCue>? sound=null,
     Func<MonsterInstance,Combat.Injuries.StatModifierSet>? injuries=null,
-    Func<MonsterInstance,PhysicalClearanceShape>? resolveShape=null)
+    Func<MonsterInstance,PhysicalClearanceShape>? resolveShape=null,PhysicalAnatomyCalibration? calibration=null)
 {
     private int Size=>world.SegmentSize;
     internal Combat.Injuries.StatModifierSet Injury(MonsterInstance m)=>injuries?.Invoke(m)??Combat.Injuries.StatModifierSet.None;
@@ -79,7 +79,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
     {
         var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size),
             (p,half)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,half,Size));
-        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged,Shape);
+        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged,Shape,calibration);
         var before=m.Position;
         m.Position=collision.RecoverMonster(m,player,playerShape,strength);
         if(before.Segment!=m.Position.Segment)segmentChanged?.Invoke(before.Segment,m.Position.Segment);
@@ -143,7 +143,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         if(injury.SpecialEffects.Contains("CannotWalk"))return false;
         var speed=m.SpeedTilesPerSecond*(float)(m.BloodSpeedMultiplier*injury.SpeedMultiplier)*(m.Tier==SimulationTier.Reduced?.5f:1);
         if(!float.IsFinite(speed)||speed<=0||seconds<=0)return false;
-        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged,Shape);
+        var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged,Shape,calibration);
         var before=m.Position;
         m.Position=collision.MoveMonster(m,delta/length*Math.Min(length,speed*seconds),player,playerShape);
         if(before.Segment!=m.Position.Segment)segmentChanged?.Invoke(before.Segment,m.Position.Segment);

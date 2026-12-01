@@ -47,7 +47,8 @@ public sealed class PhysicalPlayerMotion
     public PhysicalPlayerMotion(WorldEntity player,SpatialManager spatial,WorldVolumeQueries queries,
         PhysicalPlayerView initial,PhysicalMovementSnapshot? restored=null,
         Func<Guid,CelestialBodyState?>? getBodyState=null, Func<double>? getStrength=null,
-        AnatomicalCollisionEnvelope? anatomy=null,Func<MonsterInstance,PhysicalClearanceShape>? monsterShape=null)
+        AnatomicalCollisionEnvelope? anatomy=null,Func<MonsterInstance,PhysicalClearanceShape>? monsterShape=null,
+        PhysicalAnatomyCalibration? calibration=null)
     {
         _player=player??throw new ArgumentNullException(nameof(player));
         _spatial=spatial??throw new ArgumentNullException(nameof(spatial));
@@ -63,7 +64,7 @@ public sealed class PhysicalPlayerMotion
         _strength=getStrength??(()=>10);
         _getBodyState=getBodyState;
         _actors=new PhysicalActorCollision(_terrain,()=>BodyId is { } id?getBodyState?.Invoke(id):null,
-            spatial.NotifyEntitySegmentChanged,monsterShape);
+            spatial.NotifyEntitySegmentChanged,monsterShape,calibration);
         _actorClearance=new TerrainMotionSolver(queries,(p,r)=>
             DoorBlocked(p,r)||_actors.IsBlocked(p,r),(p,half)=>
             DoorEnvelopeBlocked(p,half)||_actors.IsEnvelopeBlocked(p,half));

@@ -390,7 +390,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             yield return new(player,view.Position,view.FacingAngle,playerRig);
         foreach(var m in body.Monsters.Concat(body.DeadMonsters))
             if(m!=attacker&&m.UsesPhysicalPosition&&(!m.IsDead||body.DeadMonsters.Contains(m))&&_poses.Get(m.Id) is { } rig)
-                yield return new(m,m.IsDead?PhysicalCorpseStacks.PosePosition(body,m,worldSize):m.Position,
+                yield return new(m,m.IsDead?(rig.UsesAnatomicalScale?PhysicalCorpseStacks.PosePosition(body,m,worldSize,rig.Scale):
+                        PhysicalCorpseStacks.PosePosition(body,m,worldSize)):m.Position,
                     m.IsDead?m.DeathState?.FacingAngleAtDeath??m.FacingAngle:m.FacingAngle,rig);
     }
 }

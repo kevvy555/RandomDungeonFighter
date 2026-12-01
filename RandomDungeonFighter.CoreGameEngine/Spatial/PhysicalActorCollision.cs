@@ -7,7 +7,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 /// accepted movement commits pushes only after terrain and all affected actors are clear.</summary>
 public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<CelestialBodyState?> body,
     Action<SegmentAddress, SegmentAddress>? segmentChanged = null,
-    Func<MonsterInstance,PhysicalClearanceShape>? resolveShape=null)
+    Func<MonsterInstance,PhysicalClearanceShape>? resolveShape=null,PhysicalAnatomyCalibration? calibration=null)
 {
     private int Size => terrain.SegmentSize;
     public static float Radius(float value)=>float.IsFinite(value)&&value>0?Math.Min(value,.49f):.35f;
@@ -66,7 +66,9 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         var state = body();
         if (state is null) return 1;
         return state.DeadMonsters.Any(m => Corpse(m) &&
-            Overlaps(position,shape,m.Position,new PhysicalClearanceShape(CollisionService.CorpseCollisionRadius)))
+            (calibration is not null&&shape.Anatomy.HasValue
+                ?PhysicalCorpseVolume.FromCorpse(state,m,Size,calibration.TilesPerMetre).Overlaps(position,shape.HalfExtents,Size)
+                :Overlaps(position,shape,m.Position,new PhysicalClearanceShape(CollisionService.CorpseCollisionRadius))))
             ? CollisionService.CorpseSpeedBump : 1;
     }
 

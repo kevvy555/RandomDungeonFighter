@@ -43,7 +43,7 @@ public sealed class PhysicalRigSnapshotTest
     }
 
     [Test]
-    public void CandidateCalibrationPreservesLegacyCorpseScaleUntilPostureMigration()
+    public void CandidateCalibrationPreservesActualAnatomicalSizeThroughDeath()
     {
         var species=InitialSpeciesData.Human.Definition;
         var actor=new Character{CollisionRadius=.35f};
@@ -56,8 +56,11 @@ public sealed class PhysicalRigSnapshotTest
         Assert.That(legacy.UsesAnatomicalScale,Is.False);
         actor.IsDead=true;
         var corpse=PhysicalRigSnapshot.Create(actor,layout,species,null,calibration:calibration);
-        Assert.That(corpse.UsesAnatomicalScale,Is.False);
-        Assert.That(corpse.Scale,Is.EqualTo(legacy.Scale));
+        Assert.That(corpse.UsesAnatomicalScale,Is.True);
+        Assert.That(corpse.Scale,Is.EqualTo(calibration.TilesPerMetre));
+        var legacyCorpse=PhysicalRigSnapshot.Create(actor,layout,species,null);
+        Assert.That(legacyCorpse.UsesAnatomicalScale,Is.False);
+        Assert.That(legacyCorpse.Scale,Is.EqualTo(legacy.Scale));
         Assert.That(calibration.StandingShape(actor),Is.EqualTo(before));
     }
 

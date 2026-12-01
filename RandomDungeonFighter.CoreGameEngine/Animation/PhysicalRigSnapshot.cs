@@ -36,13 +36,13 @@ public sealed class PhysicalRigSnapshot
         SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1,NativeCreaturePose? nativePose=null,Vector3? resolvedCenter=null,PhysicalAnatomyCalibration? calibration=null)
     {
         var dead=creature.IsDead;
-        // Corpses retain their existing stack/placement contract until posture
-        // clearance migrates. Living physical poses share the explicit scale.
-        var anatomical=!dead&&calibration is not null;
+        // The explicit scale applies to both standing and lying posture.
+        // Legacy callers retain their existing radius-fit contract.
+        var anatomical=calibration is not null;
         var radius=creature.CollisionRadius>0?Math.Clamp(creature.CollisionRadius,.01f,.49f):.35f;
         var scale=anatomical?calibration!.TilesPerMetre:layout.LargestExtent>0?2*radius/layout.LargestExtent:1;
         var halfHeight=anatomical?calibration!.Envelope(layout).HalfHeight:radius;
-        var supportExtent=anatomical?2*halfHeight/scale:layout.LargestExtent;
+        var supportExtent=anatomical?(dead?layout.BoundsSize.Z:2*halfHeight/scale):layout.LargestExtent;
         var constraints=ResolveConstraints(species);
         var nativeLimits=NativeJointLimits.Overrides(species);
         var torso=layout.Parts.FirstOrDefault(p=>p.Part.PartType==BodyPartType.Torso)?.Size.X??1;
