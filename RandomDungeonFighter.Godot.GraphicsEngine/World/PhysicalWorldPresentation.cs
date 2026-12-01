@@ -28,7 +28,9 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly WorldVolumeQueries _queries;
     private readonly TerrainChangeSubscription _changes;
     private readonly Camera3D _camera;
-    private readonly FirstPersonEquipmentRenderer _firstPerson;
+    private bool _underground;
+    private Vector3 _playerRenderPoint;
+    private Vector3 _playerForward;
     private readonly AudioListener3D _listener=new();
     private readonly OmniLight3D _dungeonLight;
     private readonly global::Godot.Environment _environment;
@@ -65,7 +67,6 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _entries = new SurfaceEntryRenderer(_environmentRoot,session,_bodies.Bodies,mapper.SegmentSize);
         _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
         Root.AddChild(_camera);
-        _firstPerson=new FirstPersonEquipmentRenderer(_camera,palette,species,resolveItem,resolvePose);
         Root.AddChild(_listener);
         _listener.TreeEntered+=()=>_listener.CallDeferred("make_current");
         _environment = new global::Godot.Environment
@@ -96,7 +97,10 @@ public sealed class PhysicalWorldPresentation : IDisposable
 
     public System.Numerics.Vector3 AimDirection(Vector2 cursor)
     {
-        var direction=RenderCoordinateMapper.DirectionToCore(_camera.ProjectRayNormal(cursor));
+        var ray=_camera.ProjectRayNormal(cursor);
+        if(_underground)
+            ray=WorldCameraPose.UndergroundAim(_camera.ProjectRayOrigin(cursor),ray,_playerRenderPoint,_playerForward);
+        var direction=RenderCoordinateMapper.DirectionToCore(ray);
         return new(direction.X,direction.Y,direction.Z);
     }
 
@@ -110,13 +114,17 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _remoteRoot.Visible=RenderState.Creatures!=ComponentRenderMode.Invisible;
         _bodies.SetDebug(RenderState.Environment==ComponentRenderMode.Debug);
         _terrain.SetDebug(RenderState.Environment==ComponentRenderMode.Debug);
+        _underground=player.Context==PhysicalMovementContext.Underground;
+        _playerRenderPoint=mapper.ToRender(player.Position);
+        _playerForward=new Vector3(MathF.Sin(player.FacingAngle),0,MathF.Cos(player.FacingAngle));
+        var cell=VoxelAddress.FromPosition(player.Position,mapper.SegmentSize);
+        (long Segment,int Local)? upperLayer=_underground?(cell.Segment.SegZ,cell.Z):null;
         _terrain.SetOptions(new(RenderState.ShowFloor,RenderState.ShowInteriorWalls,RenderState.ShowExteriorWalls),
-            RenderState.ShowContours);
-        _bodies.SetExteriorVisible(RenderState.ShowExteriorWalls);
+            RenderState.ShowContours,upperLayer);
+        _bodies.SetExteriorVisible(RenderState.ShowExteriorWalls&&!_underground);
         _creatures.RenderState=RenderState;
-        _firstPerson.RenderState=RenderState;
         _bodies.UpdateOrigin(mapper);
-        var local = _bodies.Bodies.Any(b=>b.SurfaceDistance(player.Position,mapper.SegmentSize)<16);
+        var local = _underground || _bodies.Bodies.Any(b=>b.SurfaceDistance(player.Position,mapper.SegmentSize)<16);
         if (local)
         {
             _terrain.Update(player.Position,mapper,PatchRadius);
@@ -131,16 +139,15 @@ public sealed class PhysicalWorldPresentation : IDisposable
             _bodies.SetLocalWindow(mapper,null,0);
         }
         _entries.Update(player,mapper);
-        _doors.Update(player.Position,mapper);
+        _doors.Update(player.Position,mapper,upperLayer);
         _creatures.Refresh(player, character, mapper, nearest, frame, _queries);
         var activeState=player.BodyId is { } activeBody?_session.GetDigState(activeBody):null;
-        _drops.Refresh(activeState,player.Position,mapper);
-        _blood.Refresh(activeState,player.Position,mapper,_queries,RenderState.Blood,RenderState.ShowFloor);
+        _drops.Refresh(activeState,player.Position,mapper,upperLayer);
+        _blood.Refresh(activeState,player.Position,mapper,_queries,RenderState.Blood,RenderState.ShowFloor,upperLayer);
         _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<RandomDungeonFighter.CoreGameEngine.Networking.PlayerState>());
         var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
         _camera.Fov = CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
-        _firstPerson.Refresh(character,player.Context==PhysicalMovementContext.Underground,mapper.UnitsPerTile);
         _listener.GlobalTransform=new global::Godot.Transform3D(_camera.GlobalTransform.Basis,mapper.ToRender(player.Position));
         _stars.Position = pose.Position;
         _stars.Visible = player.Context != PhysicalMovementContext.Underground;
@@ -161,7 +168,6 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _changes.Dispose();
         _terrain.Clear();
         _creatures.Clear();
-        _firstPerson.Clear();
         _drops.Clear();
         _blood.Clear();
         _remotePlayers.Clear();
