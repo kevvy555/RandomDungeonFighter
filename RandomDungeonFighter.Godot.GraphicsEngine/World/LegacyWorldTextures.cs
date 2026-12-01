@@ -17,13 +17,10 @@ public sealed class LegacyWorldTextures
     {
         unchecked
         {
-            uint hash=2166136261;
-            foreach(var value in new long[]{cell.Segment.SegX,cell.Segment.SegY,cell.Segment.SegZ,cell.X,cell.Y,cell.Z})
-            {
-                hash=(hash^(uint)value)*16777619;
-                hash=(hash^(uint)(value>>32))*16777619;
-            }
-            return hash;
+            static uint Mix(uint hash,long value)
+                =>((hash^(uint)value)*16777619^(uint)(value>>32))*16777619;
+            var hash=Mix(Mix(Mix(2166136261,cell.Segment.SegX),cell.Segment.SegY),cell.Segment.SegZ);
+            return Mix(Mix(Mix(hash,cell.X),cell.Y),cell.Z);
         }
     }
 
