@@ -41,7 +41,7 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
                 if (resolveItem(worn.ItemId) is not { } clothing ||
                     !clothing.Parts.TryGetValue(worn.ItemPartId, out var component) ||
                     component.Durability.Current01 <= 0) continue;
-                var geometry = ItemPrimitiveGeometry.FromPart(component, component.Transform);
+                var geometry = ItemPrimitiveGeometry.FromPart(component, component.Transform, ItemPrimitiveGeometry.EquippedAssemblyScale);
                 // The recorded worn component is positioned at its body part;
                 // layer separation is visual only, not an armour coverage rule.
                 var offset = layout.MeshCenter + new NumericsVector(0, 0,
@@ -80,7 +80,7 @@ public sealed class CreatureEquipmentVisuals(TerrainMaterialPalette palette, Fun
 
     private void ShowHeld(RigPart layout, Node3D joint, ItemInstance item, HashSet<Key> active)
     {
-        foreach (var geometry in ItemPrimitiveGeometry.ForHeldItem(item))
+        foreach (var geometry in ItemPrimitiveGeometry.ForHeldItem(item, ItemPrimitiveGeometry.EquippedAssemblyScale))
         {
             var key = new Key(layout.Part.ComponentId, item.ItemId, geometry.PartId, -1);
             // The root component is the hand-local grip origin. Additional
