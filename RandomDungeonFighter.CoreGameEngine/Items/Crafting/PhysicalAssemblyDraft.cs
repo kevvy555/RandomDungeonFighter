@@ -40,6 +40,13 @@ public sealed class PhysicalAssemblyDraft
     // Retain legacy AssemblyCanvasScene's approved material-cost rule. Do not
     // reinterpret the legacy authored dimensions as metres or rebalance crafting.
     public static double MaterialCost(PartDef part)=>Math.Max(1,part.DefaultWidth*part.DefaultHeight/100);
+    public double RequiredMass(DefinitionId definition,DefinitionId material,Transform3D transform)
+    {
+        var part=_defs.GetPart(definition);
+        return part.MetresPerAuthoringUnit.HasValue
+            ?PhysicalItemMeasurements.MaterialCost(part,_defs.GetMaterial(material))*Math.Abs(transform.ScaleX*transform.ScaleY*transform.ScaleZ)
+            :MaterialCost(part);
+    }
     public double Reserved(DefinitionId material)=>_reservations.Values.Where(r=>r.Material==material).Sum(r=>r.Mass);
     public double Available(DefinitionId material)=>Math.Max(0,_character.GetChunksByMaterial(material).Sum(c=>c.Mass)-Reserved(material));
 
@@ -51,7 +58,7 @@ public sealed class PhysicalAssemblyDraft
             throw new InvalidOperationException("Invalid part dimensions.");
         if(!_defs.GetAllMaterials().Any(m=>m.Id==material))throw new InvalidOperationException("Select a real material.");
         var summary=_character.GetMaterialSummaries().FirstOrDefault(m=>m.MaterialId==material);
-        var cost=MaterialCost(part);
+        var cost=RequiredMass(definition,material,transform);
         if(!double.IsFinite(cost)||summary is null||Available(material)+.000001<cost)
             throw new InvalidOperationException($"Insufficient material: need {cost:F3} kg.");
         if(Item.Parts.Count>=_defs.Limits.MaxTotalParts)throw new InvalidOperationException("Part limit reached.");
@@ -87,7 +94,12 @@ public sealed class PhysicalAssemblyDraft
             });
         }).ToArray();
         foreach(var change in changes)CheckTransform(change.Transform);
+        var updatedCost=RequiredMass(part.DefinitionId,part.MaterialId,target);
+        var previousCost=_reservations[id].Mass;
+        if(!double.IsFinite(updatedCost)||updatedCost>Available(part.MaterialId)+previousCost+.000001)
+            throw new InvalidOperationException("Insufficient material for scaled part.");
         foreach(var change in changes)Item.Parts[change.Id].Transform=change.Transform;
+        _reservations[id]=(part.MaterialId,updatedCost);
     }
 
     public IReadOnlyList<PhysicalSnapCandidate> Candidates(EntityId id,double distance)
@@ -180,7 +192,7 @@ public sealed class PhysicalAssemblyDraft
         foreach(var p in Item.Parts.Values)
         {
             if(!_defs.TryGetPart(p.DefinitionId,out var def)||!_reservations.TryGetValue(p.PartId,out var reservation)||
-               reservation.Material!=p.MaterialId||Math.Abs(reservation.Mass-MaterialCost(def))>.000001)
+               reservation.Material!=p.MaterialId||Math.Abs(reservation.Mass-RequiredMass(p.DefinitionId,p.MaterialId,p.Transform))>.000001)
                 throw new InvalidOperationException("A part definition or material changed; rebuild that part.");
             if(p.Width!=def.DefaultWidth||p.Height!=def.DefaultHeight||p.Depth!=def.DefaultDepth||
                 (def.AllowedMaterialCategories is { } allowed&&!allowed.Contains(_defs.GetMaterial(p.MaterialId).Category)))
