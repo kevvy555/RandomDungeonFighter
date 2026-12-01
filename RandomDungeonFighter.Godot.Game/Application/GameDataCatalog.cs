@@ -17,7 +17,7 @@ public sealed class GameDataCatalog
         Storage = storage;
         Document = document;
         Parts = parts;
-        Definitions = new GameDefinitionStore(document, parts);
+        Definitions = new GameDefinitionStore(document, parts, physicalCatalogue:true);
         Species = species;
         SpeciesDefinitions = speciesDefinitions;
         InjuryDefinitions = injuries;
