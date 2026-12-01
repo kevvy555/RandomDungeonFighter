@@ -15,13 +15,13 @@ public static class PhysicalGripGeometry
     public static IEnumerable<Vector3> SupportTargets(ItemInstance weapon,PhysicalRigJoint primary,RigPart support)
     {
         if(!weapon.Parts.TryGetValue(weapon.RootPartId,out var root)||root.Durability.Current01<=0)yield break;
-        var half=(float)(Math.Abs(root.Height*root.Transform.ScaleY)*PhysicalItemMeasurements.CatalogueMetresPerUnit*.5);
+        var geometry=PhysicalItemGeometry.FromPart(root,root.Transform,PhysicalItemGeometry.EquippedAssemblyScale);
+        var half=geometry.Size.Y*.5f;
         var spacing=(primary.Layout.Size.X+support.Size.X)*.5f;
         // Both hands must have room on the existing root grip, not on a
         // synthetic extension or another weapon part.
         if(!float.IsFinite(half)||half<spacing+support.Size.X*.5f)yield break;
-        var q=root.Transform.Orientation();
-        var axis=Vector3.Transform(Vector3.UnitY,new Quaternion(-q.X,q.Y,-q.Z,q.W));
+        var axis=Vector3.Transform(Vector3.UnitY,geometry.Orientation);
         var anchor=PalmAnchor(primary.Layout);
         foreach(var sign in new[]{-1f,1f})
             yield return Vector3.Transform(anchor+axis*(spacing*sign),primary.JointTransform);
