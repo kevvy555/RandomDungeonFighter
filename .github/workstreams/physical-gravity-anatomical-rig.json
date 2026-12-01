@@ -70,14 +70,15 @@
       "id": "S05",
       "issue": 85,
       "title": "Introduce anatomy-aware collision and world scale",
-      "status": "envelope-query-integration-pending-validation",
+      "status": "envelope-queries-managed-passed-production-migration-pending",
       "notes": "Added shape-aware dynamic query, rotated door clearance, corpse and actor overlap, pathfinding and gravity overloads. Existing radius movement unchanged; live push, spawn, stairs/connector/doors, persistent scale and camera/weapon calibration remain pending.",
       "validation": {
-        "sha": "c8fc0cf67d0c82149fcea870f87e4f82d32b66c5",
-        "run": 46626513523,
-        "core": 737,
+        "sha": "2bb5e1e6478595e4647fdb42b353a9825dce9552",
+        "run": 46654770273,
+        "core": 752,
         "dal": 9,
-        "godot": 129
+        "godot": 129,
+        "nativeRun": 46654770346
       }
     },
     {
@@ -197,7 +198,8 @@
       "id": "S14",
       "issue": 94,
       "title": "Native 3D weapon swings and grip IK",
-      "status": "planned"
+      "status": "native-action-pose-integration-pending-validation",
+      "notes": "Native shoulder/elbow/wrist/finger swing on recorded grip participants, same timeline and aim, no limb translation. Existing combat and mining ray targeting, scale, two-hand grip IK and native contact alignment pending."
     },
     {
       "id": "S15",

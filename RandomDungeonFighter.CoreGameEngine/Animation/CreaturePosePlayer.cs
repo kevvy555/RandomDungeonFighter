@@ -10,9 +10,16 @@ public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTile
 {
     public Vector2? LocalTravel {get;init;}
     public bool Running {get;init;}
+    public Vector3? LocalAim {get;init;}
+    public float? SwingImpactFraction {get;init;}
 }
 
-public sealed record PhysicalActionPose(float Progress,EquippedGripAssessment? Grip);
+public sealed record PhysicalActionPose(float Progress,EquippedGripAssessment? Grip)
+{
+    public Vector3? Direction {get;init;}
+    public float? ImpactFraction {get;init;}
+    public RandomDungeonFighter.CoreGameEngine.Items.Common.EntityId? WeaponId {get;init;}
+}
 
 /// <summary>Shared playback of canonical clips. Clip events are not gameplay commands.</summary>
 public sealed class CreaturePosePlayer
@@ -89,21 +96,24 @@ public sealed class CreaturePosePlayer
         return pose;
     }
 
-    /// <summary>Native locomotion for the physical host. Existing action tracks
-    /// retain their legacy sample until their dedicated migration stories.</summary>
+    /// <summary>Native locomotion and swing rotations for the physical host.
+    /// Kick and nod retain their existing legacy samples until migrated.</summary>
     public NativeCreaturePose? SampleNativeLocomotion(CreatureMotionFrame frame,EquippedGripAssessment? grip)
     {
         var native=_nativeGait.Step(frame);
-        if(!frame.Grounded||frame.JumpProgress.HasValue)return null;
-        GroundContact=_nativeGait.GroundContact;
-        if(frame.SwingProgress.HasValue&&grip is not null)
+        var grounded=frame.Grounded&&!frame.JumpProgress.HasValue;
+        if(!grounded)
         {
-            var hands=_parts.Where(p=>p.Part.PartType==BodyPartType.Hand&&grip.ParticipatingHandIds.Contains(p.Part.ComponentId))
-                .Select(p=>p.PoseIndex).ToHashSet();
-            foreach(var p in _parts.Where(p=>hands.Contains(p.PoseIndex)&&
-                p.Part.PartType is BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger))
-                native.Remove(p.Part.PartType,p.PoseIndex);
+            if(frame.SwingProgress is not { } airborneSwing||grip is null)return null;
+            // Retain legacy airborne legs until S15; native arms still obey
+            // the actual action timeline and rigid attachment contract.
+            native=new NativeCreaturePose();
+            NativeSwingPose.Apply(native,_parts,grip,airborneSwing,frame.LocalAim,frame.SwingImpactFraction);
+            return native;
         }
+        GroundContact=_nativeGait.GroundContact;
+        if(frame.SwingProgress is { } swing&&grip is not null)
+            NativeSwingPose.Apply(native,_parts,grip,swing,frame.LocalAim,frame.SwingImpactFraction);
         if(frame.KickSide is { } side&&frame.KickProgress.HasValue)
         {
             foreach(var p in _parts.Where(p=>p.PoseIndex==side&&

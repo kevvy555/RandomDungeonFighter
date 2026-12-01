@@ -79,6 +79,9 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
             frame=frame with {SpeedTilesPerSecond=(float)(Math.Sqrt(d.X*d.X+d.Y*d.Y)/frame.Seconds),LocalTravel=new Vector2(right,forward)};
         }
         entry.Previous=position;
+        if(action is not null)
+            frame=frame with {SwingProgress=action.Progress,LocalAim=action.Direction is { } aim&&rigFrame is { } basis?basis.ToRig(aim):null,
+                SwingImpactFraction=action.ImpactFraction};
         var grip=action is not null?action.Grip:frame.SwingProgress.HasValue?_grips.AssessEquipped(creature,resolveItem):null;
         var pose=creature.IsDead?null:entry.Player.Step(frame,grip);
         var native=creature.IsDead?null:entry.Player.SampleNativeLocomotion(frame,grip);
