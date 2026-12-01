@@ -46,6 +46,7 @@ public readonly record struct AnatomicalCollisionEnvelope(float Radius,float Hal
         var first=ConservativeHalfExtents(fromUp);
         var last=ConservativeHalfExtents(toUp);
         var a=Vector3.Normalize(fromUp);var b=Vector3.Normalize(toUp);
+        if(a==b)return first;
         var dot=Math.Clamp(Vector3.Dot(a,b),-1f,1f);
         var tangent=b-a*dot;
         var sine=tangent.Length();

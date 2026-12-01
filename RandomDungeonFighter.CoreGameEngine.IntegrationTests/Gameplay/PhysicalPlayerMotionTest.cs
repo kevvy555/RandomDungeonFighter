@@ -1,3 +1,4 @@
+using System.Numerics;
 using NUnit.Framework;
 using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
@@ -577,5 +578,74 @@ public sealed class PhysicalPlayerMotionTest
             new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),
             getBodyState:id=>id==region.Id?body:null);
         return (motion,body,region,player);
+    }
+
+    [Test]
+    public void CandidateAnatomicalPlayerFallsAndClimbsAcrossPolarMouthWithCorrectUp()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,sphere.BoundingBox,42,shape:sphere);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=size};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
+        var body=new CelestialBodyState();
+        body.SetShaft(0,0,15);body.SetShaft(0,0,14);body.SetRoom(0,0,13);
+        var queries=new WorldVolumeQueries(size,a=>spatial.CreateVolume(a,id=>body));
+        var start=VoxelAddress.FromAbsolute(0,0,16,size).Center;
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var envelope=new AnatomicalCollisionEnvelope(.15f,.45f);
+        var restored=new PhysicalMovementSnapshot(start,PhysicalMovementContext.Surface,region.Id,0,0,0,0,0);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),restored,
+            getBodyState:id=>body,anatomy:envelope);
+        var terrain=new TerrainMotionSolver(queries);
+        Assert.That(motion.Clearance.Up.Z,Is.GreaterThan(.99f));
+        for(var i=0;i<180;i++)
+        {
+            motion.ApplyGroundGravity(1f/60);
+            Assert.That(motion.Clearance.CanOccupy(terrain,motion.Position),Is.True);
+        }
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+        Assert.That(motion.Clearance.Up,Is.EqualTo(Vector3.UnitZ));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,size).ToAbsolute(size),Is.EqualTo((0L,0L,13L)));
+        Assert.That(motion.Position.Local.Z,Is.EqualTo(5.45f).Within(.026));
+        Assert.That(motion.IsSupported,Is.True);
+        for(var i=0;i<50&&motion.Context==PhysicalMovementContext.Underground;i++)
+        {
+            motion.AdjustVertical(.1);
+            Assert.That(motion.Clearance.CanOccupy(terrain,motion.Position),Is.True);
+        }
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
+        Assert.That(motion.Clearance.Up.Z,Is.GreaterThan(.99f));
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+    }
+
+    [Test]
+    public void CandidateSurfaceWalkingUpdatesRadialOrientationAtAcceptedPosition()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,sphere.BoundingBox,42,shape:sphere);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=size};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
+        var body=new CelestialBodyState();
+        var queries=new WorldVolumeQueries(size,a=>spatial.CreateVolume(a,id=>body));
+        var start=new SpatialCoordinate(2,0,0,2,.5f,.5f);
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var envelope=new AnatomicalCollisionEnvelope(.15f,.45f);
+        var restored=new PhysicalMovementSnapshot(start,PhysicalMovementContext.Surface,region.Id,0,0,0,0,0);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),restored,
+            getBodyState:id=>body,anatomy:envelope);
+        var before=motion.Clearance.Up;
+        motion.MoveGround(InputState.None with{StrafeRight=true},0,1);
+        Assert.That(motion.Position,Is.Not.EqualTo(start));
+        Assert.That(motion.Clearance.Up,Is.Not.EqualTo(before));
+        var radial=Vector3.Normalize(PhysicalSight.Difference(motion.Position,
+            new SpatialCoordinate(0,0,0,0,0,0),size));
+        Assert.That(Vector3.Distance(radial,motion.Clearance.Up),Is.LessThan(.00001f));
+        Assert.That(motion.Clearance.CanOccupy(new TerrainMotionSolver(queries),motion.Position),Is.True);
     }
 }

@@ -75,8 +75,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         =>MovePlayer(start,displacement,new PhysicalClearanceShape(radius),strength,stopAfter);
 
     public SpatialCoordinate MovePlayer(SpatialCoordinate start,Vector3 displacement,PhysicalClearanceShape shape,double strength,
-        Func<SpatialCoordinate,bool>? stopAfter=null)
-        =>Move(start,displacement,shape,strength,stopAfter,null,null,default);
+        Func<SpatialCoordinate,bool>? stopAfter=null,Func<SpatialCoordinate,SpatialCoordinate,bool,bool>? acceptStep=null)
+        =>Move(start,displacement,shape,strength,stopAfter,null,null,default,acceptStep);
 
     public SpatialCoordinate MoveMonster(MonsterInstance actor,Vector3 displacement,SpatialCoordinate player,float playerRadius)
         =>MoveMonster(actor,displacement,player,new PhysicalClearanceShape(playerRadius));
@@ -137,7 +137,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     }
 
     private SpatialCoordinate Move(SpatialCoordinate start,Vector3 displacement,PhysicalClearanceShape shape,double strength,
-        Func<SpatialCoordinate,bool>? stopAfter,MonsterInstance? moving,SpatialCoordinate? fixedPlayer,PhysicalClearanceShape playerShape)
+        Func<SpatialCoordinate,bool>? stopAfter,MonsterInstance? moving,SpatialCoordinate? fixedPlayer,PhysicalClearanceShape playerShape,
+        Func<SpatialCoordinate,SpatialCoordinate,bool,bool>? acceptStep=null)
     {
         var length = displacement.Length();
         if (!float.IsFinite(length) || length > 2000 || !double.IsFinite(strength)) throw new ArgumentOutOfRangeException(nameof(displacement));
@@ -154,14 +155,15 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             var step = delta * CorpseSpeed(current, shape);
             var candidate = shape.Sweep(terrain,current,step);
             if (candidate == current) break;
-            if (!TryPush(current, candidate, shape, strength, moving,fixedPlayer,playerShape,out var accepted))
+            if (!TryPush(current, candidate, shape, strength, moving,fixedPlayer,playerShape,out var accepted,acceptStep:acceptStep))
             {
                 // Try each horizontal axis independently rather than passing through a blocked actor.
                 candidate = shape.Sweep(terrain,current,new Vector3(step.X, 0, 0));
-                if (!TryPush(current, candidate, shape, strength, moving,fixedPlayer,playerShape,out accepted)) accepted = current;
+                if (!TryPush(current, candidate, shape, strength, moving,fixedPlayer,playerShape,out accepted,acceptStep:acceptStep)) accepted = current;
                 current = accepted;
+                if(acceptStep is not null&&stopAfter?.Invoke(current)==true)break;
                 candidate = shape.Sweep(terrain,current,new Vector3(0, step.Y, 0));
-                if (!TryPush(current, candidate, shape, strength, moving,fixedPlayer,playerShape,out accepted)) accepted = current;
+                if (!TryPush(current, candidate, shape, strength, moving,fixedPlayer,playerShape,out accepted,acceptStep:acceptStep)) accepted = current;
             }
             current = accepted;
             if (current == before || stopAfter?.Invoke(current) == true) break;
@@ -170,11 +172,16 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     }
 
     private bool TryPush(SpatialCoordinate start,SpatialCoordinate candidate,PhysicalClearanceShape shape,double strength,
-        MonsterInstance? moving,SpatialCoordinate? fixedPlayer,PhysicalClearanceShape playerShape,out SpatialCoordinate accepted,bool recover=false)
+        MonsterInstance? moving,SpatialCoordinate? fixedPlayer,PhysicalClearanceShape playerShape,out SpatialCoordinate accepted,bool recover=false,
+        Func<SpatialCoordinate,SpatialCoordinate,bool,bool>? acceptStep=null)
     {
         accepted = start;
         var state = body();
-        if (state is null) { accepted = candidate; return true; }
+        if (state is null)
+        {
+            if(acceptStep is not null&&!acceptStep(start,candidate,false))return false;
+            accepted = candidate; return true;
+        }
         if ((!recover&&candidate == start) || !PhysicalCorpseStacks.AllowsMotion(state,start,candidate,shape.HalfExtents,Size)||FixedPlayerBlocked(candidate,shape)) return false;
         bool FixedPlayerBlocked(SpatialCoordinate p,PhysicalClearanceShape s)=>fixedPlayer is { } fp&&Overlaps(p,s,fp,playerShape);
         var staged = new Dictionary<MonsterInstance, SpatialCoordinate>();
@@ -229,6 +236,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         }
         if(moving is not null&&(HasGroundSupport(start,shape)&&!HasGroundSupport(player,shape)||
             fixedPlayer is { } fixedPosition&&SweptConflict(start,player,shape,fixedPosition,fixedPosition,playerShape)))return false;
+        // Validate any final change of frame before publishing staged pushes.
+        if(acceptStep is not null&&!acceptStep(start,player,staged.Count>0))return false;
         foreach (var (actor, position) in staged)
         {
             var previous = actor.Position.Segment;
