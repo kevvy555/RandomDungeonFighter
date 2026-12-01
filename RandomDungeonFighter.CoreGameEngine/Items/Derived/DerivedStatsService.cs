@@ -146,7 +146,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                     reachPixels += p.Height;
             }
             var weaponReachTiles = physicalCatalogue
-                ? PhysicalItemMeasurements.Reach(item,defs) + (wielder is CreatureEntity creature
+                ? PhysicalItemMeasurements.Reach(item,defs) + (wielder is CreatureEntity creature && creature.CollisionRadius>0
                     ? Math.Clamp(creature.CollisionRadius,.01f,.49f) : .35f)
                 : reachPixels / 50.0;
 
