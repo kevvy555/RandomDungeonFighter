@@ -22,10 +22,10 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
     public PhysicalRenderState RenderState {get;set;}=new();
 
     public void Refresh(PhysicalPlayerView player, CreatureEntity? character, RenderCoordinateMapper mapper,
-        CelestialBodyVisual? body, CreatureMotionFrame frame, WorldVolumeQueries queries, (long Segment,int Local)? upperLayer=null)
+        CelestialBodyVisual? body, CreatureMotionFrame frame, WorldVolumeQueries queries, (long Segment,int Local)? upperLayer=null,bool showPlayer=true)
     {
         var visible = new HashSet<EntityId>();
-        if (character is not null)
+        if (character is not null && showPlayer)
         {
             var point = mapper.ToRender(player.Position);
             var up = Vector3.Up;
