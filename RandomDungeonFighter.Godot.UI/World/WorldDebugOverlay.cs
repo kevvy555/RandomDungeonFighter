@@ -15,7 +15,7 @@ public sealed class WorldDebugOverlay
     public PanelContainer Root {get;}=new()
     {
         Name="WorldDiagnostics",MouseFilter=Control.MouseFilterEnum.Stop,
-        Position=new Vector2(16,16),Visible=false,CustomMinimumSize=new Vector2(420,0)
+        Visible=false,CustomMinimumSize=new Vector2(420,0),GrowHorizontal=Control.GrowDirection.Begin
     };
     private readonly Label _status=GameControls.Text("",14),_slice=GameControls.Text("",14),_joint=GameControls.Text("",14);
     private readonly TextEdit _log=new(){Editable=false,CustomMinimumSize=new Vector2(400,170),WrapMode=TextEdit.LineWrappingMode.Boundary};
@@ -34,6 +34,8 @@ public sealed class WorldDebugOverlay
 
     public WorldDebugOverlay(Action close,Control? inspector=null,WalkTuning? tuning=null)
     {
+        Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        Root.OffsetLeft=-436;Root.OffsetRight=-16;Root.OffsetTop=16;Root.OffsetBottom=16;
         var outer=GameControls.Stack(4);Root.AddChild(outer);outer.AddChild(GameControls.ActionButton("Close diagnostics",close));
         outer.AddChild(_tabs);_tabs.CustomMinimumSize=new Vector2(420,540);
         var layout=GameControls.Stack(4);var scroll=GameControls.Scroll(layout);scroll.Name="Live world";_tabs.AddChild(scroll);
