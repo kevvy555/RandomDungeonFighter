@@ -62,7 +62,7 @@ public sealed class GroundGravity
             Reset();
             return StepDown(solver,result,radius,up,Math.Max(0,seconds-time));
         }
-        _speed=Math.Min(0,-initial+Acceleration*ascent);
+        _speed=ascent>=initial/Acceleration?0:Math.Min(0,-initial+Acceleration*ascent);
         return seconds>ascent?StepDown(solver,result,radius,up,seconds-ascent):result;
     }
 

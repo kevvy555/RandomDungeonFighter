@@ -553,7 +553,7 @@ public sealed class GameSessionController
             _physicalJumpHeight+=motion.AdvanceJumpGravity(step);
             var heading=motion.Context==PhysicalMovementContext.Underground?_physicalJumpFacing:FacingAngle;
             var before=motion.Position;
-            motion.MoveGround(_jumpSurfaceInput,heading,_physicalJumpSpeed*step);
+            motion.MoveGround(_jumpSurfaceInput,heading,_physicalJumpSpeed*step,false);
             var (x,y,z)=SpatialCoordinateMath.RelativeTo(motion.Position,before,Session.Config.SegmentSizeTiles);
             EffectiveSpeedTilesPerSecond=(float)(Math.Sqrt(x*x+y*y+z*z)/step);
             // Preserve stamina cost per intended horizontal distance rather

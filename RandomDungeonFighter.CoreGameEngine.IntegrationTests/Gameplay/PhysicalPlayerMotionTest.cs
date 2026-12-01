@@ -126,6 +126,63 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     [Test]
+    public void WalkingOffLedgeFallsWithoutVerticalInput()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(1,1,7);
+        body.SetRoom(2,1,7);body.SetRoom(2,1,6);body.SetRoom(2,1,5);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.ApplyGroundGravity(1);
+        Assert.That(motion.IsSupported,Is.True);
+        motion.MoveGround(InputState.None with {StrafeRight=true},0,1);
+        Assert.That(motion.IsSupported,Is.False);
+        for(var i=0;i<120;i++)motion.ApplyGroundGravity(1f/60);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((2L,1L,5L)));
+        Assert.That(motion.IsSupported,Is.True);
+    }
+
+    [Test]
+    public void RemovingTheSolidFloorDropsTheStationaryActor()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(1,1,7);body.SetRoom(1,1,5);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.ApplyGroundGravity(1);
+        Assert.That(motion.IsSupported,Is.True);
+        // Equivalent authoritative voxel change to excavating the block.
+        body.SetRoom(1,1,6);
+        Assert.That(motion.IsSupported,Is.False);
+        for(var i=0;i<120;i++)motion.ApplyGroundGravity(1f/60);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((1L,1L,5L)));
+        Assert.That(motion.IsSupported,Is.True);
+    }
+
+    [Test]
+    public void PassiveSurfaceGravityEntersStraightShaftAndSettlesUnderground()
+    {
+        const int size=8;
+        var shape=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,shape.BoundingBox,42,shape:shape);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=size};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
+        var body=new CelestialBodyState();
+        body.SetShaft(0,0,15);body.SetShaft(0,0,14);body.SetShaft(0,0,13);body.SetRoom(0,0,12);
+        var queries=new WorldVolumeQueries(size,a=>spatial.CreateVolume(a,id=>body));
+        var start=VoxelAddress.FromAbsolute(0,0,16,size).Center;
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var restored=new PhysicalMovementSnapshot(start,PhysicalMovementContext.Surface,region.Id,0,0,0,0,0);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),restored,getBodyState:id=>body);
+        for(var i=0;i<240;i++)motion.ApplyGroundGravity(1f/60);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+        Assert.That(motion.BodyId,Is.EqualTo(region.Id));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,size).ToAbsolute(size),Is.EqualTo((0L,0L,12L)));
+        Assert.That(motion.IsSupported,Is.True);
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+    }
+
+    [Test]
     public void ClimbingStopsAtSolidCapWithoutChangingWorldContext()
     {
         var body=new CelestialBodyState();

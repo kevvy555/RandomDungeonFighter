@@ -187,6 +187,11 @@ public sealed class PhysicalPlayerMotion
     }
 
     public void MoveGround(InputState input,float facing,float distance)
+        =>MoveGround(input,facing,distance,true);
+
+    // Airborne jump movement cannot borrow a stair/connector's deliberate
+    // vertical alignment or reset the independently integrated velocity.
+    public void MoveGround(InputState input,float facing,float distance,bool allowConnectorAssist)
     {
         _activeStairTraversal=false;
         if(Context==PhysicalMovementContext.Space)throw new InvalidOperationException("Player is in space.");
@@ -206,7 +211,7 @@ public sealed class PhysicalPlayerMotion
         UpdateGroundContext();
         if(Context!=PhysicalMovementContext.Underground||BodyId is not { } id||
            _getBodyState?.Invoke(id) is not { } body){ReleaseDoorPush();return;}
-        _activeStairTraversal=Position!=start&&_stairs.IsBridgeTraversal(Position,direction,body);
+        _activeStairTraversal=allowConnectorAssist&&Position!=start&&_stairs.IsBridgeTraversal(Position,direction,body);
         var (x,y,z)=SpatialCoordinateMath.RelativeTo(Position,start,Size);
         var remaining=distance-(float)Math.Sqrt(x*x+y*y+z*z);
         if(remaining<=.0001f){ReleaseDoorPush();return;}
@@ -221,6 +226,7 @@ public sealed class PhysicalPlayerMotion
             UpdateGroundContext();
             return;
         }
+        if(!allowConnectorAssist)return;
         var aligned=_connectorTurns.AlignForTurn(Position,new Vector3(direction.X,direction.Y,0),remaining,Radius);
         if(aligned!=Position)
         {
