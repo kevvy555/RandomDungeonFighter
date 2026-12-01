@@ -20,5 +20,14 @@
              Link="Sounds/%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/**/*.png"
+             Link="Textures/Dungeon/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/*.png"
+             Link="Textures/Tiles/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/**/*.png"
+             Link="Textures/Creatures/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
