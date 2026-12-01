@@ -51,4 +51,20 @@ public sealed class WorldCameraPoseTest
         Assert.That(WorldCameraPose.UndergroundAim(camera,Vector3.Up,player,Vector3.Back),Is.EqualTo(Vector3.Back));
         Assert.That(WorldCameraPose.UndergroundAim(camera,(player-camera).Normalized(),player,Vector3.Back),Is.EqualTo(Vector3.Back));
     }
+    [Test]
+    public void FirstPersonLooksFromActorWhileThirdPersonOrbitsAtSamePitch()
+    {
+        var position=new SpatialCoordinate(1,2,3,4,5,6);
+        var mapper=new RenderCoordinateMapper(position,8);
+        var player=new PhysicalPlayerView(position,PhysicalMovementContext.Underground,0,(0,0,0));
+        var first=WorldCameraPose.Resolve(player,mapper,null,true,.3f);
+        Assert.That(first.Position,Is.EqualTo(Vector3.Zero));
+        Assert.That(first.Target.Y,Is.EqualTo(MathF.Sin(.3f)).Within(.0001f));
+        Assert.That(first.Target.Z,Is.EqualTo(MathF.Cos(.3f)).Within(.0001f));
+        var third=WorldCameraPose.Resolve(player,mapper,null,false,.3f);
+        Assert.That(third.Target,Is.EqualTo(Vector3.Zero));
+        Assert.That(third.Position.Y,Is.GreaterThan(0));
+        Assert.That(third.Position.Z,Is.LessThan(-1.8f));
+        Assert.That(WorldCameraPose.LookDirection(0,-.3f).Y,Is.LessThan(0));
+    }
 }
