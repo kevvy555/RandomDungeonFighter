@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -19,11 +20,13 @@ public sealed class ContainerService
     private readonly ItemStorageService _itemStorage;
 
     private readonly Func<DefinitionId,double>? _density;
+    private readonly IDefinitionStore? _definitions;
 
-    public ContainerService(ItemStorageService itemStorage, Func<DefinitionId,double>? density = null)
+    public ContainerService(ItemStorageService itemStorage, Func<DefinitionId,double>? density = null, IDefinitionStore? definitions = null)
     {
         _itemStorage = itemStorage ?? throw new ArgumentNullException(nameof(itemStorage));
         _density = density;
+        _definitions = definitions;
     }
 
     /// <summary>
@@ -261,6 +264,12 @@ public sealed class ContainerService
             // PhysicalBase.Volume is in m³; convert to litres (1 m³ = 1000 L)
             if(!double.IsFinite(part.Volume)||part.Width<0||part.Height<0||part.Depth<0)
                 return (double.NaN,double.NaN);
+            if(_definitions is not null && PhysicalItemMeasurements.TryGetScale(part,_definitions,out var scale))
+            {
+                totalVolume += PhysicalItemMeasurements.Volume(part,scale)*1000;
+                totalWeight += PhysicalItemMeasurements.Mass(part,scale,_definitions.GetMaterial(part.MaterialId));
+                continue;
+            }
             totalVolume += part.Volume * 1000.0;
             totalWeight += part.HasDensityResolver || _density is null ? part.Mass : part.Volume * _density(part.MaterialId);
         }
