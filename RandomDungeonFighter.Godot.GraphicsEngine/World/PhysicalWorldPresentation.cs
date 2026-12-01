@@ -140,7 +140,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         }
         _entries.Update(player,mapper);
         _doors.Update(player.Position,mapper,upperLayer);
-        _creatures.Refresh(player, character, mapper, nearest, frame, _queries);
+        _creatures.Refresh(player, character, mapper, nearest, frame, _queries,upperLayer);
         var activeState=player.BodyId is { } activeBody?_session.GetDigState(activeBody):null;
         _drops.Refresh(activeState,player.Position,mapper,upperLayer);
         _blood.Refresh(activeState,player.Position,mapper,_queries,RenderState.Blood,RenderState.ShowFloor,upperLayer);
