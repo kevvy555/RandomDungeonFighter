@@ -70,8 +70,8 @@
       "id": "S05",
       "issue": 85,
       "title": "Introduce anatomy-aware collision and world scale",
-      "status": "prototype-implemented-production-migration-pending",
-      "notes": "Candidate 3m/tile calibrated against 2.75m max seeded height and one-voxel clearances. Independent height/radius and oriented conservative terrain envelope share existing sweep; intentionally not enabled for live movement until dynamic and persistence contracts migrated.",
+      "status": "envelope-query-integration-pending-validation",
+      "notes": "Added shape-aware dynamic query, rotated door clearance, corpse and actor overlap, pathfinding and gravity overloads. Existing radius movement unchanged; live push, spawn, stairs/connector/doors, persistent scale and camera/weapon calibration remain pending.",
       "validation": {
         "sha": "c8fc0cf67d0c82149fcea870f87e4f82d32b66c5",
         "run": 46626513523,
@@ -154,11 +154,15 @@
       "id": "S11",
       "issue": 91,
       "title": "POC native Godot Skeleton3D versus joint Node3D hierarchy",
-      "status": "extended-runtime-retry-pending",
-      "notes": "Extended comparison failed on synchronous attachment read; corrected to await actual deferred engine update, preserve strict assertions and separate submission/frame timing. Native rerun pending.",
+      "status": "adapter-decision-recorded-runtime-passed",
+      "notes": "Retain current Node3D adapter for modular rigid limbs. Actual attachment and grip-marker transform parity, six species, severance, 32 actor comparison passed. Submission 2.752ms vs 3.542ms, frame wall similar; not full rendering benchmark. Actual gameplay visuals/export remain S17/S18.",
       "validation": {
-        "sha": "ee13453e692da6409c49e8c79fabbfb012eb7a3b",
-        "run": 46628279768
+        "sha": "556e0526ab6a0f8baa9248fa62811873178b2191",
+        "run": 46636694269,
+        "managedRun": 46636694347,
+        "core": 750,
+        "dal": 9,
+        "godot": 129
       }
     },
     {

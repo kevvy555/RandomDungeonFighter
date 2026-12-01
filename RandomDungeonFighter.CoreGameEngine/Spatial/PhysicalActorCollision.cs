@@ -24,6 +24,34 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             IsCorpseStackBlocked(state, position, radius);
     }
 
+    /// <summary>Read-only envelope query for the coordinated collision migration.
+    /// The caller supplies the other actor's stable, posture-aware half extents.
+    /// Push resolution still uses the existing radius contract until migrated.</summary>
+    public bool IsEnvelopeBlocked(SpatialCoordinate position,Vector3 halfExtents,
+        Func<MonsterInstance,Vector3> otherHalfExtents,MonsterInstance? ignore=null)
+    {
+        ValidateHalfExtents(halfExtents);
+        ArgumentNullException.ThrowIfNull(otherHalfExtents);
+        var state=body();
+        if(state is null)return false;
+        foreach(var actor in state.Monsters)
+        {
+            if(actor==ignore||!Living(actor))continue;
+            var other=otherHalfExtents(actor);
+            ValidateHalfExtents(other);
+            var delta=Vector3.Abs(Difference(position,actor.Position));
+            var sum=halfExtents+other;
+            if(delta.X<sum.X-1e-7f&&delta.Y<sum.Y-1e-7f&&delta.Z<sum.Z-1e-7f)return true;
+        }
+        return PhysicalCorpseStacks.BlocksVolume(state,position,halfExtents,Size);
+    }
+
+    private static void ValidateHalfExtents(Vector3 half)
+    {
+        if(!float.IsFinite(half.LengthSquared())||half.X<=0||half.Y<=0||half.Z<=0)
+            throw new ArgumentOutOfRangeException(nameof(half));
+    }
+
     public float CorpseSpeed(SpatialCoordinate position, float radius)
     {
         var state = body();

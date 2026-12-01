@@ -29,30 +29,50 @@ public sealed class GroundGravity
     public void Reset()=>_speed=0;
     public void LaunchJump()=>_speed=-JumpLaunchSpeed;
 
+    private readonly record struct Shape(float Radius,AnatomicalCollisionEnvelope? Envelope=null)
+    {
+        public bool CanOccupy(TerrainMotionSolver solver,SpatialCoordinate center,Vector3 up)=>Envelope is { } e
+            ?solver.CanOccupy(center,e,up):solver.CanOccupy(center,Radius);
+        public SpatialCoordinate Sweep(TerrainMotionSolver solver,SpatialCoordinate center,Vector3 delta,Vector3 up)=>Envelope is { } e
+            ?solver.Sweep(center,delta,e,up,false):solver.Sweep(center,delta,Radius,false);
+    }
+
     public static bool HasSupport(TerrainMotionSolver solver,SpatialCoordinate center,float radius,Vector3 up)
+        =>HasSupport(solver,center,new Shape(radius),up);
+
+    public static bool HasSupport(TerrainMotionSolver solver,SpatialCoordinate center,AnatomicalCollisionEnvelope envelope,Vector3 up)
+        =>HasSupport(solver,center,new Shape(envelope.Radius,envelope),up);
+
+    private static bool HasSupport(TerrainMotionSolver solver,SpatialCoordinate center,Shape shape,Vector3 up)
     {
         up=Vector3.Normalize(up);
         var below=SpatialCoordinateMath.Translate(center,solver.SegmentSize,-up.X*.025,-up.Y*.025,-up.Z*.025);
-        return !solver.CanOccupy(below,radius);
+        return !shape.CanOccupy(solver,below,up);
     }
 
     public SpatialCoordinate Step(TerrainMotionSolver solver,SpatialCoordinate center,float radius,Vector3 up,float seconds)
+        =>Step(solver,center,new Shape(radius),up,seconds);
+
+    public SpatialCoordinate Step(TerrainMotionSolver solver,SpatialCoordinate center,AnatomicalCollisionEnvelope envelope,Vector3 up,float seconds)
+        =>Step(solver,center,new Shape(envelope.Radius,envelope),up,seconds);
+
+    private SpatialCoordinate Step(TerrainMotionSolver solver,SpatialCoordinate center,Shape shape,Vector3 up,float seconds)
     {
         if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
         if(!float.IsFinite(up.LengthSquared())||up.LengthSquared()<.0001f)throw new ArgumentOutOfRangeException(nameof(up));
         if(seconds==0)return center;
         up=Vector3.Normalize(up);
-        return _speed<0?StepUp(solver,center,radius,up,seconds):StepDown(solver,center,radius,up,seconds);
+        return _speed<0?StepUp(solver,center,shape,up,seconds):StepDown(solver,center,shape,up,seconds);
     }
 
-    private SpatialCoordinate StepUp(TerrainMotionSolver solver,SpatialCoordinate center,float radius,Vector3 up,float seconds)
+    private SpatialCoordinate StepUp(TerrainMotionSolver solver,SpatialCoordinate center,Shape shape,Vector3 up,float seconds)
     {
         var initial=-_speed;
         // Do not sweep a single net displacement across the apex: a ceiling
         // could be hit during ascent even if the final position is lower.
         var ascent=Math.Min(seconds,initial/Acceleration);
         var travel=initial*ascent-.5f*Acceleration*ascent*ascent;
-        var result=solver.Sweep(center,up*travel,radius,false);
+        var result=shape.Sweep(solver,center,up*travel,up);
         var actual=DistanceAlong(result,center,solver.SegmentSize,up);
         if(actual+.0001f<travel)
         {
@@ -60,20 +80,20 @@ public sealed class GroundGravity
             // the planned arc. Gravity applies during the remaining interval.
             var time=(initial-MathF.Sqrt(Math.Max(0,initial*initial-2*Acceleration*Math.Max(0,actual))))/Acceleration;
             Reset();
-            return StepDown(solver,result,radius,up,Math.Max(0,seconds-time));
+            return StepDown(solver,result,shape,up,Math.Max(0,seconds-time));
         }
         _speed=ascent>=initial/Acceleration?0:Math.Min(0,-initial+Acceleration*ascent);
-        return seconds>ascent?StepDown(solver,result,radius,up,seconds-ascent):result;
+        return seconds>ascent?StepDown(solver,result,shape,up,seconds-ascent):result;
     }
 
-    private SpatialCoordinate StepDown(TerrainMotionSolver solver,SpatialCoordinate center,float radius,Vector3 up,float seconds)
+    private SpatialCoordinate StepDown(TerrainMotionSolver solver,SpatialCoordinate center,Shape shape,Vector3 up,float seconds)
     {
         if(seconds<=0)return center;
-        if(HasSupport(solver,center,radius,up))
+        if(HasSupport(solver,center,shape,up))
         {
             Reset();
             var settle=Math.Min(.025f,.5f*Acceleration*seconds*seconds);
-            return solver.Sweep(center,-up*settle,radius,false);
+            return shape.Sweep(solver,center,-up*settle,up);
         }
         // Integrate acceleration only until terminal velocity, then integrate
         // the constant-speed remainder. This is independent of frame partition.
@@ -81,7 +101,7 @@ public sealed class GroundGravity
         var travel=_speed*accelerating+.5f*Acceleration*accelerating*accelerating+
             TerminalFallSpeed*(seconds-accelerating);
         _speed=Math.Min(TerminalFallSpeed,_speed+Acceleration*accelerating);
-        var result=solver.Sweep(center,-up*travel,radius,false);
+        var result=shape.Sweep(solver,center,-up*travel,up);
         if(DistanceAlong(result,center,solver.SegmentSize,-up)+.0001f<travel)Reset();
         return result;
     }

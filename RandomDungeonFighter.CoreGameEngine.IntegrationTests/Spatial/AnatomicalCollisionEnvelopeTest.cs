@@ -1,3 +1,9 @@
+using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Pathfinding;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 using System.Numerics;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Animation;
@@ -56,6 +62,54 @@ public sealed class AnatomicalCollisionEnvelopeTest
         Assert.That(radial.Local.Z,Is.EqualTo(.15f).Within(.001f));
         Assert.That(solver.CanOccupyAnatomyTerrain(standing,shape,Vector3.UnitZ),Is.True);
         Assert.That(solver.CanOccupyAnatomyTerrain(radial,shape,Vector3.UnitX),Is.True);
+    }
+
+    [Test]
+    public void AnatomicalNavigationAndGravityShareHeightAndLiveDoorClearance()
+    {
+        var body=new CelestialBodyState();
+        body.SetDug(1,1,1);body.SetDug(1,2,1);
+        var world=new WorldVolumeQueries(8,a=>new CelestialSegmentVolume(a,8,new SphereRegionShape(0,0,0,10),body));
+        var solver=new TerrainMotionSolver(world,isEnvelopeBlocked:(pos,half)=>
+            PhysicalDoorCollision.IsBlocked(body.Doors,pos,half,8));
+        var navigation=new PhysicalPathfinder(world,solver);
+        var shape=new AnatomicalCollisionEnvelope(.15f,.45f);
+        var from=VoxelAddress.FromAbsolute(1,1,1,8);var to=VoxelAddress.FromAbsolute(1,2,1,8);
+        Assert.That(navigation.TryGetWaypoint(from,shape,out var waypoint),Is.True);
+        Assert.That(waypoint.Local.Z,Is.EqualTo(1.4501f).Within(.0001));
+        Assert.That(navigation.FindPath(from,to,shape),Is.Not.Null);
+        var gravity=new GroundGravity();
+        var landed=gravity.Step(solver,from.Center,shape,Vector3.UnitZ,.3f);
+        Assert.That(landed.Local.Z,Is.EqualTo(1.45f).Within(.001));
+        Assert.That(GroundGravity.HasSupport(solver,landed,shape,Vector3.UnitZ),Is.True);
+        var door=new DoorInstance(EntityId.New()){Position=new SpatialCoordinate(1,1,1,0,0,0),
+            Width=1,FaceDirection=CardinalDirection.North,SwingDirection=DoorSwingDirection.Left};
+        body.Doors.AddDoor(door);
+        Assert.That(navigation.FindPath(from,to,shape),Is.Null);
+        door.State=DoorState.Destroyed;
+        Assert.That(navigation.FindPath(from,to,shape),Is.Not.Null);
+    }
+
+    [Test]
+    public void DoorAndActorCollisionRespectIndependentVerticalClearance()
+    {
+        var shape=new AnatomicalCollisionEnvelope(.15f,.45f);
+        var half=shape.ConservativeHalfExtents(Vector3.UnitZ);
+        var door=new PhysicalDoorPanel(new SpatialCoordinate(0,0,0,2,2,2),1,0,1);
+        var above=new SpatialCoordinate(0,0,0,2.5f,2,3.3f);
+        Assert.That(door.Overlaps(above,.15f,8),Is.False);
+        Assert.That(door.Overlaps(above,half,8),Is.True);
+        Assert.That(door.Overlaps(above,shape.ConservativeHalfExtents(Vector3.UnitX),8),Is.False);
+        var body=new CelestialBodyState();
+        var actor=new MonsterInstance{IsActive=true,State=MonsterState.Alive};
+        actor.SetPhysicalLocation(new SpatialCoordinate(0,0,0,2,2,2),0,0,8);
+        body.Monsters.Add(actor);
+        var world=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,SegmentTileKind.Open));
+        var actors=new PhysicalActorCollision(new TerrainMotionSolver(world),()=>body);
+        var mover=new SpatialCoordinate(0,0,0,2,2,2.7f);
+        Assert.That(actors.IsEnvelopeBlocked(mover,half,_=>half),Is.True);
+        Assert.That(actors.IsEnvelopeBlocked(mover,new Vector3(.15f),_=>new Vector3(.15f)),Is.False);
+        Assert.That(actors.IsEnvelopeBlocked(mover,half,_=>half,actor),Is.False);
     }
 
     [Test]

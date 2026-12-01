@@ -4,7 +4,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 /// <summary>Conservative swept terrain clearance for a centered physical collision volume.
 /// Dynamic entities and door panels are deliberately separate collision layers.</summary>
-public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCoordinate,float,bool>? isDynamicBlocked = null)
+public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCoordinate,float,bool>? isDynamicBlocked = null,
+    Func<SpatialCoordinate,Vector3,bool>? isEnvelopeBlocked = null)
 {
     private readonly record struct Clearance(Vector3 HalfExtents,float StepRadius,bool Anatomy);
     public int SegmentSize => world.SegmentSize;
@@ -15,12 +16,19 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
     public SpatialCoordinate Sweep(SpatialCoordinate start,Vector3 displacement,float radius,bool slide=true)
         =>Sweep(start,displacement,Legacy(radius),slide);
 
-    // Prototype deliberately rejects use with the current radius-only dynamic
-    // callback: silently skipping doors and actors would create a second rule.
+    // The envelope-aware callback must be supplied wherever dynamic obstacles
+    // exist. A legacy-only callback cannot silently receive a truncated shape.
     public bool CanOccupyAnatomyTerrain(SpatialCoordinate center,AnatomicalCollisionEnvelope envelope,Vector3 up)
         =>CanOccupy(center,Anatomy(envelope,up));
 
     public SpatialCoordinate SweepAnatomyTerrain(SpatialCoordinate start,Vector3 displacement,
+        AnatomicalCollisionEnvelope envelope,Vector3 up,bool slide=true)
+        =>Sweep(start,displacement,Anatomy(envelope,up),slide);
+
+    public bool CanOccupy(SpatialCoordinate center,AnatomicalCollisionEnvelope envelope,Vector3 up)
+        =>CanOccupy(center,Anatomy(envelope,up));
+
+    public SpatialCoordinate Sweep(SpatialCoordinate start,Vector3 displacement,
         AnatomicalCollisionEnvelope envelope,Vector3 up,bool slide=true)
         =>Sweep(start,displacement,Anatomy(envelope,up),slide);
 
@@ -32,8 +40,8 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
 
     private Clearance Anatomy(AnatomicalCollisionEnvelope envelope,Vector3 up)
     {
-        if(isDynamicBlocked is not null)
-            throw new InvalidOperationException("Anatomical terrain prototype requires an envelope-aware dynamic collision contract before use.");
+        if(isDynamicBlocked is not null&&isEnvelopeBlocked is null)
+            throw new InvalidOperationException("Anatomical clearance requires an envelope-aware dynamic collision contract.");
         return new(envelope.ConservativeHalfExtents(up),envelope.Radius,true);
     }
 
@@ -42,6 +50,7 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
         var half=shape.HalfExtents;
         var minimum=SpatialCoordinateMath.Translate(center,SegmentSize,-half.X,-half.Y,-half.Z);
         return world.HasClearance(minimum,2d*half.X,2d*half.Y,2d*half.Z) &&
+            !(isEnvelopeBlocked?.Invoke(center,half)??false) &&
             (shape.Anatomy||!(isDynamicBlocked?.Invoke(center,shape.StepRadius)??false));
     }
 

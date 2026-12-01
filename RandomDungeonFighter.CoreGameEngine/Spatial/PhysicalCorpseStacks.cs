@@ -19,15 +19,22 @@ public static class PhysicalCorpseStacks
     /// Test the mover's terrain-clearance box, including neighboring cells.</summary>
     public static bool BlocksVolume(CelestialBodyState body,SpatialCoordinate center,float radius,int size)
     {
+        return BlocksVolume(body,center,new Vector3(radius),size);
+    }
+
+    public static bool BlocksVolume(CelestialBodyState body,SpatialCoordinate center,Vector3 halfExtents,int size)
+    {
+        if(!float.IsFinite(halfExtents.LengthSquared())||halfExtents.X<=0||halfExtents.Y<=0||halfExtents.Z<=0)
+            throw new ArgumentOutOfRangeException(nameof(halfExtents));
         if(body.DeadMonsters.Count<2)return false;
         var nearby=new HashSet<VoxelAddress>();
-        var extent=.5+radius;
+        var extent=new Vector3(.5f)+halfExtents;
         foreach(var corpse in body.DeadMonsters)
         {
             if(!IsPresent(corpse))continue;
             var cell=VoxelAddress.FromPosition(corpse.Position,size);
             var (x,y,z)=SpatialCoordinateMath.RelativeTo(center,cell.Center,size);
-            if(Math.Abs(x)>=extent-1e-7||Math.Abs(y)>=extent-1e-7||Math.Abs(z)>=extent-1e-7)continue;
+            if(Math.Abs(x)>=extent.X-1e-7||Math.Abs(y)>=extent.Y-1e-7||Math.Abs(z)>=extent.Z-1e-7)continue;
             if(!nearby.Add(cell))return true;
         }
         return false;
