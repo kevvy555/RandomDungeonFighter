@@ -46,7 +46,7 @@ jobs:
         run: |
           $env:RDF_VALIDATION_STORE = Join-Path $env:RUNNER_TEMP ('rdf-editor-startup-' + [Guid]::NewGuid().ToString('N'))
           $log = Join-Path $env:RUNNER_TEMP 'godot-startup.log'
-          & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game --quit-after 1800 -- --validate-startup 2>&1 | Tee-Object $log
+          & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game --max-fps 60 --quit-after 1800 -- --validate-startup 2>&1 | Tee-Object $log
           if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'RDF_STARTUP_VALIDATION_PASS' -Quiet)) { throw 'Game startup validation failed' }
       - name: Install matching .NET Windows export templates
         shell: pwsh
@@ -73,7 +73,7 @@ jobs:
           $stderr = Join-Path $env:RUNNER_TEMP 'godot-export-stderr.log'
           $console = Get-ChildItem $output -Filter '*console.exe' | Select-Object -First 1
           $launch = if ($console) { $console.FullName } else { $exe }
-          $process = Start-Process -FilePath $launch -ArgumentList @('--headless','--quit-after','1800','--','--validate-startup') -WorkingDirectory $output -PassThru -RedirectStandardOutput $log -RedirectStandardError $stderr
+          $process = Start-Process -FilePath $launch -ArgumentList @('--headless','--max-fps','60','--quit-after','1800','--','--validate-startup') -WorkingDirectory $output -PassThru -RedirectStandardOutput $log -RedirectStandardError $stderr
           if (!$process.WaitForExit(120000)) { $process.Kill(); throw 'Exported game did not exit validation mode' }
           if ($process.ExitCode -ne 0 -or !(Select-String -Path $log -Pattern 'RDF_STARTUP_VALIDATION_PASS' -Quiet)) { throw 'Exported game startup failed' }
       - uses: actions/upload-artifact@v4
