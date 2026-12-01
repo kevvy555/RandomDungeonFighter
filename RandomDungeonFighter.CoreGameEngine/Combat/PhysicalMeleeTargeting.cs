@@ -7,7 +7,10 @@ using RandomDungeonFighter.CoreGameEngine.Spatial;
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
 public readonly record struct PhysicalMeleeCandidate(CreatureEntity Creature,SpatialCoordinate Position,
-    float Facing,PhysicalRigSnapshot Rig);
+    float Facing,PhysicalRigSnapshot Rig)
+{
+    public PhysicalRigFrame? Frame {get;init;}
+}
 public readonly record struct PhysicalMeleeContact(CreatureEntity Creature,BodyPartComponent Part,
     SpatialCoordinate Position,float Distance);
 
@@ -29,7 +32,7 @@ public static class PhysicalMeleeTargeting
                 !(candidate.Creature.IsTargetable||candidate.Creature.IsCorpseAttackable))continue;
             var relative=PhysicalSight.Difference(origin,candidate.Position,world.SegmentSize);
             if(relative.LengthSquared()>(reach+2)*(reach+2))continue;
-            var frame=PhysicalRigFrame.Underground(candidate.Facing);
+            var frame=candidate.Frame??PhysicalRigFrame.Underground(candidate.Facing);
             var localOrigin=frame.ToRig(relative)/candidate.Rig.Scale;
             var localDirection=frame.ToRig(direction)/candidate.Rig.Scale;
             var detached=candidate.Rig.Layout.GetDetachedPartIds();
