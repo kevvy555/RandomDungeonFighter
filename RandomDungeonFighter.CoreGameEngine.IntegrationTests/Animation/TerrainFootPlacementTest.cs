@@ -61,12 +61,15 @@ public sealed class TerrainFootPlacementTest
         {
             pose.Set(BodyPartType.UpperLeg,side,new(.18f));
             pose.Set(BodyPartType.LowerLeg,side,new(.36f));
-            pose.Set(BodyPartType.Foot,side,new(-.18f));
+            // Hip X=-.18 and knee X=+.36; ankle X=-.18 cancels the sum.
+            pose.Set(BodyPartType.Foot,side,new(.18f));
         }
         var snap=PhysicalRigSnapshot.Create(creature,layout,species,null,contact,nativePose:pose);
+        foreach(var foot in snap.Joints.Where(j=>j.Visible&&j.Layout.Part.PartType==BodyPartType.Foot))
+            Assert.That(Vector3.Distance(Vector3.TransformNormal(Vector3.UnitY,foot.JointTransform),Vector3.UnitY),Is.LessThan(.00001f),"Fixture must have level soles before IK");
         var feet=new TerrainFootPlacement();
         Assert.That(feet.Apply(world,center,frame,snap,pose,contact,species),Is.True);
-        Assert.That(feet.LockedFeet,Is.GreaterThan(0));
+        Assert.That(feet.LockedFeet,Is.EqualTo(2));
         var resolved=PhysicalRigSnapshot.Create(creature,layout,species,null,contact,nativePose:pose,resolvedCenter:snap.CenterOffset);
         Assert.That(resolved.CenterOffset,Is.EqualTo(snap.CenterOffset));
         foreach(var foot in resolved.Joints.Where(j=>j.Visible&&j.Layout.Part.PartType==BodyPartType.Foot))
