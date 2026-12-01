@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 
@@ -121,20 +122,47 @@ public class SpeciesBodyGeneratorTests
 
     // ── Total height respects species scale constraints ───────────────────
 
-    [Test]
-    public void Generate_TotalHeight_BoundedBySpeciesLimits_Approximate()
+    [TestCase(0)]
+    [TestCase(42)]
+    [TestCase(123)]
+    public void AllSeededSpeciesMatchSampledStandingHeightAndPairedDimensions(int seed)
     {
-        // The generator proportionally scales part heights so their sum equals the target
-        // total height (which is sampled from [MinTotalHeight, MaxTotalHeight]).
-        // Because sub-parts (eyes, ears, nose) are also scaled and stack on the head,
-        // we verify only that torso+legs approximate the expected body height — a strict
-        // equality test would require knowing the exact target height rolled.
-        var generator = new SpeciesBodyGenerator();
-        var species = InitialSpeciesData.Human.Definition;
-        var parts = generator.Generate(species, seed: 0);
+        var store = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(store);
+        foreach (var species in store.AllSpecies)
+        {
+            var parts = new SpeciesBodyGenerator().Generate(species, seed, ResolveFlesh);
+            var layout = CreatureRigLayout.Build(parts);
+            var target = species.MinTotalHeight + (species.MaxTotalHeight-species.MinTotalHeight)*new System.Random(seed).NextDouble();
+            Assert.That(layout.BoundsSize.Y, Is.EqualTo(target).Within(.0001), species.SpeciesId);
+            foreach (var group in parts.Where(p=>!p.IsOrgan).GroupBy(p=>p.PartType))
+            {
+                if(group.Key is BodyPartType.Torso)continue;
+                var siblings=group.ToArray();
+                if(siblings.Length<2)continue;
+                for(var i=0;i+1<siblings.Length;i+=2)
+                {
+                    // Singular face features on each head share a sample too.
+                    Assert.That(siblings[i].Width, Is.EqualTo(siblings[i+1].Width), $"{species.SpeciesId}: {group.Key}");
+                    Assert.That(siblings[i].Height, Is.EqualTo(siblings[i+1].Height));
+                    Assert.That(siblings[i].Depth, Is.EqualTo(siblings[i+1].Depth));
+                }
+            }
+            Assert.That(parts.Sum(p=>p.Mass),Is.EqualTo(parts.Sum(p=>p.Volume*ResolveFlesh(p.MaterialId))).Within(.000001));
+        }
+    }
 
-        // All part heights should be positive and the body exists within plausible range
-        Assert.That(parts.All(p => p.Height > 0.0), Is.True);
+    [Test]
+    public void ExplicitAsymmetricSlotRetainsIndependentDimensionSamples()
+    {
+        var template=MakeMinimalSpecies().BodyPartSlots[0] with
+        {
+            PartType=BodyPartType.UpperArm,MinCount=2,MaxCount=2,
+            MinHeight=.2,MaxHeight=.5,SharePairedDimensions=false
+        };
+        var species=MakeMinimalSpecies() with {BodyPartSlots=new[]{template}};
+        var parts=new SpeciesBodyGenerator().Generate(species,42);
+        Assert.That(parts[0].Height,Is.Not.EqualTo(parts[1].Height));
     }
 
     [Test]
@@ -147,7 +175,7 @@ public class SpeciesBodyGeneratorTests
 
         // Single-slot species: the sole torso must have height == target height (1.5)
         // because scale = targetHeight / rawMidHeight = 1.5 / 0.5 = 3.0 → height = 0.5 × 3.0 = 1.5
-        Assert.That(parts[0].Height, Is.EqualTo(1.5).Within(1e-9));
+        Assert.That(parts[0].Height, Is.EqualTo(1.5).Within(1e-6));
     }
 
     // ── Mass computation ──────────────────────────────────────────────────

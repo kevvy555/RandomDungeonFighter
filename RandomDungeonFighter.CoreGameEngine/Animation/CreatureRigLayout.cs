@@ -14,6 +14,7 @@ public sealed class CreatureRigLayout
     public IReadOnlyList<RigPart> Parts { get; }
     public Vector3 BoundsCenter { get; }
     public float LargestExtent { get; }
+    public Vector3 BoundsSize { get; }
 
     private CreatureRigLayout(List<RigPart> parts)
     {
@@ -31,8 +32,8 @@ public sealed class CreatureRigLayout
         }
         if (parts.Count == 0) return;
         BoundsCenter = (minimum + maximum) / 2;
-        var extent = maximum - minimum;
-        LargestExtent = Math.Max(extent.X, Math.Max(extent.Y, extent.Z));
+        BoundsSize = maximum - minimum;
+        LargestExtent = Math.Max(BoundsSize.X, Math.Max(BoundsSize.Y, BoundsSize.Z));
     }
 
     public static CreatureRigLayout Build(IReadOnlyList<BodyPartComponent> anatomy)

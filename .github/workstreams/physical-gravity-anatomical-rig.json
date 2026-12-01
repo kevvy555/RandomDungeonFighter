@@ -17,9 +17,9 @@
       "status": "managed-validation-passed-runtime-pending",
       "notes": "Open shafts and entrance cells now fall; stair annotations temporarily retain existing traversal behavior pending S03. Existing tests updated for intentional contract change; build/runtime pending.",
       "validation": {
-        "sha": "24a208b9fc582bc7df3a21b805d8c00fffd26df1",
-        "run": 46618393549,
-        "core": 709,
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
         "dal": 9,
         "godot": 119
       }
@@ -31,9 +31,9 @@
       "status": "managed-validation-passed-runtime-pending",
       "notes": "Actual vertical progress controls gravity suppression; explicit Core locomotion state and HUD status; no persisted input. S03 handles stair support and generated-route failure.",
       "validation": {
-        "sha": "24a208b9fc582bc7df3a21b805d8c00fffd26df1",
-        "run": 46618393549,
-        "core": 709,
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
         "dal": 9,
         "godot": 119
       }
@@ -45,9 +45,9 @@
       "status": "managed-validation-passed-runtime-pending",
       "notes": "Removed idle stair exemption; validated active stair traversal, swept floor contact settling, improved generated-route diagnostics. Full generated entrance and stair regression pending; further adjustments may be required.",
       "validation": {
-        "sha": "24a208b9fc582bc7df3a21b805d8c00fffd26df1",
-        "run": 46618393549,
-        "core": 709,
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
         "dal": 9,
         "godot": 119
       }
@@ -56,20 +56,29 @@
       "id": "S04",
       "issue": 84,
       "title": "Unify jump and fall velocity integration",
-      "status": "implementation-complete-pending-validation",
-      "notes": "Signed vertical integration; existing fall tuning retained, physical jump nominal .5 tile height; optional save velocity fields and compatibility conversion; new tests pending."
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Signed vertical integration; existing fall tuning retained, physical jump nominal .5 tile height; optional save velocity fields and compatibility conversion; new tests pending.",
+      "validation": {
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
+        "dal": 9,
+        "godot": 119
+      }
     },
     {
       "id": "S05",
       "issue": 85,
       "title": "Introduce anatomy-aware collision and world scale",
-      "status": "planned"
+      "status": "design-in-progress",
+      "notes": "One-voxel clearance audit; retain existing collision envelope until scale and pose contracts validated. S06 is independent."
     },
     {
       "id": "S06",
       "issue": 86,
       "title": "Generate symmetrical limbs and accurate assembled proportions",
-      "status": "planned"
+      "status": "implementation-in-progress",
+      "notes": "Paired samples and standing-height scaling implemented; explicit external parent IDs deferred to S09 due to organ-specific ParentBodyPartId semantics."
     },
     {
       "id": "S07",
