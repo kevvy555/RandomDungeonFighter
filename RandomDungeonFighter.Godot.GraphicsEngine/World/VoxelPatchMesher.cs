@@ -65,13 +65,17 @@ public static class VoxelPatchMesher
             // Only presentation is cut away; neighbor queries still see the real rock.
             if (!WorldCutaway.Includes(cell,upperLayer)) continue;
             if (Kind(cell)!=SegmentTileKind.Rock) continue;
-            var material=Volume(cell).GetSolidMaterial(cell.X,cell.Y,cell.Z);
+            DefinitionId? material=null;
             Color? color = null;
             foreach (var (dx,dy,dz) in Directions)
             {
                 var neighbor = cell.Offset(dx,dy,dz,segmentSize);
                 if (!faces.Includes(Kind(neighbor),dz)) continue;
-                color ??= getColor(material);
+                if(color is null)
+                {
+                    material=Volume(cell).GetSolidMaterial(cell.X,cell.Y,cell.Z);
+                    color=getColor(material);
+                }
                 var neighborVolume=Volume(neighbor);
                 var layer=textureLayer?.Invoke(neighbor,material,
                     neighborVolume.GetTileType(neighbor.X,neighbor.Y,neighbor.Z),dz==1,
