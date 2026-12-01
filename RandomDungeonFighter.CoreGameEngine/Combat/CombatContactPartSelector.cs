@@ -64,6 +64,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
                 .ToList();
         }
 
+        /// <summary>Actual physical contact must be an intact, defined non-augment part.
+        /// The legacy random selector retains its existing behavior.</summary>
+        public static bool IsPhysicalContactPart(ItemInstance item,IDefinitionStore defs,EntityId id)
+            =>item.Parts.TryGetValue(id,out var part)&&part.Durability.Current01>0&&
+                defs.TryGetPart(part.DefinitionId,out var definition)&&definition.Category!=PartCategory.Augment;
+
         private static List<(EntityId PartId, double Weight)> BuildWeightedCandidates(
             ItemInstance item, IDefinitionStore defs)
         {

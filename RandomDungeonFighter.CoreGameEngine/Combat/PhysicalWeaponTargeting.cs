@@ -85,7 +85,21 @@ public static class PhysicalWeaponTargeting
         {
             // If a nearer creature is encountered in empty space before this
             // component, it obstructs the probe but is not a weapon hit.
-            if(hit.Distance+Epsilon<entry)return null;
+            if(hit.Distance+Epsilon<entry)
+            {
+                // A box may start inside the same anatomical target. Verify
+                // an actual interior witness at entry, rather than falsely
+                // reporting the earlier contact in empty assembly space.
+                if(entry>=obstruction-Epsilon)return null;
+                var entryPoint=SpatialCoordinateMath.Translate(palm,size,direction.X*entry,direction.Y*entry,direction.Z*entry);
+                var overlapping=PhysicalMeleeTargeting.FirstContact(world,body,entryPoint,direction,
+                    Math.Max(Epsilon,length-entry),targets.Where(c=>c.Creature==hit.Creature));
+                if(overlapping is not { } inside||inside.Distance>Epsilon||
+                   PhysicalCorpseStacks.BlocksRay(blockingCells,palm,entryPoint,size,
+                       inside.Creature.IsDead?VoxelAddress.FromPosition(targets.First(c=>c.Creature==inside.Creature).Position,size):null))
+                    return null;
+                return new(part,entryPoint,entry,Creature:inside with {Position=entryPoint,Distance=entry});
+            }
             return new(part,hit.Position,hit.Distance,Creature:hit);
         }
         if(!float.IsFinite(obstruction)||obstruction+Epsilon<entry||obstruction>length+Epsilon)return null;

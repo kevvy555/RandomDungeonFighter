@@ -94,6 +94,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             if (weapon.LifecycleState == ItemLifecycleState.Broken)
                 return Blocked(SwingBlockReason.WeaponBroken, wielder, weapon, events);
 
+            if(request.PhysicalContactPartId is { } witnessed&&
+               (melee is not null||!RandomDungeonFighter.CoreGameEngine.Combat.CombatContactPartSelector.IsPhysicalContactPart(weapon,_defs,witnessed)))
+                return Blocked(SwingBlockReason.InvalidContactPart,wielder,weapon,events);
+
             var stats = _derived.ComputeItem(weapon, wielder, _defs);
             var handlingRatio = wielder.Strength * request.InjuryStrengthMultiplier / Math.Max(1e-9, stats.HandlingDemand);
 
@@ -111,11 +115,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // ── Step 3: Compute swing damage ───────────────────────────
 
-            var rawDamage = melee?.Attack.RawDamage??_combatDamage.ComputeSwingDamage(weapon,wielder)*wielder.BloodStrengthMultiplier*request.InjuryStrengthMultiplier;
+            var miningDamage=melee is not null?0:request.PhysicalContactPartId is { } physicalPart&&stats.DamagePotentialByPart is not null&&
+                stats.DamagePotentialByPart.TryGetValue(physicalPart,out var profile)
+                ?Math.Max(.1,profile.Damage*Math.Max(.1,wielder.Strength/10.0))
+                :_combatDamage.ComputeSwingDamage(weapon,wielder);
+            var rawDamage = melee?.Attack.RawDamage??miningDamage*wielder.BloodStrengthMultiplier*request.InjuryStrengthMultiplier;
 
             // ── Step 4: Apply weapon effects (OnImpact) ────────────────
 
-            var contactPartId = melee?.ContactPartId??_contactResolver.SelectActiveContactPart(weapon, _defs, (int)(tick & 0x7FFFFFFF));
+            var contactPartId = melee?.ContactPartId??request.PhysicalContactPartId??_contactResolver.SelectActiveContactPart(weapon, _defs, (int)(tick & 0x7FFFFFFF));
 
             var effectsCtx = _effectsBuilder.Build(
                 TriggerType.OnImpact, tick, weapon, wielder, melee?.Defender??wielder,

@@ -88,7 +88,7 @@ public sealed class PhysicalWeaponTargetingTest
         for(var x=-1;x<=2;x++)body.SetRoom(x,2,3);
         var door=new DoorInstance(EntityId.New())
         {
-            Position=new SpatialCoordinate(0,0,0,0,2,3),Width=1,
+            Position=new SpatialCoordinate(0,2,3,0,0,0),Width=1,
             FaceDirection=CardinalDirection.East,HingeSide=DoorHingeSide.Left,
             SwingDirection=DoorSwingDirection.Left,MaxSwingDegrees=90
         };

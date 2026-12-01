@@ -19,13 +19,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
 /// <summary>Owns accepted actions and their single impact in the physical session.</summary>
 public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedStatsService derived,
-    ISpeciesDefinitionService species,ItemStorageService items,CombatService combat)
+    ISpeciesDefinitionService species,ItemStorageService items,CombatService combat,PhysicalAnatomyCalibration? calibration=null)
 {
     private sealed record Swing(CreatureEntity Attacker,Guid BodyId,EntityId? WeaponId,
         Vector3 Direction,PhysicalSwingTimeline Timeline,EquippedGripAssessment? Grip);
     private readonly Dictionary<EntityId,Swing> _swings=new();
     private readonly GripAssessmentService _grips=new(resolveWeaponMass:item=>derived.ComputeItem(item,null,definitions).TotalMass);
-    private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem);
+    private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem,calibration);
     private readonly CombatAttackBuilder _builder=new(new CombatContactPartSelector(),derived);
     private readonly MiningDamageService _damage=new(definitions,derived);
     private readonly IMiningSwingOrchestrator _weaponImpact=ItemSystemFacadeFactory.CreateMiningOrchestrator(definitions,derived);
@@ -260,18 +260,26 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var weapon=swing.WeaponId is { } id&&attacker.MainHandItemId==id?items.GetItem(id):null;
         if(swing.WeaponId.HasValue&&(weapon is null||weapon.LifecycleState==ItemLifecycleState.Broken))return;
         var roll=weapon is not null?_random.Next():0;
-        var built=weapon is not null?_builder.Build(weapon,attacker,definitions,roll):null;
+        // The explicit anatomical calibration is installed atomically with
+        // actor clearance. Legacy sessions retain their existing reach contract.
+        var useGeometry=calibration is not null&&weapon is not null;
+        var candidates=Candidates(body,player,view,attacker,world.SegmentSize).ToArray();
+        var physicalContact=useGeometry?ResolveWeaponContact(controller,body,world,view,swing,origin,weapon!,candidates):null;
+        var built=weapon is not null?_builder.Build(weapon,attacker,definitions,roll,physicalContact?.WeaponPartId):null;
         var injury=controller.GetInjuryModifiers(attacker);
         if(weapon is not null&&built is not null&&attacker.Strength*injury.StrengthMultiplier/Math.Max(1e-9,built.DerivedStats.HandlingDemand)<definitions.Limits.MinHandlingRatioToInitiateAttack)
         {if(monster is null)LastAction="Weapon is too heavy to handle.";return;}
         var reach=(float)(built?.DerivedStats.WeaponReachTiles??monster?.AttackRange??0);
         if(monster is not null)reach=Math.Min(reach,monster.AttackRange);
-        if(!float.IsFinite(reach)||reach<=0)return;
-        var contact=PhysicalMeleeTargeting.FirstContact(world,body,origin,swing.Direction,reach,
-            Candidates(body,player,view,attacker,world.SegmentSize));
+        if(!useGeometry&&(!float.IsFinite(reach)||reach<=0))return;
+        var contact=useGeometry?physicalContact?.Creature:
+            PhysicalMeleeTargeting.FirstContact(world,body,origin,swing.Direction,reach,candidates);
         if(contact is null&&monster is null&&weapon is not null)
         {
-            LastAction=_environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,_random.Next(),gameSeconds,out var sound);
+            GameSoundId? sound;
+            var tick=_random.Next();
+            LastAction=useGeometry?_environment.ResolvePhysical(controller,body,world,player,weapon,origin,physicalContact,tick,gameSeconds,out sound):
+                _environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,tick,gameSeconds,out sound);
             if(sound is { } cue)_soundCues.Add(new(cue));
             _feedback.Add(new(LastAction,sound==GameSoundId.WeaponMiss?PhysicalFeedbackKind.Miss:PhysicalFeedbackKind.Information));
             return;
@@ -345,6 +353,21 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         if(monster is not null&&hit.Creature==player&&!player.IsDead&&damageApplied)
             controller.ApplyPhysicalKnockback(monster.Position,MonsterAI.KnockbackDistance);
         if(monster is null)LastAction=$"Hit {hit.Creature.Name}: {hit.Part.PartType}";
+    }
+
+    private PhysicalWeaponContact? ResolveWeaponContact(GameSessionController controller,CelestialBodyState body,
+        WorldVolumeQueries world,PhysicalPlayerView view,Swing swing,SpatialCoordinate origin,ItemInstance weapon,
+        PhysicalMeleeCandidate[] candidates)
+    {
+        if(_poses.Get(swing.Attacker.Id) is not {UsesAnatomicalScale:true} rig||
+            PhysicalHeldWeaponPose.Create(rig,weapon,swing.Grip) is not { } held)return null;
+        var frame=swing.Attacker is MonsterInstance monster?PhysicalRigFrame.Underground(monster.FacingAngle):
+            view.Context==PhysicalMovementContext.Surface&&controller.FindSphereShape() is { } sphere
+                ?PhysicalRigFrame.Surface(origin,sphere,world.SegmentSize,view.FacingAngle)
+                :PhysicalRigFrame.Underground(view.FacingAngle);
+        var striking=held with {Parts=held.Parts.Where(p=>
+            CombatContactPartSelector.IsPhysicalContactPart(weapon,definitions,p.PartId)).ToArray()};
+        return PhysicalWeaponTargeting.FirstContact(world,body,origin,frame,rig,striking,candidates);
     }
 
     private IEnumerable<PhysicalMeleeCandidate> Candidates(CelestialBodyState body,Character player,

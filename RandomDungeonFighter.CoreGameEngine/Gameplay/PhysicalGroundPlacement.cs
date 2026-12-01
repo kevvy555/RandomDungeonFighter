@@ -22,7 +22,26 @@ public static class PhysicalGroundPlacement
             return next.CanOccupy(terrain,saved);
         // Preserve the original support plane, including its small existing
         // contact tolerance. No terrain modification and no lateral relocation.
-        var delta=up*(next.HalfHeight-previous.HalfHeight);
+        // A radial up direction can meet an axis-aligned voxel face obliquely.
+        // Preserve the supporting face's actual AABB extent, not capsule
+        // height projected onto the radial direction.
+        var oldHalf=previous.HalfExtents;var newHalf=next.HalfExtents;
+        var shifts=new List<float>(3);
+        void Probe(float component,float oldExtent,float newExtent,Vector3 axis)
+        {
+            if(Math.Abs(component)<1e-5f)return;
+            var probe=axis*(-component*.025f);
+            var below=SpatialCoordinateMath.Translate(saved,terrain.SegmentSize,probe.X,probe.Y,probe.Z);
+            if(!previous.CanOccupy(terrain,below))
+                shifts.Add((newExtent-oldExtent)/Math.Abs(component));
+        }
+        Probe(up.X,oldHalf.X,newHalf.X,Vector3.UnitX);
+        Probe(up.Y,oldHalf.Y,newHalf.Y,Vector3.UnitY);
+        Probe(up.Z,oldHalf.Z,newHalf.Z,Vector3.UnitZ);
+        // Corner-only support with no identifiable face requires an explicit
+        // migration decision; never guess a displacement.
+        if(shifts.Count==0)return false;
+        var delta=up*shifts.Max();
         var candidate=SpatialCoordinateMath.Translate(saved,terrain.SegmentSize,delta.X,delta.Y,delta.Z);
         if(!next.CanOccupy(terrain,candidate)||!GroundGravity.HasSupport(terrain,candidate,next,up))
             return false;
