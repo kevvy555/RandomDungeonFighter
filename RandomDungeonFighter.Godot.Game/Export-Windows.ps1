@@ -31,6 +31,7 @@ if ($managed.Count -ne 1) {
 $roots = @($destination, $managed[0].Directory.FullName) | Select-Object -Unique
 $dataSource = Join-Path $repo "RandomDungeonFighter.DAL/Data"
 $soundSource = Join-Path $repo "RandomDungeonFighter.GraphicsEngine/Content/Sounds"
+$textureSource = Join-Path $repo "RandomDungeonFighter.GraphicsEngine/Content/Images"
 $definitionFiles = @("species/human.json","species/orc.json","InjuryEffects/generic.json","InjuryEffects/human.json","InjuryEffects/orc.json")
 $soundGroups = @{
     "05_door_open"=2; "06_door_close"=2; "07_human_atk_sword"=3;
@@ -44,6 +45,17 @@ foreach ($root in $roots) {
         if (!(Test-Path $source -PathType Leaf) -or (Get-Item $source).Length -eq 0) { throw "Missing required definition: $source" }
         New-Item -ItemType Directory -Path (Split-Path $target -Parent) -Force | Out-Null
         Copy-Item $source $target -Force
+    }
+    foreach ($group in @("Dungeon","Tiles","Creatures")) {
+        $source = Join-Path $textureSource $group
+        $target = Join-Path (Join-Path $root "Textures") $group
+        if (!(Test-Path $source -PathType Container)) { throw "Missing texture source: $source" }
+        Get-ChildItem $source -Recurse -File -Filter "*.png" | ForEach-Object {
+            $relative = $_.FullName.Substring($source.Length).TrimStart([char[]]@("/","\"))
+            $file = Join-Path $target $relative
+            New-Item -ItemType Directory -Path (Split-Path $file -Parent) -Force | Out-Null
+            Copy-Item $_.FullName $file -Force
+        }
     }
     $targetSounds = Join-Path $root "Sounds"
     New-Item -ItemType Directory -Path $targetSounds -Force | Out-Null
