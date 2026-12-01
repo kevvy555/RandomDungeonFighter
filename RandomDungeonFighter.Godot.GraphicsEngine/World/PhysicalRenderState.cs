@@ -7,12 +7,12 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.World;
 public sealed class PhysicalRenderState
 {
     public ComponentRenderMode Environment {get;private set;}
-    public ComponentRenderMode Creatures {get;private set;}=ComponentRenderMode.Debug;
+    public ComponentRenderMode Creatures {get;private set;}=ComponentRenderMode.FullGraphics;
     public ComponentRenderMode Blood {get;private set;}
     public ComponentRenderMode Corpses {get;private set;}
-    public ComponentRenderMode Collision {get;private set;}
-    public ComponentRenderMode Los {get;private set;}
-    public ComponentRenderMode CombatDebug {get;private set;}
+    public ComponentRenderMode Collision {get;private set;}=ComponentRenderMode.Invisible;
+    public ComponentRenderMode Los {get;private set;}=ComponentRenderMode.Invisible;
+    public ComponentRenderMode CombatDebug {get;private set;}=ComponentRenderMode.Invisible;
     public bool ShowTileCoordinates {get;private set;}
     public bool ShowContours {get;private set;}
     public bool ShowContourMask {get;private set;}
@@ -26,11 +26,11 @@ public sealed class PhysicalRenderState
         switch(action)
         {
             case InputAction.MasterDebugToggle:
-                var mode=Environment==ComponentRenderMode.FullGraphics&&Creatures==ComponentRenderMode.FullGraphics&&
+                var normal=Environment==ComponentRenderMode.FullGraphics&&Creatures==ComponentRenderMode.FullGraphics&&
                     Blood==ComponentRenderMode.FullGraphics&&Corpses==ComponentRenderMode.FullGraphics&&
-                    Collision==ComponentRenderMode.FullGraphics&&Los==ComponentRenderMode.FullGraphics&&CombatDebug==ComponentRenderMode.FullGraphics
-                    ?ComponentRenderMode.Debug:ComponentRenderMode.FullGraphics;
-                Environment=Creatures=Blood=Corpses=Collision=Los=CombatDebug=mode;
+                    Collision==ComponentRenderMode.Invisible&&Los==ComponentRenderMode.Invisible&&CombatDebug==ComponentRenderMode.Invisible;
+                Environment=Creatures=Blood=Corpses=normal?ComponentRenderMode.Debug:ComponentRenderMode.FullGraphics;
+                Collision=Los=CombatDebug=normal?ComponentRenderMode.Debug:ComponentRenderMode.Invisible;
                 break;
             case InputAction.CycleEnvironment:Environment=Cycle(Environment);break;
             case InputAction.CycleCreatures:Creatures=Cycle(Creatures);break;
