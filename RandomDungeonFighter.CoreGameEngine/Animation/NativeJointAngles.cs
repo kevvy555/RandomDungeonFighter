@@ -74,4 +74,11 @@ public sealed class NativeCreaturePose
     public void Set(BodyPartType type,int side,NativeJointAngles angles)=>_angles[(type,side)]=angles;
     public bool TryGet(BodyPartType type,int side,out NativeJointAngles angles)=>_angles.TryGetValue((type,side),out angles);
     public void Remove(BodyPartType type,int side)=>_angles.Remove((type,side));
+
+    public NativeCreaturePose Copy()
+    {
+        var result=new NativeCreaturePose{RootTranslation=RootTranslation};
+        foreach(var (key,angles) in _angles)result._angles.Add(key,angles);
+        return result;
+    }
 }

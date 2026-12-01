@@ -16,6 +16,16 @@ public sealed class TerrainFootPlacement
     private SpatialCoordinate? _previous;
     private Vector3 _up;
     public int LockedFeet=>_locked.Count;
+
+    /// <summary>Stage a trial against an independent contact cache. A failed
+    /// pelvis displacement must not release an already planted foot.</summary>
+    public TerrainFootPlacement Copy()
+    {
+        var result=new TerrainFootPlacement{_previous=_previous,_up=_up};
+        foreach(var (id,target) in _locked)result._locked.Add(id,target);
+        result._releasedUntilSwing.UnionWith(_releasedUntilSwing);
+        return result;
+    }
     public bool TryGetLockedTarget(EntityId foot,out SpatialCoordinate target)=>_locked.TryGetValue(foot,out target);
     public void Clear(){_locked.Clear();_releasedUntilSwing.Clear();_previous=null;}
 

@@ -345,7 +345,10 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         if(report is not null)
         {
             PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds,items,
-                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0,_poses.Get(hit.Creature.Id));
+                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0,_poses.Get(hit.Creature.Id),world);
+            if(report.CreatedPlacedObject is {DetachedAnatomy:{ } branch,PhysicalPosition:{ } anchor}&&
+                !PhysicalDetachedPlacement.IsClear(world,body,anchor,branch.GroundExtent()))
+                _feedback.Add(new("Detached limb retained - no clear placement",PhysicalFeedbackKind.Information,anchor));
             _feedback.Add(new($"{report.SeveredPart.PartType} severed!",PhysicalFeedbackKind.Severance,
                 monster is null?hit.Position:null));
         }

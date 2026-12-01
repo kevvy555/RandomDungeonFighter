@@ -146,4 +146,33 @@ public sealed class TerrainFootPlacementTest
         Assert.That(feet.Apply(restored,moved,frame,next,Crouch(),contact,species),Is.True);
         Assert.That(feet.LockedFeet,Is.EqualTo(2));
     }
+
+    [Test]
+    public void TrialPoseAndContactCacheDoNotMutateOriginal()
+    {
+        var pose=new NativeCreaturePose{RootTranslation=new Vector3(1,2,3)};
+        pose.Set(BodyPartType.UpperLeg,0,new(.2f));
+        var trial=pose.Copy();
+        trial.RootTranslation=Vector3.Zero;trial.Set(BodyPartType.UpperLeg,0,new(.8f));
+        Assert.That(pose.RootTranslation,Is.EqualTo(new Vector3(1,2,3)));
+        Assert.That(pose.TryGet(BodyPartType.UpperLeg,0,out var angles),Is.True);
+        Assert.That(angles.Flexion,Is.EqualTo(.2f));
+    }
+
+    [Test]
+    public void CandidatePelvisTrialClearanceRejectsMeshPenetration()
+    {
+        var species=InitialSpeciesData.Human.Definition;
+        var actor=new Character();actor.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
+        var layout=CreatureRigLayout.Build(actor.BodyParts);
+        var calibration=new PhysicalAnatomyCalibration(3);
+        var world=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,
+            a.SegZ<0?SegmentTileKind.Rock:SegmentTileKind.Open));
+        var frame=PhysicalRigFrame.Underground(0);
+        var snapshot=PhysicalRigSnapshot.Create(actor,layout,species,null,calibration:calibration);
+        var clear=new SpatialCoordinate(0,0,0,2,2,1);
+        Assert.That(PhysicalFootPoseSolver.FitsTerrain(world,clear,frame,snapshot),Is.True);
+        var buried=new SpatialCoordinate(0,0,0,2,2,.05f);
+        Assert.That(PhysicalFootPoseSolver.FitsTerrain(world,buried,frame,snapshot),Is.False);
+    }
 }

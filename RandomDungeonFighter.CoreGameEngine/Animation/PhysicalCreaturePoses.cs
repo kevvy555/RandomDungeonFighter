@@ -104,9 +104,15 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
             pose,entry.Player.GroundContact,frame.KickSide,creature.IsDead?1:entry.Player.BobScale,native,calibration:calibration);
         if(native is not null&&frame.Grounded&&world is not null&&rigFrame is { } orientation&&!frame.KickProgress.HasValue)
         {
-            if(entry.Feet.Apply(world,position,orientation,snapshot,native,entry.Player.GroundContact,definition))
+            if(calibration is not null)
+            {
+                var solved=PhysicalFootPoseSolver.Solve(world,position,orientation,creature,definition,pose,snapshot,
+                    native,entry.Player.GroundContact,entry.Feet,calibration);
+                snapshot=solved.Snapshot;native=solved.Pose;entry.Feet=solved.Feet;
+            }
+            else if(entry.Feet.Apply(world,position,orientation,snapshot,native,entry.Player.GroundContact,definition))
                 snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,definition,pose,entry.Player.GroundContact,
-                    frame.KickSide,nativePose:native,resolvedCenter:snapshot.CenterOffset,calibration:calibration);
+                    frame.KickSide,nativePose:native,resolvedCenter:snapshot.CenterOffset);
         }
         else entry.Feet.Clear();
         if(native is not null&&grip is not null&&action?.WeaponId is { } weaponId&&resolveItem(weaponId) is { } weapon&&

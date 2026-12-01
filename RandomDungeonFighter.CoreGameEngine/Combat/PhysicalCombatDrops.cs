@@ -14,7 +14,7 @@ public static class PhysicalCombatDrops
 {
     public static void PlaceSeverance(CelestialBodyState body,PhysicalMeleeContact hit,
         SeveranceReport report,int size,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density=null,
-        PhysicalRigSnapshot? beforeCut=null)
+        PhysicalRigSnapshot? beforeCut=null,WorldVolumeQueries? world=null)
     {
         if(report.PhysicalConsequencesApplied||report.CreatedPlacedObject is not { } limb||
             !hit.Position.IsValid||size<=0||body.PlacedObjects.Any(o=>o.ObjectId==limb.ObjectId))return;
@@ -28,6 +28,11 @@ public static class PhysicalCombatDrops
         limb.MaterialId=part.MaterialId;limb.PartType=part.PartType.ToString();
         limb.GameSecondsCreated=gameSeconds;
         limb.DetachedAnatomy=DetachedAnatomyShape.Capture(hit.Creature,part,beforeCut);
+        if(world is not null&&limb.DetachedAnatomy is { } anatomy&&
+            PhysicalDetachedPlacement.TryFind(world,body,hit.Position,anatomy,out var anchor))
+            limb.PhysicalPosition=anchor;
+        // If clearance is unavailable, preserve the unique severance object at
+        // the original hit instead of deleting loot. The session reports it.
         body.PlacedObjects.Add(limb);
         report.PhysicalConsequencesApplied=true;
         // Use the same anatomical parent mapping as physical contact and presentation.
