@@ -5,32 +5,37 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.Items;
 
-/// <summary>Reusable assembly geometry in metres. Existing item parts carry assembly-space
-/// transforms, with X right, Y down, and Z depth. Convert once at the rendering boundary.</summary>
+/// <summary>Reusable assembly geometry. Existing item parts carry assembly-space
+/// transforms, with X right, Y down, and Z depth. Equipped geometry converts at the world boundary.</summary>
 public readonly record struct ItemPrimitiveGeometry(EntityId PartId, Vector3 Center, Vector3 Size, float RotationRadians)
 {
     public Quaternion Orientation { get; init; } = Quaternion.Identity;
 
-    public static ItemPrimitiveGeometry FromPart(ItemPartComponent part, Transform3D? origin = null)
+    // Existing assembly convention: 50 authored pixels per world tile (WeaponReachTiles).
+    public const float EquippedAssemblyScale = 1f / 50f;
+
+    public static ItemPrimitiveGeometry FromPart(ItemPartComponent part, Transform3D? origin = null, float assemblyScale = 1f)
     {
+        if (!float.IsFinite(assemblyScale) || assemblyScale <= 0)
+            throw new ArgumentOutOfRangeException(nameof(assemblyScale));
         var t = part.Transform;
         var o = origin ?? Transform3D.Identity;
         var q=t.Orientation();
         return new ItemPrimitiveGeometry(part.PartId,
-            new Vector3(Finite(t.X - o.X), -Finite(t.Y - o.Y), Finite(t.Z - o.Z)),
-            new Vector3(Dimension(part.Width, t.ScaleX), Dimension(part.Height, t.ScaleY), Dimension(part.Depth, t.ScaleZ)),
+            new Vector3(Finite((t.X - o.X) * assemblyScale), -Finite((t.Y - o.Y) * assemblyScale), Finite((t.Z - o.Z) * assemblyScale)),
+            new Vector3(Dimension(part.Width, t.ScaleX * assemblyScale), Dimension(part.Height, t.ScaleY * assemblyScale), Dimension(part.Depth, t.ScaleZ * assemblyScale)),
             -Finite(t.RotationDeg) * MathF.PI / 180f)
         {
             Orientation=new Quaternion(-q.X,q.Y,-q.Z,q.W)
         };
     }
 
-    public static IReadOnlyList<ItemPrimitiveGeometry> ForHeldItem(ItemInstance item)
+    public static IReadOnlyList<ItemPrimitiveGeometry> ForHeldItem(ItemInstance item, float assemblyScale = 1f)
     {
         if (!item.Parts.TryGetValue(item.RootPartId, out var root))
             return Array.Empty<ItemPrimitiveGeometry>();
         return item.Parts.Values.Where(p => p.Durability.Current01 > 0)
-            .Select(p => FromPart(p, root.Transform)).ToArray();
+            .Select(p => FromPart(p, root.Transform, assemblyScale)).ToArray();
     }
 
     private static float Dimension(double value, double scale)
