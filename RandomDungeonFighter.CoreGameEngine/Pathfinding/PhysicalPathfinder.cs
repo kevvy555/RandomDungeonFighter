@@ -10,24 +10,15 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
         [(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)];
     public const int MaxExpansions = 2000;
 
-    private readonly record struct Shape(float Radius,AnatomicalCollisionEnvelope? Envelope=null)
-    {
-        public float HalfHeight=>Envelope?.HalfHeight??Radius;
-        public bool CanOccupy(TerrainMotionSolver solver,SpatialCoordinate p)=>Envelope is { } e
-            ?solver.CanOccupy(p,e,Vector3.UnitZ):solver.CanOccupy(p,Radius);
-        public SpatialCoordinate Sweep(TerrainMotionSolver solver,SpatialCoordinate p,Vector3 delta)=>Envelope is { } e
-            ?solver.Sweep(p,delta,e,Vector3.UnitZ,false):solver.Sweep(p,delta,Radius,false);
-    }
-
     public VoxelAddress[]? FindPath(VoxelAddress start,VoxelAddress goal,float radius,
         bool excludeStairsAndShafts=false,Func<VoxelAddress,bool>? extraBlocked=null)
-        =>FindPath(start,goal,new Shape(radius),excludeStairsAndShafts,extraBlocked);
+        =>FindPath(start,goal,new PhysicalClearanceShape(radius),excludeStairsAndShafts,extraBlocked);
 
     public VoxelAddress[]? FindPath(VoxelAddress start,VoxelAddress goal,AnatomicalCollisionEnvelope envelope,
         bool excludeStairsAndShafts=false,Func<VoxelAddress,bool>? extraBlocked=null)
-        =>FindPath(start,goal,new Shape(envelope.Radius,envelope),excludeStairsAndShafts,extraBlocked);
+        =>FindPath(start,goal,new PhysicalClearanceShape(envelope,Vector3.UnitZ),excludeStairsAndShafts,extraBlocked);
 
-    private VoxelAddress[]? FindPath(VoxelAddress start,VoxelAddress goal,Shape shape,
+    private VoxelAddress[]? FindPath(VoxelAddress start,VoxelAddress goal,PhysicalClearanceShape shape,
         bool excludeStairsAndShafts,Func<VoxelAddress,bool>? extraBlocked)
     {
         if (!Walkable(start,shape,excludeStairsAndShafts,extraBlocked) ||
@@ -57,17 +48,17 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
     public bool IsValidLink(VoxelAddress from,VoxelAddress to,float radius,
         bool excludeStairsAndShafts=false,Func<VoxelAddress,bool>? extraBlocked=null)
     {
-        return IsValidLink(from,to,new Shape(radius),excludeStairsAndShafts,extraBlocked);
+        return IsValidLink(from,to,new PhysicalClearanceShape(radius),excludeStairsAndShafts,extraBlocked);
     }
 
     public bool IsValidLink(VoxelAddress from,VoxelAddress to,AnatomicalCollisionEnvelope envelope,
         bool excludeStairsAndShafts=false,Func<VoxelAddress,bool>? extraBlocked=null)
-        =>IsValidLink(from,to,new Shape(envelope.Radius,envelope),excludeStairsAndShafts,extraBlocked);
+        =>IsValidLink(from,to,new PhysicalClearanceShape(envelope,Vector3.UnitZ),excludeStairsAndShafts,extraBlocked);
 
-    private bool IsValidLink(VoxelAddress from,VoxelAddress to,Shape shape,bool exclude,Func<VoxelAddress,bool>? blocked)
+    private bool IsValidLink(VoxelAddress from,VoxelAddress to,PhysicalClearanceShape shape,bool exclude,Func<VoxelAddress,bool>? blocked)
         =>Walkable(from,shape,exclude,blocked)&&Neighbors(from,shape,exclude,blocked).Contains(to);
 
-    private IEnumerable<VoxelAddress> Neighbors(VoxelAddress cell,Shape shape,bool exclude,
+    private IEnumerable<VoxelAddress> Neighbors(VoxelAddress cell,PhysicalClearanceShape shape,bool exclude,
         Func<VoxelAddress,bool>? blocked)
     {
         foreach(var (x,y,z) in Steps)
@@ -79,13 +70,13 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
             var (dx,dy,dz)=SpatialCoordinateMath.RelativeTo(to,from,world.SegmentSize);
             // A route must be executable by the same swept clearance solver.
             // On horizontal links both endpoints have a floor or an explicit connector.
-            var reached=shape.Sweep(motion,from,new Vector3((float)dx,(float)dy,(float)dz));
+            var reached=shape.Sweep(motion,from,new Vector3((float)dx,(float)dy,(float)dz),false);
             var delta=SpatialCoordinateMath.RelativeTo(reached,to,world.SegmentSize);
             if(Math.Abs(delta.X)+Math.Abs(delta.Y)+Math.Abs(delta.Z)<.001)yield return next;
         }
     }
 
-    private bool Walkable(VoxelAddress cell,Shape shape,bool exclude,Func<VoxelAddress,bool>? blocked)
+    private bool Walkable(VoxelAddress cell,PhysicalClearanceShape shape,bool exclude,Func<VoxelAddress,bool>? blocked)
         =>world.GetKind(cell)==SegmentTileKind.Open && (!exclude||!IsVertical(cell))
           && !(blocked?.Invoke(cell)??false) && TryGetWaypoint(cell,shape,out _);
 
@@ -93,14 +84,14 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
     /// stand on the actual solid face, not at the midpoint of an air cell.
     /// Annotated connectors may be traversed without a floor beneath them.</summary>
     public bool TryGetWaypoint(VoxelAddress cell,float radius,out SpatialCoordinate position)
-        =>TryGetWaypoint(cell,new Shape(radius),out position);
+        =>TryGetWaypoint(cell,new PhysicalClearanceShape(radius),out position);
 
     public bool TryGetWaypoint(VoxelAddress cell,AnatomicalCollisionEnvelope envelope,out SpatialCoordinate position)
-        =>TryGetWaypoint(cell,new Shape(envelope.Radius,envelope),out position);
+        =>TryGetWaypoint(cell,new PhysicalClearanceShape(envelope,Vector3.UnitZ),out position);
 
-    private bool TryGetWaypoint(VoxelAddress cell,Shape shape,out SpatialCoordinate position)
+    private bool TryGetWaypoint(VoxelAddress cell,PhysicalClearanceShape shape,out SpatialCoordinate position)
     {
-        shape.Envelope?.Validate();
+        shape.Anatomy?.Validate();
         if(!float.IsFinite(shape.Radius)||shape.Radius<=0||shape.Radius>=.5f)
             throw new ArgumentOutOfRangeException(nameof(shape));
          position=cell.Center;

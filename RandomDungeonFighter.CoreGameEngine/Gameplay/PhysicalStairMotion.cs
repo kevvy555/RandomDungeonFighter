@@ -13,7 +13,11 @@ public sealed class PhysicalStairMotion(WorldVolumeQueries world, TerrainMotionS
     private int Size => world.SegmentSize;
 
     public SpatialCoordinate Advance(SpatialCoordinate position, Vector2 intent, float distance,
-        float radius, CelestialBodyState body)
+        float radius,CelestialBodyState body)
+        =>Advance(position,intent,distance,new PhysicalClearanceShape(radius),body);
+
+    public SpatialCoordinate Advance(SpatialCoordinate position,Vector2 intent,float distance,
+        PhysicalClearanceShape shape,CelestialBodyState body)
     {
         if (distance <= 0 || intent.LengthSquared() < .00001f) return position;
         var cell = VoxelAddress.FromPosition(position, Size);
@@ -27,7 +31,7 @@ public sealed class PhysicalStairMotion(WorldVolumeQueries world, TerrainMotionS
         // Never step around a closed door or an actor when the horizontal rock
         // path is open. Only an actual terrain obstruction warrants stair motion.
         var horizontal = new Vector3(intent.X,intent.Y,0)*distance;
-        var ordinary = _rock.Sweep(position,horizontal,radius,false);
+        var ordinary = shape.Sweep(_rock,position,horizontal,false);
         if (Reached(position,horizontal,ordinary)) return position;
 
         var sign = Math.Sign(along);
@@ -50,17 +54,17 @@ public sealed class PhysicalStairMotion(WorldVolumeQueries world, TerrainMotionS
             var deltaZ = SpatialCoordinateMath.RelativeTo(tread.Center,position,Size).Z;
             if (deltaZ*stepZ <= .0001) continue;
             var lift = new Vector3(0,0,(float)deltaZ);
-            var aligned = clearance.Sweep(position,lift,radius,false);
+            var aligned = shape.Sweep(clearance,position,lift,false);
             if (!Reached(position,lift,aligned)) continue;
             if(hasForward)
             {
                 var (fx,fy,fz) = SpatialCoordinateMath.RelativeTo(forward.Center,aligned,Size);
                 var path = new Vector3((float)fx,(float)fy,(float)fz);
-                if (!Reached(aligned,path,clearance.Sweep(aligned,path,radius,false))) continue;
+                if (!Reached(aligned,path,shape.Sweep(clearance,aligned,path,false))) continue;
             }
             // Travel at the normal movement budget, not a whole voxel per frame.
-            return clearance.Sweep(position,new Vector3(0,0,
-                (float)Math.CopySign(Math.Min(distance,Math.Abs(deltaZ)),deltaZ)),radius,false);
+            return shape.Sweep(clearance,position,new Vector3(0,0,
+                (float)Math.CopySign(Math.Min(distance,Math.Abs(deltaZ)),deltaZ)),false);
         }
         return position;
     }

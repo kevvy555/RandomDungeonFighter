@@ -31,6 +31,10 @@ public sealed class PhysicalSurfaceEntranceMotion(WorldVolumeQueries world,Terra
     // the caller must not fall back to a radial step around a door or actor.
     public bool TryDescend(SpatialCoordinate position,Vector3 outward,float distance,float radius,
         out SpatialCoordinate reached)
+        =>TryDescend(position,outward,distance,new PhysicalClearanceShape(radius),out reached);
+
+    public bool TryDescend(SpatialCoordinate position,Vector3 outward,float distance,PhysicalClearanceShape shape,
+        out SpatialCoordinate reached)
     {
         reached=position;
         if(distance<=0)return false;
@@ -46,7 +50,7 @@ public sealed class PhysicalSurfaceEntranceMotion(WorldVolumeQueries world,Terra
             toward=lateral;
         if(toward.LengthSquared()<=.000001f)return true;
         var length=toward.Length();
-        reached=clearance.Sweep(position,toward*(Math.Min(distance,length)/length),radius,false);
+        reached=shape.Sweep(clearance,position,toward*(Math.Min(distance,length)/length),false);
         return true;
     }
 }

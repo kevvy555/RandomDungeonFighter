@@ -115,4 +115,19 @@ public sealed class PhysicalStairMotionTest
         var world=new WorldVolumeQueries(Size,a=>spatial.CreateVolume(a,id=>id==region.Id?body:null));
         return (body,spatial,world,region);
     }
+
+    [Test]
+    public void AnatomicalStairStepHonoursEnvelopeAwareDynamicBlocker()
+    {
+        var (body,_,world,_)=Fixture();
+        var start=SpatialCoordinateMath.Translate(VoxelAddress.FromAbsolute(7,0,3,Size).Center,Size,.32,0,0);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        var stairs=new PhysicalStairMotion(world,new TerrainMotionSolver(world));
+        var advanced=stairs.Advance(start,Vector2.UnitX,.2f,shape,body);
+        Assert.That(advanced,Is.Not.EqualTo(start));
+        Assert.That(shape.CanOccupy(new TerrainMotionSolver(world),advanced),Is.True);
+        var blocked=new PhysicalStairMotion(world,new TerrainMotionSolver(world,isEnvelopeBlocked:(pos,half)=>
+            half.Z>.4f&&PhysicalSight.Difference(pos,start,Size).Z<-.001f));
+        Assert.That(blocked.Advance(start,Vector2.UnitX,.2f,shape,body),Is.EqualTo(start));
+    }
 }

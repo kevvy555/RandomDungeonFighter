@@ -136,4 +136,17 @@ public sealed class PhysicalDoorMotionTest
         Assert.That(door.CurrentAngleDegrees,Is.GreaterThan(0));
         Assert.That(PhysicalDoorPanel.FromDoor(door,Size).Overlaps(player,.25f,Size),Is.False);
     }
+
+    [Test]
+    public void TallEnvelopeAboveDoorBlocksRotationWhileSmallRadiusDoesNot()
+    {
+        var (body,world)=Fixture();
+        var door=Leaf();body.Doors.AddDoor(door);
+        var panel=PhysicalDoorPanel.FromDoor(door,Size);
+        var player=SpatialCoordinateMath.Translate(panel.Hinge,Size,panel.DirectionX*.5,panel.DirectionY*.5,1.3);
+        var motion=new PhysicalDoorMotion(world,body);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        Assert.That(motion.CanRotate(door,0,player,.15f),Is.True);
+        Assert.That(motion.CanRotate(door,0,player,shape),Is.False);
+    }
 }

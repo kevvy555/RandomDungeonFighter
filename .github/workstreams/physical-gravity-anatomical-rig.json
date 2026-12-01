@@ -70,8 +70,8 @@
       "id": "S05",
       "issue": 85,
       "title": "Introduce anatomy-aware collision and world scale",
-      "status": "envelope-queries-managed-passed-production-migration-pending",
-      "notes": "Added shape-aware dynamic query, rotated door clearance, corpse and actor overlap, pathfinding and gravity overloads. Existing radius movement unchanged; live push, spawn, stairs/connector/doors, persistent scale and camera/weapon calibration remain pending.",
+      "status": "shape-motion-integration-pending-validation",
+      "notes": "Shared shape contract now covers staged actor pushes/recovery, corpse escape, doors and traversal; legacy adapters remain until calibrated production scale/spawn/restore integration.",
       "validation": {
         "sha": "2bb5e1e6478595e4647fdb42b353a9825dce9552",
         "run": 46654770273,
@@ -184,22 +184,31 @@
       "id": "S13",
       "issue": 93,
       "title": "Foot placement and terrain-aware inverse kinematics",
-      "status": "terrain-pose-integration-pending-validation",
+      "status": "managed-validation-passed-partial-runtime-pending",
       "notes": "Native limb IK mapping, canonical rig frame, voxel ray targets, planted foot locks and live shared Core snapshot integration using current pose scale. Reach/limit rejection, airborne/missing/segment resets. Root fixed; terrain stairs, uneven and radial runtime, drift/perf and final scale validation pending.",
       "validation": {
-        "sha": "01d68d975a54c476566f11c2227bfdf063f9406a",
-        "run": 46628750002,
-        "core": 750,
+        "sha": "e2fe54c8973e957ab16ab1e395b06746ddfcf51f",
+        "run": 46656419626,
+        "core": 759,
         "dal": 9,
-        "godot": 129
+        "godot": 129,
+        "nativeRun": 46656419650
       }
     },
     {
       "id": "S14",
       "issue": 94,
       "title": "Native 3D weapon swings and grip IK",
-      "status": "native-action-pose-integration-pending-validation",
-      "notes": "Native shoulder/elbow/wrist/finger swing on recorded grip participants, same timeline and aim, no limb translation. Existing combat and mining ray targeting, scale, two-hand grip IK and native contact alignment pending."
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Native shoulder/elbow/wrist/finger swing on recorded grip participants, same timeline and aim, no limb translation. Existing combat and mining ray targeting, scale, two-hand grip IK and native contact alignment pending.",
+      "validation": {
+        "sha": "e2fe54c8973e957ab16ab1e395b06746ddfcf51f",
+        "run": 46656419626,
+        "core": 759,
+        "dal": 9,
+        "godot": 129,
+        "nativeRun": 46656419650
+      }
     },
     {
       "id": "S15",
