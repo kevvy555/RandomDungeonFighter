@@ -6,55 +6,83 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 /// Dynamic entities and door panels are deliberately separate collision layers.</summary>
 public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCoordinate,float,bool>? isDynamicBlocked = null)
 {
+    private readonly record struct Clearance(Vector3 HalfExtents,float StepRadius,bool Anatomy);
     public int SegmentSize => world.SegmentSize;
 
     public bool CanOccupy(SpatialCoordinate center,float radius)
-    {
-        if (!float.IsFinite(radius)||radius<=0) throw new ArgumentOutOfRangeException(nameof(radius));
-        var minimum=SpatialCoordinateMath.Translate(center,SegmentSize,-radius,-radius,-radius);
-        return world.HasClearance(minimum,2d*radius,2d*radius,2d*radius) &&
-            !(isDynamicBlocked?.Invoke(center,radius)??false);
-    }
+        =>CanOccupy(center,Legacy(radius));
 
     public SpatialCoordinate Sweep(SpatialCoordinate start,Vector3 displacement,float radius,bool slide=true)
+        =>Sweep(start,displacement,Legacy(radius),slide);
+
+    // Prototype deliberately rejects use with the current radius-only dynamic
+    // callback: silently skipping doors and actors would create a second rule.
+    public bool CanOccupyAnatomyTerrain(SpatialCoordinate center,AnatomicalCollisionEnvelope envelope,Vector3 up)
+        =>CanOccupy(center,Anatomy(envelope,up));
+
+    public SpatialCoordinate SweepAnatomyTerrain(SpatialCoordinate start,Vector3 displacement,
+        AnatomicalCollisionEnvelope envelope,Vector3 up,bool slide=true)
+        =>Sweep(start,displacement,Anatomy(envelope,up),slide);
+
+    private static Clearance Legacy(float radius)
+    {
+        if(!float.IsFinite(radius)||radius<=0)throw new ArgumentOutOfRangeException(nameof(radius));
+        return new(new Vector3(radius),radius,false);
+    }
+
+    private Clearance Anatomy(AnatomicalCollisionEnvelope envelope,Vector3 up)
+    {
+        if(isDynamicBlocked is not null)
+            throw new InvalidOperationException("Anatomical terrain prototype requires an envelope-aware dynamic collision contract before use.");
+        return new(envelope.ConservativeHalfExtents(up),envelope.Radius,true);
+    }
+
+    private bool CanOccupy(SpatialCoordinate center,Clearance shape)
+    {
+        var half=shape.HalfExtents;
+        var minimum=SpatialCoordinateMath.Translate(center,SegmentSize,-half.X,-half.Y,-half.Z);
+        return world.HasClearance(minimum,2d*half.X,2d*half.Y,2d*half.Z) &&
+            (shape.Anatomy||!(isDynamicBlocked?.Invoke(center,shape.StepRadius)??false));
+    }
+
+    private SpatialCoordinate Sweep(SpatialCoordinate start,Vector3 displacement,Clearance shape,bool slide)
     {
         var length=displacement.Length();
         if (!float.IsFinite(length)) throw new ArgumentException("Movement must be finite.",nameof(displacement));
-        if(!float.IsFinite(radius)||radius<=0)throw new ArgumentOutOfRangeException(nameof(radius));
         if (length==0) return start;
         // A substep shorter than the thinnest physical voxel prevents skipping solid terrain.
-        var steps=checked((int)Math.Ceiling(length/Math.Min(.2f,radius)));
+        var steps=checked((int)Math.Ceiling(length/Math.Min(.2f,shape.StepRadius)));
         if(steps>10000)throw new ArgumentOutOfRangeException(nameof(displacement),"Movement step is too large.");
         var delta=displacement/steps;
         var current=start;
         for(var i=0;i<steps;i++)
         {
             var next=Translate(current,delta);
-            if(CanOccupy(next,radius)) { current=next; continue; }
-            if(!slide) { current=ApproachContact(current,delta,radius); break; }
+            if(CanOccupy(next,shape)) { current=next; continue; }
+            if(!slide) { current=ApproachContact(current,delta,shape); break; }
             var before=current;
-            current=TryAxis(current,new Vector3(delta.X,0,0),radius);
-            current=TryAxis(current,new Vector3(0,delta.Y,0),radius);
-            current=TryAxis(current,new Vector3(0,0,delta.Z),radius);
+            current=TryAxis(current,new Vector3(delta.X,0,0),shape);
+            current=TryAxis(current,new Vector3(0,delta.Y,0),shape);
+            current=TryAxis(current,new Vector3(0,0,delta.Z),shape);
             if(current==before)break;
         }
         return current;
     }
 
-    private SpatialCoordinate TryAxis(SpatialCoordinate start,Vector3 delta,float radius)
+    private SpatialCoordinate TryAxis(SpatialCoordinate start,Vector3 delta,Clearance shape)
     {
         if(delta==Vector3.Zero)return start;
         var target=Translate(start,delta);
-        return CanOccupy(target,radius)?target:ApproachContact(start,delta,radius);
+        return CanOccupy(target,shape)?target:ApproachContact(start,delta,shape);
     }
 
-    private SpatialCoordinate ApproachContact(SpatialCoordinate start,Vector3 delta,float radius)
+    private SpatialCoordinate ApproachContact(SpatialCoordinate start,Vector3 delta,Clearance shape)
     {
         float low=0,high=1;
         for(var i=0;i<10;i++)
         {
             var mid=(low+high)*.5f;
-            if(CanOccupy(Translate(start,delta*mid),radius))low=mid;
+            if(CanOccupy(Translate(start,delta*mid),shape))low=mid;
             else high=mid;
         }
         return Translate(start,delta*low);

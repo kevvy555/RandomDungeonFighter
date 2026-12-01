@@ -70,8 +70,8 @@
       "id": "S05",
       "issue": 85,
       "title": "Introduce anatomy-aware collision and world scale",
-      "status": "design-in-progress",
-      "notes": "One-voxel clearance audit; retain existing collision envelope until scale and pose contracts validated. S06 is independent."
+      "status": "prototype-implemented-production-migration-pending",
+      "notes": "Candidate 3m/tile calibrated against 2.75m max seeded height and one-voxel clearances. Independent height/radius and oriented conservative terrain envelope share existing sweep; intentionally not enabled for live movement until dynamic and persistence contracts migrated."
     },
     {
       "id": "S06",
