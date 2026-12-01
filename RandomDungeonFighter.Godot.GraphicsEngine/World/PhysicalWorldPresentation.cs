@@ -29,6 +29,8 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly TerrainChangeSubscription _changes;
     private readonly Camera3D _camera;
     private bool _underground;
+    private bool _surface;
+    private Vector3 _surfaceUp=Vector3.Up;
     private readonly FirstPersonEquipmentRenderer _firstPerson;
     private Vector3 _playerRenderPoint;
     private Vector3 _playerForward;
@@ -103,6 +105,8 @@ public sealed class PhysicalWorldPresentation : IDisposable
         var ray=_camera.ProjectRayNormal(cursor);
         if(_underground&&capturedHeading.HasValue)
             ray=WorldCameraPose.LookDirection(capturedHeading.Value,CameraControls.LookPitch);
+        else if(_surface&&capturedHeading.HasValue&&CameraControls.FirstPerson)
+            ray=WorldCameraPose.SurfaceLookDirection(_surfaceUp,capturedHeading.Value,CameraControls.LookPitch);
         else if(_underground&&!CameraControls.FirstPerson)
             ray=WorldCameraPose.UndergroundAim(_camera.ProjectRayOrigin(cursor),ray,_playerRenderPoint,_playerForward);
         var direction=RenderCoordinateMapper.DirectionToCore(ray);
@@ -123,7 +127,9 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _playerRenderPoint=mapper.ToRender(player.Position);
         _playerForward=new Vector3(MathF.Sin(player.FacingAngle),0,MathF.Cos(player.FacingAngle));
         var cell=VoxelAddress.FromPosition(player.Position,mapper.SegmentSize);
-        var firstPerson=_underground&&CameraControls.FirstPerson;
+        _surface=player.Context==PhysicalMovementContext.Surface;
+        _surfaceUp=_surface&&nearest is not null?WorldCameraPose.SurfaceUp(_playerRenderPoint,nearest.RenderCenter(mapper)):Vector3.Up;
+        var firstPerson=(_underground||_surface&&nearest is not null)&&CameraControls.FirstPerson;
         (long Segment,int Local)? upperLayer=_underground&&!firstPerson?(cell.Segment.SegZ,cell.Z):null;
         _terrain.SetOptions(new(RenderState.ShowFloor,RenderState.ShowInteriorWalls,RenderState.ShowExteriorWalls),
             RenderState.ShowContours,upperLayer);

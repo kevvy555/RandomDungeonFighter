@@ -110,7 +110,7 @@ public partial class GameRoot : Node
 
     public override void _Input(InputEvent inputEvent)
     {
-        if(TryHandleDungeonMouseLook(inputEvent))
+        if(TryHandleBodyShortcut(inputEvent)||TryHandleDungeonMouseLook(inputEvent))
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -123,7 +123,21 @@ public partial class GameRoot : Node
                 source.SetKey(gameKey, key.Pressed);
     }
 
-    private GameSessionController? ActiveUndergroundController()
+    private bool TryHandleBodyShortcut(InputEvent inputEvent)
+    {
+        if(!_initialized||_services is null||_mountedScreen!=GameFlowScreen.Dungeon||
+            Services.App.Flow.State.Screen!=GameFlowScreen.Dungeon||WorldInputBlocked||
+            GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit||
+            inputEvent is not InputEventKey {Pressed:true,Echo:false} key)return false;
+        var physical=key.PhysicalKeycode!=Key.None?key.PhysicalKeycode:key.Keycode;
+        if(physical!=Key.B)return false;
+        ReleaseMouseCapture();
+        ResetInput();
+        Services.App.Flow.GoToBodyDamage();
+        return true;
+    }
+
+    private GameSessionController? ActiveGroundController()
     {
         if(!_initialized||_services is null||_mountedScreen!=Services.App.Flow.State.Screen)return null;
         var controller=_mountedScreen switch
@@ -132,7 +146,7 @@ public partial class GameRoot : Node
             GameFlowScreen.ArenaFight when _arena?.Fight.Outcome is null=>_arena?.Controller,
             _=>null
         };
-        return controller is {IsPlaying:true}&&controller.GetPhysicalPlayerView().Context==PhysicalMovementContext.Underground
+        return controller is {IsPlaying:true}&&controller.GetPhysicalPlayerView().Context is (PhysicalMovementContext.Underground or PhysicalMovementContext.Surface)
             ?controller:null;
     }
 
@@ -140,7 +154,9 @@ public partial class GameRoot : Node
 
     private void RefreshMouseCapture()
     {
-        var desired=_mouseLookRequested&&ActiveUndergroundController() is not null&&
+        var controller=ActiveGroundController();
+        var desired=_mouseLookRequested&&controller is not null&&_physicalPresentation is { } presentation&&
+            DungeonMouseLook.SupportsMouseLook(controller.GetPhysicalPlayerView().Context,presentation.CameraControls.FirstPerson)&&
             !WorldInputBlocked&&_worldDiagnostics?.Root.Visible!=true;
         if(desired==MouseCaptured)return;
         if(desired)
@@ -166,7 +182,7 @@ public partial class GameRoot : Node
 
     private bool TryHandleDungeonMouseLook(InputEvent inputEvent)
     {
-        if(ActiveUndergroundController() is not { } controller||_physicalPresentation is not { } presentation||
+        if(ActiveGroundController() is not { } controller||_physicalPresentation is not { } presentation||
             WorldInputBlocked)return false;
         if(inputEvent is InputEventKey {Pressed:true,Echo:false} key&&
             GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit))
@@ -181,13 +197,16 @@ public partial class GameRoot : Node
             if(physical==Key.C)
             {
                 presentation.CameraControls.TogglePerspective();
+                RefreshMouseCapture();
                 return true;
             }
         }
-        if(!MouseCaptured||_worldDiagnostics?.Root.Visible==true)return false;
+        var context=controller.GetPhysicalPlayerView().Context;
+        if(!MouseCaptured||_worldDiagnostics?.Root.Visible==true||
+            !DungeonMouseLook.SupportsMouseLook(context,presentation.CameraControls.FirstPerson))return false;
         if(inputEvent is InputEventMouseMotion motion)
         {
-            controller.FacingAngle=DungeonMouseLook.Turn(controller.FacingAngle,motion.Relative.X);
+            controller.FacingAngle=DungeonMouseLook.Turn(controller.FacingAngle,motion.Relative.X,context);
             presentation.CameraControls.LookVertical(motion.Relative.Y);
             return true;
         }

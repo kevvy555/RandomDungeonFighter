@@ -88,7 +88,7 @@ public sealed class DungeonHud
         }
         if (browser is not null) actions.AddChild(GameControls.ActionButton("Dungeons", browser));
         actions.AddChild(GameControls.ActionButton("Inventory (I)", inventory));
-        actions.AddChild(GameControls.ActionButton("Body & injuries", anatomy));
+        actions.AddChild(GameControls.ActionButton("Body & injuries (B)", anatomy));
         actions.AddChild(GameControls.ActionButton("Crafting (O)", crafting));
         actions.AddChild(GameControls.ActionButton("Pause / save (Esc)", pause));
     }
@@ -101,7 +101,7 @@ public sealed class DungeonHud
         _context.Text=$"{view.Context}\nSegment {p.Segment}\nLocal XYZ: {p.Local.X:F2}, {p.Local.Y:F2}, {p.Local.Z:F2}";
         _help.Text=view.Context switch
         {
-            PhysicalMovementContext.Surface=>"W/S move | A/D turn | Q/E strafe\nT/F ascend/descend | R/G next/prev entry\n+ / X speed | Wheel zoom",
+            PhysicalMovementContext.Surface=>"W/S move | A/D turn | Q/E strafe\nC camera | First-person mouse look | Tab cursor\nT/F ascend/descend | R/G next/prev entry\n+ / X speed | Wheel zoom",
             PhysicalMovementContext.Space=>"W/S thrust | A/D turn | Q/E strafe\nT/F vertical thrust | + / X speed\nWheel zoom",
             _=>"W/S move | A/D turn | Q/E strafe\nMouse look | C camera | Tab cursor\nT/F climb | Shift run | Space jump\n+ / X speed | Wheel zoom"
         };
