@@ -115,6 +115,46 @@ public sealed class PhysicalWeaponTargetingTest
         var weapon=Weapon(actor.Rig,new(0,0,1),new(.2f,.2f,.5f));
         var hit=PhysicalWeaponTargeting.FirstContact(World(body),body,actor.Position,frame,actor.Rig,weapon,new[]{target});
         Assert.That(hit?.Creature?.Creature,Is.SameAs(target.Creature));
-        Assert.That(hit?.Distance,Is.InRange(.75f,1.25f));
+        Assert.That(hit?.Distance,Is.EqualTo(.75f).Within(.00001f));
+        // Validate the witness against the actual box, not just a broad range.
+        var local=frame.ToRig(PhysicalSight.Difference(hit!.Position,actor.Position,Size))/actor.Rig.Scale;
+        Assert.That(Matrix4x4.Invert(weapon.Parts[0].MeshTransform,out var inverse),Is.True);
+        var unit=Vector3.Abs(Vector3.Transform(local,inverse));
+        Assert.That(Math.Max(unit.X,Math.Max(unit.Y,unit.Z)),Is.LessThanOrEqualTo(.5001f));
+    }
+
+    [Test]
+    public void EarlierStrikeSampleWinsOverLaterImpactAndMissingSamplesMiss()
+    {
+        var body=new CelestialBodyState();
+        for(var x=-1;x<=2;x++)for(var y=1;y<=3;y++)body.SetRoom(x,y,3);
+        var actor=Actor(P(-1));var target=Actor(P(0));
+        var early=Weapon(actor.Rig,new(0,0,1),new(.2f,.2f,.5f));
+        var late=Weapon(actor.Rig,new(.6f,0,1),new(.1f,.2f,.4f));
+        var world=World(body);
+        Assert.That(Hit(body,actor,late,target),Is.Null);
+        var hit=PhysicalWeaponTargeting.FirstStrikeContact(world,body,actor.Position,Frame,
+            new[]{(actor.Rig,early),(actor.Rig,late)},new[]{target});
+        Assert.That(hit?.Creature?.Creature,Is.SameAs(target.Creature));
+        Assert.That(hit?.WeaponPartId,Is.EqualTo(early.Parts[0].PartId));
+        Assert.That(PhysicalWeaponTargeting.FirstStrikeContact(world,body,actor.Position,Frame,
+            Array.Empty<(PhysicalRigSnapshot,PhysicalHeldWeaponPose)>(),new[]{target}),Is.Null);
+    }
+
+    [Test]
+    public void EarlierWallContactCannotBeReplacedByLaterCreatureContact()
+    {
+        var body=new CelestialBodyState();
+        for(var x=-1;x<=2;x++)body.SetRoom(x,2,3);
+        body.SetRoom(-1,1,3);
+        var actor=Actor(P(-1));var target=Actor(P(0));
+        var early=Weapon(actor.Rig,new(.65f,0,0),new(.5f,.2f,.2f));
+        var late=Weapon(actor.Rig,new(0,0,1),new(.2f,.2f,.5f));
+        var world=World(body);
+        Assert.That(Hit(body,actor,late,target)?.Creature?.Creature,Is.SameAs(target.Creature));
+        var hit=PhysicalWeaponTargeting.FirstStrikeContact(world,body,actor.Position,Frame,
+            new[]{(actor.Rig,early),(actor.Rig,late)},new[]{target});
+        Assert.That(hit?.Terrain,Is.Not.Null);
+        Assert.That(hit?.Creature,Is.Null);
     }
 }

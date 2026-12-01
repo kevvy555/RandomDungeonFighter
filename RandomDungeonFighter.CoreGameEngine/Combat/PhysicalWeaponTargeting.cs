@@ -62,6 +62,19 @@ public static class PhysicalWeaponTargeting
         return best;
     }
 
+    /// <summary>Return the first witnessed contact in chronological strike
+    /// sample order. Never choose a later closer hit through an earlier wall.</summary>
+    public static PhysicalWeaponContact? FirstStrikeContact(WorldVolumeQueries world,CelestialBodyState body,
+        SpatialCoordinate actorCenter,PhysicalRigFrame frame,
+        IEnumerable<(PhysicalRigSnapshot Rig,PhysicalHeldWeaponPose Weapon)> samples,
+        IEnumerable<PhysicalMeleeCandidate> candidates)
+    {
+        var targets=candidates.ToArray();
+        foreach(var (rig,weapon) in samples)
+            if(FirstContact(world,body,actorCenter,frame,rig,weapon,targets) is { } hit)return hit;
+        return null;
+    }
+
     private static bool Earlier(PhysicalWeaponContact candidate,PhysicalWeaponContact? current)
     {
         if(current is null||candidate.Distance<current.Distance-Epsilon)return true;

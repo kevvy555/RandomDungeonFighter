@@ -19,6 +19,7 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         internal CreaturePosePlayer Player=new(layout,tuning);
         internal SpatialCoordinate? Previous;
         internal PhysicalRigSnapshot? Snapshot;
+        internal IEnumerable<PhysicalRigSnapshot>? Strike;
         internal TerrainFootPlacement Feet=new();
     }
     private readonly Dictionary<EntityId,Entry> _entries=new();
@@ -27,6 +28,8 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
     // Physical cadence reads movement; it no longer modulates authoritative speed.
     public float StrideMultiplier(EntityId id)=>1;
     public PhysicalRigSnapshot? Get(EntityId id)=>_entries.GetValueOrDefault(id)?.Snapshot;
+    public IEnumerable<PhysicalRigSnapshot> GetStrike(EntityId id)=>
+        _entries.GetValueOrDefault(id)?.Strike??Array.Empty<PhysicalRigSnapshot>();
     public void Clear()=>_entries.Clear();
 
     public void Advance(GameSessionController controller,CreatureEntity? player,float seconds,float? playerSwing,
@@ -120,6 +123,12 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
             snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,definition,pose,entry.Player.GroundContact,
                 frame.KickSide,nativePose:native,resolvedCenter:snapshot.CenterOffset,calibration:calibration);
         entry.Snapshot=snapshot;
+        entry.Strike=null;
+        if(calibration is not null&&native is not null&&grip is not null&&
+            action is {ImpactFraction:{ } impactFraction,WeaponId:{ } strikeId}&&
+            action.Progress==impactFraction&&resolveItem(strikeId) is { } strikeWeapon)
+            entry.Strike=PhysicalStrikeTrajectory.Sample(creature,definition,pose,native,snapshot,
+                entry.Player.GroundContact,grip,strikeWeapon,frame.LocalAim,impactFraction,calibration);
         live.Add(creature.Id);
     }
 }

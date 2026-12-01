@@ -10,13 +10,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 /// All joints rotate about their fixed attachment; never translate a limb.</summary>
 public static class NativeSwingPose
 {
+    public static float StrikeStart(float impactFraction)=>Math.Max(.01f,impactFraction-.20f);
+
     public static void Apply(NativeCreaturePose pose,IReadOnlyList<RigPart> parts,
         EquippedGripAssessment grip,float progress,Vector3? localAim=null,float? impactFraction=null)
     {
         if(!float.IsFinite(progress))return;
         progress=Math.Clamp(progress,0,1);
         var impact=impactFraction is { } f&&float.IsFinite(f)&&f>0&&f<=1?f:SwingClipFactory.Timing(grip.Style).ImpactFraction;
-        var windup=Math.Max(.01f,impact-.20f);
+        var windup=StrikeStart(impact);
         var follow=impact+(1-impact)*.4f;
         var weight=progress<=windup?Smooth(progress/windup):progress>=follow
             ?1-Smooth((progress-follow)/Math.Max(.0001f,1-follow)):1;

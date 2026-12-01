@@ -368,9 +368,19 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             view.Context==PhysicalMovementContext.Surface&&controller.FindSphereShape() is { } sphere
                 ?PhysicalRigFrame.Surface(origin,sphere,world.SegmentSize,view.FacingAngle)
                 :PhysicalRigFrame.Underground(view.FacingAngle);
-        var striking=held with {Parts=held.Parts.Where(p=>
+        PhysicalHeldWeaponPose Eligible(PhysicalHeldWeaponPose pose)=>pose with {Parts=pose.Parts.Where(p=>
             CombatContactPartSelector.IsPhysicalContactPart(weapon,definitions,p.PartId)).ToArray()};
-        return PhysicalWeaponTargeting.FirstContact(world,body,origin,frame,rig,striking,candidates);
+        IEnumerable<(PhysicalRigSnapshot Rig,PhysicalHeldWeaponPose Weapon)> Samples()
+        {
+            foreach(var sample in _poses.GetStrike(swing.Attacker.Id))
+            {
+                if(ReferenceEquals(sample,rig))continue;
+                if(PhysicalHeldWeaponPose.Create(sample,weapon,swing.Grip) is { } posed)
+                    yield return (sample,Eligible(posed));
+            }
+            yield return (rig,Eligible(held));
+        }
+        return PhysicalWeaponTargeting.FirstStrikeContact(world,body,origin,frame,Samples(),candidates);
     }
 
     private IEnumerable<PhysicalMeleeCandidate> Candidates(CelestialBodyState body,Character player,
