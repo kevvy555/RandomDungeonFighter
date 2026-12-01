@@ -141,7 +141,9 @@ public sealed class AssemblyCanvasScreen
         ?_definitionsShown[_definition.Selected]:null;
     private void UpdateCost()
     {
-        _cost.Text=SelectedDefinition() is { } p?$"Required: {PhysicalAssemblyDraft.MaterialCost(p.ToPartDef()):F2} kg":"Select a definition.";
+        _cost.Text=SelectedDefinition() is { } p && _material.Selected>=0 && _material.Selected<_materials.Count
+            ?$"Required: {_draft.RequiredMass(p.Id,_materials[_material.Selected],AssemblyTransform.Identity):F3} kg"
+            :"Select a definition and material.";
     }
     private void Add()
     {
