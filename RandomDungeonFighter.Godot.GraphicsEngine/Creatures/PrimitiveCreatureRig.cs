@@ -66,7 +66,12 @@ public sealed class PrimitiveCreatureRig
         Creature.BodyParts.Where(p => !p.IsOrgan).All(p => ReferenceEquals(p, _joints[p.ComponentId].Layout.Part));
 
     public void Place(Vector3 position, Vector3 up, Vector3 forward, float extent)
+        =>PlaceAtScale(position,up,forward,_layout.LargestExtent>0?extent/_layout.LargestExtent:1f);
+
+    /// <summary>World projection of Core's tiles-per-metre scale, converted to render units.</summary>
+    public void PlaceAtScale(Vector3 position,Vector3 up,Vector3 forward,float factor)
     {
+        if(!float.IsFinite(factor)||factor<=0)throw new ArgumentOutOfRangeException(nameof(factor));
         Root.Position = position;
         if (up.LengthSquared() < .00001f) up = Vector3.Up;
         up = up.Normalized();
@@ -76,9 +81,6 @@ public sealed class PrimitiveCreatureRig
         forward = (forward - up * forward.Dot(up)).Normalized();
         var right = up.Cross(forward).Normalized();
         Root.Basis = new Basis(right, up, forward);
-        // Until the physical collision solver supports anatomical dimensions,
-        // fit the visual envelope to its existing occupied-cell clearance.
-        var factor = _layout.LargestExtent > 0 ? extent / _layout.LargestExtent : 1f;
         Root.Scale = Vector3.One * factor;
         _center.Rotation = Creature.IsDead ? new Vector3(MathF.PI / 2, 0, 0) : Vector3.Zero;
         _center.Position = -(_center.Basis * Convert(_layout.BoundsCenter));

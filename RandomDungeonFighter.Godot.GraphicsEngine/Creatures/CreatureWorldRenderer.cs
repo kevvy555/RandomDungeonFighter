@@ -83,10 +83,17 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
         }
         var radius = creature.CollisionRadius > 0 ? Math.Clamp(creature.CollisionRadius, .01f, .49f) : .35f;
         rig.SetRenderModes(creature.IsDead?RenderState.Corpses:RenderState.Creatures,RenderState.Blood);
-        rig.Place(point, up, forward, radius * 2 * unitsPerTile);
         if(resolvePose?.Invoke(creature.Id) is { } snapshot && snapshot.IsDead==creature.IsDead)
+        {
+            if(snapshot.Layout.LargestExtent>0)rig.PlaceAtScale(point,up,forward,snapshot.Scale*unitsPerTile);
+            else rig.Place(point,up,forward,radius*2*unitsPerTile);
             rig.ApplySnapshot(snapshot);
-        else rig.Advance(frame);
+        }
+        else
+        {
+            rig.Place(point,up,forward,radius*2*unitsPerTile);
+            rig.Advance(frame);
+        }
         visible.Add(creature.Id);
     }
 

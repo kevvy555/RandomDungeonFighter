@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
@@ -21,17 +22,27 @@ public sealed class PhysicalRigSnapshot
     public Vector3 CenterOffset {get;}
     public bool IsDead {get;}
     public float Scale {get;}
+    public float StandingHalfHeight {get;}
+    public bool UsesAnatomicalScale {get;}
     public int? KickSide {get;}
     public float BobScale {get;}
 
     private PhysicalRigSnapshot(CreatureRigLayout layout,IReadOnlyList<PhysicalRigJoint> joints,
-        Vector3 center,bool dead,float scale,int? kickSide,float bobScale)
-    { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale;KickSide=dead?null:kickSide;BobScale=bobScale; }
+        Vector3 center,bool dead,float scale,int? kickSide,float bobScale,float standingHalfHeight,bool anatomical)
+    { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale;KickSide=dead?null:kickSide;BobScale=bobScale;
+        StandingHalfHeight=standingHalfHeight;UsesAnatomicalScale=anatomical; }
 
     public static PhysicalRigSnapshot Create(CreatureEntity creature,CreatureRigLayout layout,
-        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1,NativeCreaturePose? nativePose=null,Vector3? resolvedCenter=null)
+        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1,NativeCreaturePose? nativePose=null,Vector3? resolvedCenter=null,PhysicalAnatomyCalibration? calibration=null)
     {
         var dead=creature.IsDead;
+        // Corpses retain their existing stack/placement contract until posture
+        // clearance migrates. Living physical poses share the explicit scale.
+        var anatomical=!dead&&calibration is not null;
+        var radius=creature.CollisionRadius>0?Math.Clamp(creature.CollisionRadius,.01f,.49f):.35f;
+        var scale=anatomical?calibration!.TilesPerMetre:layout.LargestExtent>0?2*radius/layout.LargestExtent:1;
+        var halfHeight=anatomical?calibration!.Envelope(layout).HalfHeight:radius;
+        var supportExtent=anatomical?2*halfHeight/scale:layout.LargestExtent;
         var constraints=ResolveConstraints(species);
         var nativeLimits=NativeJointLimits.Overrides(species);
         var torso=layout.Parts.FirstOrDefault(p=>p.Part.PartType==BodyPartType.Torso)?.Size.X??1;
@@ -77,14 +88,13 @@ public sealed class PhysicalRigSnapshot
                 for(var y=-1;y<=1;y+=2)
                 for(var z=-1;z<=1;z+=2)
                     bottoms.Add(Vector3.Transform(new Vector3(x,y,z)*.5f,j.MeshTransform).Y);
-            var offset=Vector3.UnitY*FootContactAlignment.Offset(bottoms,layout.LargestExtent);
+            var offset=Vector3.UnitY*FootContactAlignment.Offset(bottoms,supportExtent);
             center+=offset;
             for(var i=0;i<joints.Count;i++)joints[i]=joints[i] with
                 {MeshTransform=joints[i].MeshTransform*Matrix4x4.CreateTranslation(offset),
                     JointTransform=joints[i].JointTransform*Matrix4x4.CreateTranslation(offset)};
         }
-        var radius=creature.CollisionRadius>0?Math.Clamp(creature.CollisionRadius,.01f,.49f):.35f;
-        return new(layout,joints,center,dead,layout.LargestExtent>0?2*radius/layout.LargestExtent:1,kickSide,bobScale);
+        return new(layout,joints,center,dead,scale,kickSide,bobScale,halfHeight,anatomical);
     }
 
     public static bool IsRounded(BodyPartType type)=>type is BodyPartType.Head or BodyPartType.Eye or BodyPartType.Shoulder;
