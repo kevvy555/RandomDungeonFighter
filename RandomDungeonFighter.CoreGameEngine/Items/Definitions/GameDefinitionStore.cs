@@ -17,6 +17,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
     public sealed class GameDefinitionStore : IDefinitionStore
     {
         private readonly StubPartDefinitionService _partService;
+        private readonly bool _physicalCatalogue;
         private readonly Dictionary<DefinitionId, MaterialDef> _materials = new();
         private readonly Dictionary<DefinitionId, ProcessingRecipeDef> _recipes = new();
         private readonly Dictionary<DefinitionId, ProcessingStationDef> _stations = new();
@@ -25,13 +26,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         public DefinitionVersion DefinitionVersion { get; } = new DefinitionVersion("v1.0");
         public HardLimitsDef Limits { get; }
 
-        public GameDefinitionStore(GameDefinitionsDocument doc, StubPartDefinitionService partService)
+        public GameDefinitionStore(GameDefinitionsDocument doc, StubPartDefinitionService partService, bool physicalCatalogue = false)
         {
             _partService = partService;
+            _physicalCatalogue = physicalCatalogue;
             Limits = doc.HardLimits ?? DefaultHardLimits.Create();
 
+            var seeds = physicalCatalogue ? GameDataSeeder.CreateSeedDocument().Materials.ToDictionary(m=>m.Id) : null;
             foreach (var m in doc.Materials)
-                _materials[m.Id] = m;
+            {
+                // Seed catalogue values below 100 are authored in g/cm3 (except explicitly
+                // SI-valued entries such as blood). Existing SI overrides stay unchanged.
+                var legacy = seeds is not null && seeds.TryGetValue(m.Id,out var seed) &&
+                    seed.BaseProps.Density < 100 && m.BaseProps.Density < 100;
+                _materials[m.Id] = physicalCatalogue ? m with
+                {
+                    PhysicalDensityKgPerM3 = m.PhysicalDensityKgPerM3 ?? m.BaseProps.Density * (legacy ? 1000 : 1)
+                } : m;
+            }
 
             foreach (var r in doc.Recipes)
                 _recipes[r.Id] = r;
@@ -47,7 +59,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         {
             _partDefs.Clear();
             foreach (var partDef in _partService.GetAllPartDefs())
-                _partDefs[partDef.Id] = partDef;
+                _partDefs[partDef.Id] = _physicalCatalogue ? partDef with
+                { MetresPerAuthoringUnit = global::RandomDungeonFighter.CoreGameEngine.Items.PhysicalItemMeasurements.CatalogueMetresPerUnit } : partDef;
         }
 
         // === Get (throws on missing) ===
