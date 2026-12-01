@@ -91,7 +91,7 @@ public sealed class PrimitiveCreatureRig
         var pose=Creature.IsDead?null:_posePlayer.Step(frame,grip);
         var native=Creature.IsDead?null:_posePlayer.SampleNativeLocomotion(frame,grip);
         ApplySnapshot(PhysicalRigSnapshot.Create(Creature,_layout,_species,pose,
-            _posePlayer.GroundContact,bobScale:_posePlayer.BobScale,nativePose:native));
+            _posePlayer.GroundContact,frame.KickSide,bobScale:_posePlayer.BobScale,nativePose:native));
     }
 
     public void ApplyPose(AnimationPose? pose) =>

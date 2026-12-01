@@ -1,0 +1,5 @@
+# S17 / #97 native diagnostic parity checkpoint
+
+LimbInspectionPreview previously sampled only legacy clips, including while production used native gait, swing and vertical poses. Its isolated sampler now uses the same CreaturePosePlayer native path and canonical PhysicalRigSnapshot; selected diagnostic offsets are applied to native anatomical angles within existing joint limits. Legacy kick/nod tracks and rest editing remain supported. The fallback PrimitiveCreatureRig.Advance also now forwards the kick-side identity to the snapshot. No authoritative state, combat timeline, world scale, terrain IK or equipment ownership changed.
+
+Tests compare unmodified diagnostic snapshots with canonical native sampling across every seeded species for idle, walk, jump, fall, landing, kick and nod, plus bounded selected-joint offsets. Managed CI pending. Manual screenshots, camera/remote/arena paths, terrain and support-grip IK in the isolated preview and production scale activation remain open. Architecture: pure presentation-only sampler, existing Core algorithms reused, no Godot dependency introduced into Core. No oversized methods or additional dependencies.
