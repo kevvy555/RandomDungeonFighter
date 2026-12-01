@@ -39,7 +39,7 @@ public sealed class CharacterService
         _itemStorage = itemStorage;
         _density = density;
 
-        _containers = new ContainerService(itemStorage, density);
+        _containers = new ContainerService(itemStorage, density, definitions);
         var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, _containers);
         var equipmentHandler = new EquipmentCommandHandler(ResolveCharacter,
             species is null?null:species.GetDefinition,definitions is null?null:new ArmourCoverageBuilder(definitions),
