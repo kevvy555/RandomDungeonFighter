@@ -1,11 +1,13 @@
 using Godot;
+using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.World;
 
-public sealed class TerrainMaterialPalette(MaterialColorLookup? lookup)
+public sealed class TerrainMaterialPalette(MaterialColorLookup? lookup,LegacyCreatureTextures? creatureTextures=null)
 {
+    public LegacyCreatureTextures? CreatureTextures {get;}=creatureTextures;
     public Color GetColor(DefinitionId? material)
     {
         var argb = lookup?.GetColor(material.GetValueOrDefault()) ?? 0xFF505050u;
