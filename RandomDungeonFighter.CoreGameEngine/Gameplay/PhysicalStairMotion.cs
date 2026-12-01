@@ -65,6 +65,22 @@ public sealed class PhysicalStairMotion(WorldVolumeQueries world, TerrainMotionS
         return position;
     }
 
+    /// <summary>A carved bridge is a real face-connected stair pair. Active
+    /// horizontal traversal may continue across it; it is not a solid floor.</summary>
+    public bool IsBridgeTraversal(SpatialCoordinate position,Vector2 intent,CelestialBodyState body)
+    {
+        if(intent.LengthSquared()<.00001f)return false;
+        var cell=VoxelAddress.FromPosition(position,Size);
+        if(world.GetTileType(cell)!=VoxelTileType.Stairs)return false;
+        var (x,y,z)=cell.ToAbsolute(Size);
+        var direction=body.GetDirection(x,y,z);
+        if(direction>(byte)CardinalDirection.West)return false;
+        var (dx,dy)=RoomShapeGenerator.DirectionOffset((CardinalDirection)direction);
+        if(Math.Abs(Vector2.Dot(Vector2.Normalize(intent),new Vector2(dx,dy)))<.7f)return false;
+        return IsMatchingStair(cell.Offset(0,0,-1,Size),direction,body)&&
+            IsMatchingStair(cell.Offset(-dx,-dy,0,Size),direction,body);
+    }
+
     private bool IsMatchingStair(VoxelAddress cell,byte direction,CelestialBodyState body)
     {
         var (x,y,z)=cell.ToAbsolute(Size);

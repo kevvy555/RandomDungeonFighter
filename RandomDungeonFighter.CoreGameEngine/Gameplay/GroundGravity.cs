@@ -33,7 +33,16 @@ public sealed class GroundGravity
         if(!float.IsFinite(up.LengthSquared())||up.LengthSquared()<.0001f)throw new ArgumentOutOfRangeException(nameof(up));
         if(seconds==0)return center;
         up=Vector3.Normalize(up);
-        if(HasSupport(solver,center,radius,up)){Reset();return center;}
+        if(HasSupport(solver,center,radius,up))
+        {
+            // The support probe is a tolerance, not an invisible floor.
+            // Finish settling toward real swept contact using a bounded
+            // displacement; otherwise a navigation waypoint at the actual
+            // floor can remain unreachable by a fraction of a tile.
+            Reset();
+            var settle=Math.Min(.025f,.5f*Acceleration*seconds*seconds);
+            return solver.Sweep(center,-up*settle,radius,false);
+        }
         var before=_speed;
         _speed=Math.Min(FallCap,_speed+Acceleration*seconds);
         var travel=(before+_speed)*.5f*seconds;

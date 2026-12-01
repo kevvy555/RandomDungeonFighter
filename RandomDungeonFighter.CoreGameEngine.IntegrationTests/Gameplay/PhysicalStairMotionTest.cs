@@ -34,6 +34,21 @@ public sealed class PhysicalStairMotionTest
     }
 
     [Test]
+    public void IdleActorOnOpenStairBridgeFallsToActualTread()
+    {
+        var (body,spatial,world,region)=Fixture();
+        var start=VoxelAddress.FromAbsolute(7,0,3,Size).Center;
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,world,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Underground,0,(0,0,0)),
+            getBodyState:id=>id==region.Id?body:null);
+        Assert.That(motion.IsSupported,Is.False);
+        for(var i=0;i<120;i++)motion.ApplyGroundGravity(1f/60);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,Size).ToAbsolute(Size),Is.EqualTo((7L,0L,2L)));
+        Assert.That(motion.IsSupported,Is.True);
+    }
+
+    [Test]
     public void StairMotionDoesNotBypassAnActorOnTheNextTread()
     {
         var (body,_,world,_) = Fixture();

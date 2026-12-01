@@ -25,6 +25,7 @@ public sealed class PhysicalPlayerMotion
     private (double X,double Y,double Z) _velocity;
     private double _grace;
     private readonly GroundGravity _gravity = new();
+    private bool _activeStairTraversal;
     private DoorInstance? _pushedDoor;
     private DoorManager? _pushedDoors;
     private const double LaunchAltitude=10;
@@ -177,6 +178,7 @@ public sealed class PhysicalPlayerMotion
 
     public void MoveGround(InputState input,float facing,float distance)
     {
+        _activeStairTraversal=false;
         if(Context==PhysicalMovementContext.Space)throw new InvalidOperationException("Player is in space.");
         if(!float.IsFinite(distance)||distance<0)throw new ArgumentOutOfRangeException(nameof(distance));
         if(distance==0){ReleaseDoorPush();return;}
@@ -194,6 +196,7 @@ public sealed class PhysicalPlayerMotion
         UpdateGroundContext();
         if(Context!=PhysicalMovementContext.Underground||BodyId is not { } id||
            _getBodyState?.Invoke(id) is not { } body){ReleaseDoorPush();return;}
+        _activeStairTraversal=Position!=start&&_stairs.IsBridgeTraversal(Position,direction,body);
         var (x,y,z)=SpatialCoordinateMath.RelativeTo(Position,start,Size);
         var remaining=distance-(float)Math.Sqrt(x*x+y*y+z*z);
         if(remaining<=.0001f){ReleaseDoorPush();return;}
@@ -221,6 +224,7 @@ public sealed class PhysicalPlayerMotion
         _gravity.Reset();
         Commit(stairPosition);
         UpdateGroundContext();
+        _activeStairTraversal=Context==PhysicalMovementContext.Underground;
     }
 
     private void ReleaseDoorPush()
@@ -357,12 +361,12 @@ public sealed class PhysicalPlayerMotion
         if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
         if(Context==PhysicalMovementContext.Space||seconds==0)return;
         var sphere=CurrentSphere!;
-        // Open entrance/shaft cells are empty space, not support. Stair treads
-        // still use the existing annotated walking model until their physical
-        // support and traversal are converted together (Feature #80, S03).
-        if(Context==PhysicalMovementContext.Underground &&
-           _queries.GetTileType(VoxelAddress.FromPosition(Position,Size)) is
-               (VoxelTileType.Stairs or VoxelTileType.JunctionStairs or VoxelTileType.JunctionRoomStairs))
+        // A successful, direction-validated stair step can use its movement
+        // budget for vertical traversal. Consume the permission once; an idle
+        // actor on an open bridge has no support from the annotation itself.
+        var activeStair=_activeStairTraversal;
+        _activeStairTraversal=false;
+        if(Context==PhysicalMovementContext.Underground&&activeStair)
         {
             _gravity.Reset();
             return;

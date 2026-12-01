@@ -379,7 +379,8 @@ public sealed class PhysicalPlayerMotionTest
             var before=motion.Position;
             var ax=Math.Abs(d.X);var ay=Math.Abs(d.Y);var az=Math.Abs(d.Z);
             var step=Math.Min(.12f,Math.Max(ax,Math.Max(ay,az)));
-            if(az>=ax&&az>=ay)motion.AdjustVertical(Math.CopySign(step,d.Z));
+            var climbed=false;
+            if(az>=ax&&az>=ay)climbed=motion.TryAdjustVertical(Math.CopySign(step,d.Z));
             else if(ax>=ay)
                 motion.MoveGround(InputState.None with{StrafeRight=d.X>0,StrafeLeft=d.X<0},0,step);
             else motion.MoveGround(InputState.None with{Down=d.Y>0,Up=d.Y<0},0,step);
@@ -389,10 +390,10 @@ public sealed class PhysicalPlayerMotionTest
                 Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
                 // Deliberate vertical input uses the same exclusive climb/fall
                 // sequencing as UpdatePhysical. Horizontal movement still falls.
-                if(!(az>=ax&&az>=ay))motion.ApplyGroundGravity(.05f);
+                if(!climbed||!motion.CanContinueVerticalMotion)motion.ApplyGroundGravity(.05f);
             }
         }
-        Assert.Fail($"Generated connector movement did not reach {goal}.");
+        Assert.Fail($"Generated connector movement did not reach {goal}; requested {target}; actual {motion.Position}; supported {motion.IsSupported}; fall speed {motion.Capture(0).FallSpeed}.");
     }
 
     private static void AssertBoundedMotion(PhysicalPlayerMotion motion,TerrainMotionSolver clearance,

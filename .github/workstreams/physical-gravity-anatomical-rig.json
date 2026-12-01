@@ -28,7 +28,8 @@
       "id": "S03",
       "issue": 83,
       "title": "Validate generated entrances and stair traversal under gravity",
-      "status": "planned"
+      "status": "implementation-in-progress",
+      "notes": "Removed idle stair exemption; validated active stair traversal, swept floor contact settling, improved generated-route diagnostics. Full generated entrance and stair regression pending; further adjustments may be required."
     },
     {
       "id": "S04",
