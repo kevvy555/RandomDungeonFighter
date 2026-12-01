@@ -71,7 +71,14 @@
       "issue": 85,
       "title": "Introduce anatomy-aware collision and world scale",
       "status": "prototype-implemented-production-migration-pending",
-      "notes": "Candidate 3m/tile calibrated against 2.75m max seeded height and one-voxel clearances. Independent height/radius and oriented conservative terrain envelope share existing sweep; intentionally not enabled for live movement until dynamic and persistence contracts migrated."
+      "notes": "Candidate 3m/tile calibrated against 2.75m max seeded height and one-voxel clearances. Independent height/radius and oriented conservative terrain envelope share existing sweep; intentionally not enabled for live movement until dynamic and persistence contracts migrated.",
+      "validation": {
+        "sha": "c8fc0cf67d0c82149fcea870f87e4f82d32b66c5",
+        "run": 46626513523,
+        "core": 737,
+        "dal": 9,
+        "godot": 129
+      }
     },
     {
       "id": "S06",
@@ -119,14 +126,22 @@
       "id": "S09",
       "issue": 89,
       "title": "Correct rest transforms and anatomical joint attachments",
-      "status": "implementation-in-progress",
-      "notes": "Stable persisted external attachments, fixed rest pivots and joint overlap. Legacy inferred layout retained when metadata absent. Native pose/IK and runtime checks still pending."
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Stable persisted external attachments, fixed rest pivots and joint overlap. Legacy inferred layout retained when metadata absent. Native pose/IK and runtime checks still pending.",
+      "validation": {
+        "sha": "c8fc0cf67d0c82149fcea870f87e4f82d32b66c5",
+        "run": 46626513523,
+        "core": 737,
+        "dal": 9,
+        "godot": 129
+      }
     },
     {
       "id": "S10",
       "issue": 90,
       "title": "Introduce true 3D joint pose and constraints",
-      "status": "planned"
+      "status": "implementation-in-progress",
+      "notes": "Native anatomical angle representation, mirrored axes, independent native constraints, physical snapshot consumption and no limb translation. Legacy action path remains until later conversion."
     },
     {
       "id": "S11",

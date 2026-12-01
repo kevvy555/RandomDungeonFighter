@@ -26,17 +26,20 @@ public sealed class PhysicalRigSnapshot
     { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale;KickSide=dead?null:kickSide;BobScale=bobScale; }
 
     public static PhysicalRigSnapshot Create(CreatureEntity creature,CreatureRigLayout layout,
-        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1)
+        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1,NativeCreaturePose? nativePose=null)
     {
         var dead=creature.IsDead;
         var constraints=ResolveConstraints(species);
+        var nativeLimits=NativeJointLimits.Overrides(species);
         var torso=layout.Parts.FirstOrDefault(p=>p.Part.PartType==BodyPartType.Torso)?.Size.X??1;
         var rootRotation=dead?Matrix4x4.CreateRotationX(MathF.PI/2):Matrix4x4.Identity;
         // Preserve the shared contact/visual envelope. Bob is vertical scaling
         // in upright rig coordinates, with planted-foot alignment applied below.
-        bobScale=dead?1:Math.Clamp(bobScale,.01f,2f);
+        bobScale=dead||nativePose is not null?1:Math.Clamp(bobScale,.01f,2f);
         var rootTransform=rootRotation*Matrix4x4.CreateScale(1,bobScale,1);
         var center=-Vector3.Transform(layout.BoundsCenter,rootTransform);
+        if(!dead&&nativePose is not null&&float.IsFinite(nativePose.RootTranslation.LengthSquared()))
+            center+=Vector3.Clamp(nativePose.RootTranslation,new Vector3(-layout.LargestExtent*.1f),new Vector3(layout.LargestExtent*.1f));
         var joints=new List<PhysicalRigJoint>(layout.Parts.Count);
         var parents=new Dictionary<EntityId,(Matrix4x4 Matrix,bool Visible)>();
         foreach(var p in layout.Parts)
@@ -44,7 +47,9 @@ public sealed class PhysicalRigSnapshot
             var sample=!dead&&pose is not null&&pose.TryGetPartPose(p.Part.PartType,p.PoseIndex,out var value)
                 ?value:default;
             constraints.TryGetValue(p.Part.PartType,out var constraint);
-            var mapped=JointPoseMapping.Resolve(sample,constraint,torso);
+            var mapped=!dead&&nativePose is not null&&nativePose.TryGet(p.Part.PartType,p.PoseIndex,out var angles)
+                ?(nativeLimits.GetValueOrDefault(p.Part.PartType)??NativeJointLimits.For(p.Part.PartType)).Resolve(p.Part.PartType,p.PoseIndex,angles)
+                :JointPoseMapping.Resolve(sample,constraint,torso);
             if(dead)mapped=mapped with {Rotation=Vector3.Zero};
             var parent=p.ParentId is { } id?parents[id]:(Matrix4x4.Identity,
                 AnatomicalHierarchy.GetParentType(p.Part.PartType) is null);

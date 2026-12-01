@@ -67,4 +67,7 @@ public sealed record BodyPartSlotTemplate(
     /// <summary>Repeated bilateral parts share dimensions by pair. Set false
     /// for explicitly asymmetric or individually variable repeated anatomy.</summary>
     public bool SharePairedDimensions { get; init; } = true;
+
+    /// <summary>Optional native physical joint limits; legacy constraints remain separate.</summary>
+    public NativeJointLimits? NativeLimits { get; init; }
 }
