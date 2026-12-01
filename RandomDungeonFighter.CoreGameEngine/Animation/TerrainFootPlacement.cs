@@ -12,10 +12,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 public sealed class TerrainFootPlacement
 {
     private readonly Dictionary<EntityId,SpatialCoordinate> _locked=new();
+    private readonly HashSet<EntityId> _releasedUntilSwing=new();
     private SpatialCoordinate? _previous;
     private Vector3 _up;
     public int LockedFeet=>_locked.Count;
-    public void Clear(){_locked.Clear();_previous=null;}
+    public bool TryGetLockedTarget(EntityId foot,out SpatialCoordinate target)=>_locked.TryGetValue(foot,out target);
+    public void Clear(){_locked.Clear();_releasedUntilSwing.Clear();_previous=null;}
 
     public bool Apply(WorldVolumeQueries world,SpatialCoordinate center,PhysicalRigFrame frame,
         PhysicalRigSnapshot snapshot,NativeCreaturePose pose,GroundContactInfo contact,SpeciesDefinition? species)
@@ -41,16 +43,23 @@ public sealed class TerrainFootPlacement
                 continue;
             active.Add(id);
             var nominal=frame.Point(center,size,Vector3.Transform(new Vector3(0,-.5f,0),foot.MeshTransform),snapshot.Scale);
-            if(_locked.TryGetValue(id,out var target)&&StillSupported(world,target,frame.Up)&&
-                PhysicalSight.Difference(target,nominal,size).LengthSquared()<.25f&&
-                TrySolve(foot,shin,hip,byId,frame,center,target,size,snapshot.Scale,pose,limits))
-            {changed=true;continue;}
-            _locked.Remove(id);
+            if(_releasedUntilSwing.Contains(id))continue;
+            if(_locked.TryGetValue(id,out var target))
+            {
+                if(StillSupported(world,target,frame.Up)&&
+                    PhysicalSight.Difference(target,nominal,size).LengthSquared()<.25f&&
+                    TrySolve(foot,shin,hip,byId,frame,center,target,size,snapshot.Scale,pose,limits))
+                {changed=true;continue;}
+                // A lost stance target is released, never silently slid to a
+                // new terrain point in the same planted phase.
+                _locked.Remove(id);_releasedUntilSwing.Add(id);continue;
+            }
             if(Probe(world,center,nominal,frame.Up,out target)&&
                 TrySolve(foot,shin,hip,byId,frame,center,target,size,snapshot.Scale,pose,limits))
             {_locked[id]=target;changed=true;}
         }
         foreach(var id in _locked.Keys.Where(id=>!active.Contains(id)).ToArray())_locked.Remove(id);
+        _releasedUntilSwing.RemoveWhere(id=>!active.Contains(id));
         return changed;
     }
 

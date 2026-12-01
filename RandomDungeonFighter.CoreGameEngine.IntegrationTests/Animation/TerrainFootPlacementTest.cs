@@ -80,4 +80,70 @@ public sealed class TerrainFootPlacementTest
         feet.Apply(world,center,frame,resolved,pose,GroundContactInfo.FullyAirborne,species);
         Assert.That(feet.LockedFeet,Is.Zero);
     }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PlantedTargetsStayFixedDuringSmallTravelAndReleaseOnTerrainRemoval(bool radial)
+    {
+        var species=InitialSpeciesData.Human.Definition;
+        var creature=new Character();creature.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
+        var layout=CreatureRigLayout.Build(creature.BodyParts);
+        var floor=true;
+        var world=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,
+            floor&&(radial?a.SegX<0:a.SegZ<0)?SegmentTileKind.Rock:SegmentTileKind.Open));
+        var center=radial?new SpatialCoordinate(0,0,0,.35f,2,2):new SpatialCoordinate(0,0,0,2,2,.35f);
+        var frame=radial?PhysicalRigFrame.Surface(center,new SphereRegionShape(-1,.25,.25,1),8,0):PhysicalRigFrame.Underground(0);
+        var feet=new TerrainFootPlacement();
+        var contact=GroundContactInfo.FullyGrounded;
+        NativeCreaturePose Crouch()
+        {
+            var pose=new NativeCreaturePose();
+            foreach(var side in new[]{0,1})
+            {
+                pose.Set(BodyPartType.UpperLeg,side,new(.18f));
+                pose.Set(BodyPartType.LowerLeg,side,new(.36f));
+                pose.Set(BodyPartType.Foot,side,new(.18f));
+            }
+            return pose;
+        }
+        PhysicalRigSnapshot Sample(SpatialCoordinate position)
+        {
+            var pose=Crouch();
+            var snap=PhysicalRigSnapshot.Create(creature,layout,species,null,contact,nativePose:pose);
+            Assert.That(feet.Apply(world,position,frame,snap,pose,contact,species),Is.True);
+            return PhysicalRigSnapshot.Create(creature,layout,species,null,contact,nativePose:pose,resolvedCenter:snap.CenterOffset);
+        }
+        var first=Sample(center);
+        var locks=first.Joints.Where(j=>j.Layout.Part.PartType==BodyPartType.Foot).ToDictionary(
+            j=>j.Layout.Part.ComponentId,j=>
+            {
+                Assert.That(feet.TryGetLockedTarget(j.Layout.Part.ComponentId,out var target),Is.True);
+                return target;
+            });
+        var d=frame.Forward*.002f;
+        var moved=SpatialCoordinateMath.Translate(center,8,d.X,d.Y,d.Z);
+        var next=Sample(moved);
+        foreach(var joint in next.Joints.Where(j=>locks.ContainsKey(j.Layout.Part.ComponentId)))
+        {
+            var id=joint.Layout.Part.ComponentId;
+            Assert.That(feet.TryGetLockedTarget(id,out var target),Is.True);
+            Assert.That(target,Is.EqualTo(locks[id]));
+            var sole=frame.Point(moved,8,Vector3.Transform(new Vector3(0,-.5f,0),joint.MeshTransform),next.Scale);
+            Assert.That(PhysicalSight.Difference(sole,target,8).Length(),Is.LessThan(.002f));
+        }
+        floor=false;
+        // A fresh canonical query observes the excavated floor; do not
+        // depend on the previous volume cache's invalidation implementation.
+        var empty=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,SegmentTileKind.Open));
+        Assert.That(feet.Apply(empty,moved,frame,next,Crouch(),contact,species),Is.False);
+        Assert.That(feet.LockedFeet,Is.Zero);
+        floor=true;
+        var restored=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,
+            (radial?a.SegX<0:a.SegZ<0)?SegmentTileKind.Rock:SegmentTileKind.Open));
+        Assert.That(feet.Apply(restored,moved,frame,next,Crouch(),contact,species),Is.False,
+            "A released foot must not slide to a new target during the same stance.");
+        feet.Apply(restored,moved,frame,next,Crouch(),GroundContactInfo.FullyAirborne,species);
+        Assert.That(feet.Apply(restored,moved,frame,next,Crouch(),contact,species),Is.True);
+        Assert.That(feet.LockedFeet,Is.EqualTo(2));
+    }
 }

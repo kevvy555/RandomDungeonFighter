@@ -70,15 +70,15 @@
       "id": "S05",
       "issue": 85,
       "title": "Introduce anatomy-aware collision and world scale",
-      "status": "shape-motion-integration-pending-validation",
+      "status": "shape-motion-managed-passed-production-migration-pending",
       "notes": "Shared shape contract now covers staged actor pushes/recovery, corpse escape, doors and traversal; legacy adapters remain until calibrated production scale/spawn/restore integration.",
       "validation": {
-        "sha": "2bb5e1e6478595e4647fdb42b353a9825dce9552",
-        "run": 46654770273,
-        "core": 752,
+        "sha": "ee6b144cacf6a80d6b16d851fd9c6848c90278cf",
+        "run": 46661135898,
+        "core": 764,
         "dal": 9,
         "godot": 129,
-        "nativeRun": 46654770346
+        "nativeRun": 46661145842
       }
     },
     {
@@ -184,7 +184,7 @@
       "id": "S13",
       "issue": 93,
       "title": "Foot placement and terrain-aware inverse kinematics",
-      "status": "managed-validation-passed-partial-runtime-pending",
+      "status": "stance-lock-refinement-pending-validation",
       "notes": "Native limb IK mapping, canonical rig frame, voxel ray targets, planted foot locks and live shared Core snapshot integration using current pose scale. Reach/limit rejection, airborne/missing/segment resets. Root fixed; terrain stairs, uneven and radial runtime, drift/perf and final scale validation pending.",
       "validation": {
         "sha": "e2fe54c8973e957ab16ab1e395b06746ddfcf51f",
