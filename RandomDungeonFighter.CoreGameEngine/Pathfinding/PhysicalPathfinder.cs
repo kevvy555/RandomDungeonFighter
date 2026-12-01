@@ -103,12 +103,7 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
         shape.Envelope?.Validate();
         if(!float.IsFinite(shape.Radius)||shape.Radius<=0||shape.Radius>=.5f)
             throw new ArgumentOutOfRangeException(nameof(shape));
-        if(shape.HalfHeight>=.5f&&world.IsVerticalConnector(cell))
-        {
-            position=cell.Center;
-            return false;
-        }
-        position=cell.Center;
+         position=cell.Center;
         if(world.GetKind(cell)!=SegmentTileKind.Open)return false;
         var below=cell.Offset(0,0,-1,world.SegmentSize);
         if(world.IsSolid(below))

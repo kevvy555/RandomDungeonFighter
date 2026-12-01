@@ -18,6 +18,7 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         internal CreaturePosePlayer Player=new(layout,tuning);
         internal SpatialCoordinate? Previous;
         internal PhysicalRigSnapshot? Snapshot;
+        internal TerrainFootPlacement Feet=new();
     }
     private readonly Dictionary<EntityId,Entry> _entries=new();
     private readonly GripAssessmentService _grips=new();
@@ -33,14 +34,16 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         var view=controller.GetPhysicalPlayerView();
         var size=controller.Session.Config.SegmentSizeTiles;
         var live=new HashSet<EntityId>();
+        var world=new WorldVolumeQueries(size,controller.Session.CreateVolume);
+        var playerFrame=view.Context==PhysicalMovementContext.Surface&&controller.FindSphereShape() is { } sphere
+            ?PhysicalRigFrame.Surface(view.Position,sphere,size,view.FacingAngle):PhysicalRigFrame.Underground(view.FacingAngle);
         if(player is not null)
             Sample(player,view.Position,size,new(seconds,controller.EffectiveSpeedTilesPerSecond,
                 controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null,playerSwing,kickSide,kickProgress,nodProgress)
                 {LocalTravel=controller.PhysicalLocalTravel,Running=controller.IsRunning},live,
-                action:actions?.GetValueOrDefault(player.Id));
+                action:actions?.GetValueOrDefault(player.Id),world:view.Context==PhysicalMovementContext.Space?null:world,rigFrame:playerFrame);
         if(controller.CurrentDigState is { } body&&view.Context!=PhysicalMovementContext.Space)
         {
-            var world=new WorldVolumeQueries(size,controller.Session.CreateVolume);
             foreach(var m in body.Monsters.Concat(body.DeadMonsters))
             {
                 if(!m.UsesPhysicalPosition||!m.IsActive)continue;
@@ -51,14 +54,15 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
                 var supported=world.HasSupport(foot,0,0,-1,.025);
                 var swing=m.SwingTimer>0&&m.SwingDuration>0?Math.Clamp(1-m.SwingTimer/m.SwingDuration,0,1):(float?)null;
                 var action=actions?.GetValueOrDefault(m.Id);
-                Sample(m,m.Position,size,new(seconds,0,supported,SwingProgress:action?.Progress??swing),live,true,action);
+                Sample(m,m.Position,size,new(seconds,0,supported,SwingProgress:action?.Progress??swing),live,true,action,world,PhysicalRigFrame.Underground(m.FacingAngle));
             }
         }
         foreach(var id in _entries.Keys.Where(id=>!live.Contains(id)).ToArray())_entries.Remove(id);
     }
 
     private void Sample(CreatureEntity creature,SpatialCoordinate position,int size,CreatureMotionFrame frame,
-        HashSet<EntityId> live,bool measureSpeed=false,PhysicalActionPose? action=null)
+        HashSet<EntityId> live,bool measureSpeed=false,PhysicalActionPose? action=null,
+        WorldVolumeQueries? world=null,PhysicalRigFrame? rigFrame=null)
     {
         if(!_entries.TryGetValue(creature.Id,out var entry)||!ReferenceEquals(entry.Creature,creature)||
             !entry.Layout.Parts.Select(p=>p.Part).ToHashSet().SetEquals(creature.BodyParts.Where(p=>!p.IsOrgan)))
@@ -78,8 +82,17 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         var grip=action is not null?action.Grip:frame.SwingProgress.HasValue?_grips.AssessEquipped(creature,resolveItem):null;
         var pose=creature.IsDead?null:entry.Player.Step(frame,grip);
         var native=creature.IsDead?null:entry.Player.SampleNativeLocomotion(frame,grip);
-        entry.Snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,species.GetDefinition(creature.SpeciesId),
+        var definition=species.GetDefinition(creature.SpeciesId);
+        var snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,definition,
             pose,entry.Player.GroundContact,frame.KickSide,creature.IsDead?1:entry.Player.BobScale,native);
+        if(native is not null&&frame.Grounded&&world is not null&&rigFrame is { } orientation&&!frame.KickProgress.HasValue)
+        {
+            if(entry.Feet.Apply(world,position,orientation,snapshot,native,entry.Player.GroundContact,definition))
+                snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,definition,pose,entry.Player.GroundContact,
+                    frame.KickSide,nativePose:native,resolvedCenter:snapshot.CenterOffset);
+        }
+        else entry.Feet.Clear();
+        entry.Snapshot=snapshot;
         live.Add(creature.Id);
     }
 }

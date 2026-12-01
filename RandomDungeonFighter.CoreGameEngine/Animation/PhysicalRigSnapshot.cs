@@ -7,7 +7,10 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 public sealed record PhysicalRigJoint(RigPart Layout, JointPoseMapping Local, bool Visible,
-    Matrix4x4 MeshTransform);
+    Matrix4x4 MeshTransform)
+{
+    public Matrix4x4 JointTransform {get;init;}
+}
 
 /// <summary>Sampled rig shared by contact geometry and rendering. Mesh transforms
 /// are in unscaled upright rig units, relative to the creature's occupied center.</summary>
@@ -26,7 +29,7 @@ public sealed class PhysicalRigSnapshot
     { Layout=layout;Joints=joints;CenterOffset=center;IsDead=dead;Scale=scale;KickSide=dead?null:kickSide;BobScale=bobScale; }
 
     public static PhysicalRigSnapshot Create(CreatureEntity creature,CreatureRigLayout layout,
-        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1,NativeCreaturePose? nativePose=null)
+        SpeciesDefinition? species,AnimationPose? pose,GroundContactInfo? groundContact=null,int? kickSide=null,float bobScale=1,NativeCreaturePose? nativePose=null,Vector3? resolvedCenter=null)
     {
         var dead=creature.IsDead;
         var constraints=ResolveConstraints(species);
@@ -40,6 +43,7 @@ public sealed class PhysicalRigSnapshot
         var center=-Vector3.Transform(layout.BoundsCenter,rootTransform);
         if(!dead&&nativePose is not null&&float.IsFinite(nativePose.RootTranslation.LengthSquared()))
             center+=Vector3.Clamp(nativePose.RootTranslation,new Vector3(-layout.LargestExtent*.1f),new Vector3(layout.LargestExtent*.1f));
+        if(!dead&&nativePose is not null&&resolvedCenter is { } fixedCenter&&float.IsFinite(fixedCenter.LengthSquared()))center=fixedCenter;
         var joints=new List<PhysicalRigJoint>(layout.Parts.Count);
         var parents=new Dictionary<EntityId,(Matrix4x4 Matrix,bool Visible)>();
         foreach(var p in layout.Parts)
@@ -62,9 +66,9 @@ public sealed class PhysicalRigSnapshot
             parents.Add(p.Part.ComponentId,(matrix,visible));
             var mesh=Matrix4x4.CreateScale(p.Size)*Matrix4x4.CreateTranslation(p.MeshCenter)*
                 matrix*rootTransform*Matrix4x4.CreateTranslation(center);
-            joints.Add(new(p,mapped,visible,mesh));
+            joints.Add(new(p,mapped,visible,mesh){JointTransform=matrix*rootTransform*Matrix4x4.CreateTranslation(center)});
         }
-        if(dead||groundContact is not null&&!groundContact.IsAirborne)
+        if(dead||resolvedCenter is null&&groundContact is not null&&!groundContact.IsAirborne)
         {
             var bottoms=new List<float>();
             foreach(var j in joints.Where(j=>j.Visible&&(dead||j.Layout.Part.PartType==BodyPartType.Foot&&
@@ -76,7 +80,8 @@ public sealed class PhysicalRigSnapshot
             var offset=Vector3.UnitY*FootContactAlignment.Offset(bottoms,layout.LargestExtent);
             center+=offset;
             for(var i=0;i<joints.Count;i++)joints[i]=joints[i] with
-                {MeshTransform=joints[i].MeshTransform*Matrix4x4.CreateTranslation(offset)};
+                {MeshTransform=joints[i].MeshTransform*Matrix4x4.CreateTranslation(offset),
+                    JointTransform=joints[i].JointTransform*Matrix4x4.CreateTranslation(offset)};
         }
         var radius=creature.CollisionRadius>0?Math.Clamp(creature.CollisionRadius,.01f,.49f):.35f;
         return new(layout,joints,center,dead,layout.LargestExtent>0?2*radius/layout.LargestExtent:1,kickSide,bobScale);

@@ -29,8 +29,9 @@ public static class PhysicalMeleeTargeting
                 !(candidate.Creature.IsTargetable||candidate.Creature.IsCorpseAttackable))continue;
             var relative=PhysicalSight.Difference(origin,candidate.Position,world.SegmentSize);
             if(relative.LengthSquared()>(reach+2)*(reach+2))continue;
-            var localOrigin=ToRig(relative,candidate.Facing)/candidate.Rig.Scale;
-            var localDirection=ToRig(direction,candidate.Facing)/candidate.Rig.Scale;
+            var frame=PhysicalRigFrame.Underground(candidate.Facing);
+            var localOrigin=frame.ToRig(relative)/candidate.Rig.Scale;
+            var localDirection=frame.ToRig(direction)/candidate.Rig.Scale;
             var detached=candidate.Rig.Layout.GetDetachedPartIds();
             foreach(var joint in candidate.Rig.Joints.Where(j=>j.Visible&&!detached.Contains(j.Layout.Part.ComponentId)).OrderBy(j=>j.Layout.Part.ComponentId.Value))
             {
@@ -47,12 +48,6 @@ public static class PhysicalMeleeTargeting
             }
         }
         return best;
-    }
-
-    private static Vector3 ToRig(Vector3 v,float facing)
-    {
-        var sin=MathF.Sin(facing);var cos=MathF.Cos(facing);
-        return new(v.X*cos+v.Y*sin,v.Z,v.X*sin-v.Y*cos);
     }
 
 }
