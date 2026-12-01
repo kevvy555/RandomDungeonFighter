@@ -72,6 +72,19 @@ public partial class GameRoot : Node
     private bool _attackHeld;
     private bool _mouseLookRequested=true;
 
+    private Control CreateBodyDamageScreen()
+    {
+        var character=Services.Characters.CurrentCharacter??throw new InvalidOperationException("No current character.");
+        var catalog=Services.Catalog??throw new InvalidOperationException("Character definitions unavailable.");
+        var palette=new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions));
+        return new BodyDamageScreen(character,Services.App.Flow.BackFromBodyDamage,(organs,select)=>
+        {
+            var preview=new AnatomyInspectionPreview(character,catalog.SpeciesDefinitions.GetDefinition(character.SpeciesId),
+                palette,Services.Items.GetItem,organs,BodyDamageScreen.ConditionColor,select);
+            return new AnatomyPreviewBinding(preview.Root,preview.SetSelection,preview.ResetView,preview.SetEquipmentVisible);
+        }).Root;
+    }
+
     private Control CreateCharacterPreview(RandomDungeonFighter.CoreGameEngine.Models.Character character)
     {
         var catalog = Services.Catalog ?? throw new InvalidOperationException("Character definitions unavailable.");
@@ -455,9 +468,7 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.TemplateBrowser,_=>CreateTemplateBrowser());
         Routes.Register(GameFlowScreen.Processing,_=>CreateProcessingScreen());
         Routes.Register(GameFlowScreen.Forge, _ => ForgeScreen.Create(flow));
-        Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
-            Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
-            flow.BackFromBodyDamage).Root);
+        Routes.Register(GameFlowScreen.BodyDamage, _ => CreateBodyDamageScreen());
         Routes.Register(GameFlowScreen.SaveGame, _ => new SaveGameScreen(
             () => (_saveBinding ?? throw new InvalidOperationException("Save storage unavailable.")).SaveAsync(_lifetime.Token),
             flow.BackFromSaveGame, flow.GoToMainMenu).Root);
