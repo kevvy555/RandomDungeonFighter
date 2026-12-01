@@ -22,21 +22,28 @@ public sealed class DungeonPresetPanel
     public DungeonPresetPanel(GenerationController generation,Func<Task<DungeonPresetsDocument>> load,Func<DungeonPresetsDocument,Task> save)
     {
         _generation=generation;_load=load;_save=save;
-        var layout=GameControls.Stack();Root=layout;
-        layout.AddChild(_list);layout.AddChild(_name);
-        Add(layout,"Load selected",()=>_generation.ApplyPreset(Selected()));
-        Add(layout,"Add preset",()=>Write(DungeonPresetLibrary.Edit(Document(),_generation.CapturePreset(_name.Text),false)));
-        Add(layout,"Update selected",()=>Write(DungeonPresetLibrary.Edit(Document(),_generation.CapturePreset(Selected().Name),true)));
-        Add(layout,"Delete selected",()=>Write(DungeonPresetLibrary.Delete(Document(),Selected().Name)));
-        Add(layout,"Reload presets",Reload);
+        var layout=GameControls.Stack(5);Root=layout;
+        var fields = new HBoxContainer(); layout.AddChild(fields);
+        _list.SizeFlagsHorizontal = _name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _name.AddThemeConstantOverride("minimum_character_width", 4);
+        fields.AddChild(_list);fields.AddChild(_name);
+        var buttons = new HFlowContainer(); layout.AddChild(buttons);
+        Add(buttons,"Load selected",()=>_generation.ApplyPreset(Selected()));
+        Add(buttons,"Add preset",()=>Write(DungeonPresetLibrary.Edit(Document(),_generation.CapturePreset(_name.Text),false)));
+        Add(buttons,"Update selected",()=>Write(DungeonPresetLibrary.Edit(Document(),_generation.CapturePreset(Selected().Name),true)));
+        Add(buttons,"Delete selected",()=>Write(DungeonPresetLibrary.Delete(Document(),Selected().Name)));
+        Add(buttons,"Reload presets",Reload);
         layout.AddChild(_status);
         _list.ItemSelected+=_=>_name.Text=Selected().Name;
         var timer=new global::Godot.Timer{Autostart=true,WaitTime=.05};Root.AddChild(timer);timer.Timeout+=Poll;
         Reload();
     }
-    private void Add(VBoxContainer layout,string title,Action action)
+    private void Add(Container layout,string title,Action action)
     {
-        var b=GameControls.ActionButton(title,()=>Try(action));_buttons.Add(b);layout.AddChild(b);
+        var b=GameControls.ActionButton(title,()=>Try(action));
+        b.CustomMinimumSize = new Vector2(0, 28);
+        b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _buttons.Add(b);layout.AddChild(b);
     }
     private DungeonPresetsDocument Document()=>_document??throw new InvalidOperationException("Load presets first.");
     private DungeonGenerationPreset Selected()
