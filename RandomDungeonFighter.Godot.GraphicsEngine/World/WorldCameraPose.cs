@@ -22,8 +22,14 @@ public readonly record struct WorldCameraPose(Vector3 Position, Vector3 Target, 
         return fallback;
     }
 
+    public static Vector3 LookDirection(float heading,float pitch)
+    {
+        var forward=new Vector3(MathF.Sin(heading),0,MathF.Cos(heading));
+        return forward*MathF.Cos(pitch)+Vector3.Up*MathF.Sin(pitch);
+    }
+
     public static WorldCameraPose Resolve(PhysicalPlayerView player, RenderCoordinateMapper mapper,
-        CelestialBodyVisual? body)
+        CelestialBodyVisual? body,bool firstPerson=false,float lookPitch=0)
     {
         var point = mapper.ToRender(player.Position);
         var scale = mapper.UnitsPerTile;
@@ -42,8 +48,12 @@ public readonly record struct WorldCameraPose(Vector3 Position, Vector3 Target, 
         }
         if (player.Context == PhysicalMovementContext.Underground)
         {
-            // Elevated chase view of the complete world rig, above the presentation cutaway.
-            return new(point + (up*3.2f-forward*1.8f)*scale,point,up);
+            if(firstPerson)return new(point,point+LookDirection(player.FacingAngle,lookPitch),up);
+            // Keep the actor framed while mouse pitch changes the chase-camera elevation.
+            if(lookPitch==0)return new(point+(up*3.2f-forward*1.8f)*scale,point,up);
+            var elevation=Math.Clamp(MathF.Atan2(3.2f,1.8f)-lookPitch,.26f,1.4f);
+            var distance=MathF.Sqrt(3.2f*3.2f+1.8f*1.8f);
+            return new(point+(up*MathF.Sin(elevation)-forward*MathF.Cos(elevation))*distance*scale,point,up);
         }
         return new(point - forward*5*scale + up*2*scale, point+forward*12*scale, up);
     }
