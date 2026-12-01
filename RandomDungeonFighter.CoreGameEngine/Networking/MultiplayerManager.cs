@@ -138,13 +138,17 @@ public sealed class MultiplayerManager : IDisposable
         _join = joinResult;
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(10));
-            await client.ConnectAsync(game.HostAddress, game.Port, timeout.Token);
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var operation = CancellationTokenSource.CreateLinkedTokenSource(token, deadline.Token);
+            await client.ConnectAsync(game.HostAddress, game.Port, operation.Token);
             await SendAsync(client, MultiplayerMessageTypes.JoinRequest,
-                new JoinRequest(LocalPlayerId, LocalPlayerName, _protocolVersion), timeout.Token);
+                new JoinRequest(LocalPlayerId, LocalPlayerName, _protocolVersion), operation.Token);
             _ = Task.Run(() => ClientReadLoop(client, token), token);
-            await joinResult.Task.WaitAsync(timeout.Token);
+            // StopNetworking completes/cancels _join itself. Waiting on the
+            // linked lifetime token here races with a received JoinRejected
+            // (or disconnect error) when the read loop closes the connection.
+            // Only the independent deadline can interrupt the join result.
+            await joinResult.Task.WaitAsync(deadline.Token);
         }
         catch (Exception error)
         {
