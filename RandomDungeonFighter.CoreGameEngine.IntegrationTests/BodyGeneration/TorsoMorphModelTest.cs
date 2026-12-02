@@ -28,6 +28,20 @@ public sealed class TorsoMorphModelTest
     }
 
     [Test]
+    public void OpenWaistFollowsMorphsWithoutChangingBoundaryTopology()
+    {
+        var model=new TorsoMorphModel(TorsoMeshGenerator.Create(true));
+        var low=model.Generate(new Dictionary<TorsoMorph,float>{{TorsoMorph.PelvisWidth,0}});
+        var high=model.Generate(new Dictionary<TorsoMorph,float>{{TorsoMorph.PelvisWidth,1}});
+        Assert.That(low.Waist,Is.EqualTo(high.Waist));
+        Assert.That(high.Mesh.Indices,Is.EqualTo(low.Mesh.Indices));
+        var a=BodyBoundaryLoft.Boundary(low.Mesh,low.Waist);
+        var b=BodyBoundaryLoft.Boundary(high.Mesh,high.Waist);
+        Assert.That(b.Max(p=>p.X),Is.GreaterThan(a.Max(p=>p.X)));
+        Assert.That(a.All(MorphMesh.Finite)&&b.All(MorphMesh.Finite),Is.True);
+    }
+
+    [Test]
     public void MorphsAreIndependentOfDictionaryOrderAndLengthMovesSockets()
     {
         var model=new TorsoMorphModel();
