@@ -1410,8 +1410,3577 @@
     "id": "D12",
     "name": "Character appearance",
     "group": "Creatures and anatomy",
-    "records": [],
-    "note": "No verified standalone records extracted yet; absence here does not establish absence in the game."
+    "records": [
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-antenna-back-png",
+        "name": "Antenna_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Antenna_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-antenna-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-antenna-back-png",
+        "name": "Antenna_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Antenna_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-antenna-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-antenna-back-png",
+        "name": "Antenna_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Antenna_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-antenna-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-antenna-png",
+        "name": "Antenna.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Antenna.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-antenna-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-antenna-png",
+        "name": "Antenna.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Antenna.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-antenna-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-antenna-png",
+        "name": "Antenna.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Antenna.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-antenna-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-back-png",
+        "name": "Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-back-png",
+        "name": "Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-backofhead-png",
+        "name": "BackOfHead.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/BackOfHead.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-backofhead-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-backofhead-png",
+        "name": "BackOfHead.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/BackOfHead.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-backofhead-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-brain-png",
+        "name": "Brain.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Organs/Brain.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-brain-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-brain-png",
+        "name": "Brain.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Organs/Brain.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-brain-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-brain-png",
+        "name": "Brain.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Organs/Brain.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-brain-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-chest-png",
+        "name": "Chest.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Chest.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-chest-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-chest-png",
+        "name": "Chest.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Chest.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-chest-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-deadhuman-png",
+        "name": "DeadHuman.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/DeadHuman.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-deadhuman-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-deadorc-png",
+        "name": "DeadOrc.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/DeadOrc.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-deadorc-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-deadorc-png",
+        "name": "DeadOrc.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/DeadOrc.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-deadorc-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-deadorc-png",
+        "name": "DeadOrc.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Old/DeadOrc.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-deadorc-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-deadorc-png",
+        "name": "DeadOrc.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/DeadOrc.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-deadorc-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-ear-back-png",
+        "name": "Ear_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Ear_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-ear-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-ear-back-png",
+        "name": "Ear_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Ear_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-ear-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-ear-back-png",
+        "name": "Ear_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Ear_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-ear-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-ear-png",
+        "name": "ear.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/ear.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-ear-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-ear-png",
+        "name": "ear.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/ear.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-ear-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-ear-png",
+        "name": "Ear.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Ear.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-ear-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-ear-png",
+        "name": "Ear.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Ear.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-ear-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-ear-png",
+        "name": "Ear.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Ear.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-ear-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-eye-back-png",
+        "name": "Eye_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Eye_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-eye-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-eye-back-png",
+        "name": "Eye_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Eye_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-eye-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-eye-back-png",
+        "name": "Eye_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Eye_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-eye-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-eye-png",
+        "name": "Eye.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Eye.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-eye-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-eye-png",
+        "name": "Eye.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Eye.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-eye-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-eye-png",
+        "name": "Eye.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Eye.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-eye-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-eye-png",
+        "name": "Eye.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Eye.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-eye-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-eye-png",
+        "name": "Eye.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Eye.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-eye-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-face-png",
+        "name": "Face.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Face.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-face-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-face-png",
+        "name": "Face.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Face.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-face-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-finger-back-png",
+        "name": "Finger_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Finger_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-finger-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger-back-png",
+        "name": "Finger_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Finger_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-finger-back-png",
+        "name": "Finger_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Finger_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-finger-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-finger-png",
+        "name": "Finger.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Finger.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-finger-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger-png",
+        "name": "Finger.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Finger.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-finger-png",
+        "name": "Finger.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Finger.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-finger-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-finger-png",
+        "name": "Finger.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Finger.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-finger-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-finger-png",
+        "name": "Finger.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Finger.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-finger-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger2-png",
+        "name": "Finger2.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Finger2.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger2-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger3-png",
+        "name": "Finger3.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Finger3.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger3-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger4-png",
+        "name": "Finger4.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Finger4.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-finger4-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-foot-back-png",
+        "name": "Foot_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Foot_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-foot-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-foot-back-png",
+        "name": "Foot_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Foot_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-foot-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-foot-back-png",
+        "name": "Foot_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Foot_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-foot-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-foot-png",
+        "name": "Foot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Foot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-foot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-foot-png",
+        "name": "Foot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Foot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-foot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-foot-png",
+        "name": "Foot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Foot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-foot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-foot-png",
+        "name": "Foot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Foot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-foot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-foot-png",
+        "name": "Foot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Foot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-foot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-frontleftarm-png",
+        "name": "FrontLeftArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/FrontLeftArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-frontleftarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-frontleftfoot-png",
+        "name": "FrontLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/FrontLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-frontleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-frontrightarm-png",
+        "name": "FrontRightArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/FrontRightArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-frontrightarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-frontrightfoot-png",
+        "name": "FrontRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/FrontRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-frontrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-full-orc-front-png",
+        "name": "Full orc front.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Full orc front.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-full-orc-front-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-fullleg-png",
+        "name": "FullLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/FullLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-fullleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-fullleg-png",
+        "name": "FullLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/FullLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-fullleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-hand-back-png",
+        "name": "Hand_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Hand_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-hand-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-hand-back-png",
+        "name": "Hand_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Hand_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-hand-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-hand-back-png",
+        "name": "Hand_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Hand_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-hand-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-hand-png",
+        "name": "Hand.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Hand.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-hand-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-hand-png",
+        "name": "Hand.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Hand.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-hand-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-hand-png",
+        "name": "Hand.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Hand.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-hand-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-hand-png",
+        "name": "Hand.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Hand.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-hand-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-hand-png",
+        "name": "Hand.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Hand.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-hand-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-back-png",
+        "name": "Head_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Head_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-back-png",
+        "name": "Head_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Head_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-back-png",
+        "name": "Head_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Head_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-front-png",
+        "name": "Head_Front.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Head_Front.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-front-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-front-png",
+        "name": "Head_Front.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Head_Front.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-front-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-front-png",
+        "name": "Head_Front.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Head_Front.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-front-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-left-png",
+        "name": "Head_Left.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Head_Left.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-left-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-left-png",
+        "name": "Head_Left.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Head_Left.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-left-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-left-png",
+        "name": "Head_Left.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Head_Left.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-left-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-right-png",
+        "name": "Head_Right.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Head_Right.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-right-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-right-png",
+        "name": "Head_Right.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Head_Right.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-right-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-right-png",
+        "name": "Head_Right.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Head_Right.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-right-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-png",
+        "name": "Head.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Head.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-head-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-original-head-png",
+        "name": "Head.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Original/Head.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-original-head-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-png",
+        "name": "Head.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Head.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-head-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-head-png",
+        "name": "Head.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Head.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-head-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-png",
+        "name": "Head.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Head.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-head-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-head-png",
+        "name": "Head.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Head.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-head-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-headandshoulders-png",
+        "name": "HeadAndShoulders.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/HeadAndShoulders.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-headandshoulders-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-heart-png",
+        "name": "Heart.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Organs/Heart.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-heart-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-heart-png",
+        "name": "Heart.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Organs/Heart.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-heart-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-heart-png",
+        "name": "Heart.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Organs/Heart.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-heart-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-kidney-png",
+        "name": "Kidney.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Organs/Kidney.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-kidney-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-kidney-png",
+        "name": "Kidney.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Organs/Kidney.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-kidney-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-kidney-png",
+        "name": "Kidney.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Organs/Kidney.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-kidney-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-littlefinger-png",
+        "name": "LittleFinger.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/LittleFinger.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-littlefinger-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-liver-png",
+        "name": "Liver.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Organs/Liver.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-liver-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-liver-png",
+        "name": "Liver.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Organs/Liver.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-liver-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-liver-png",
+        "name": "Liver.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Organs/Liver.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-liver-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerarm-back-png",
+        "name": "LowerArm_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/LowerArm_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerarm-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerarm-back-png",
+        "name": "LowerArm_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/LowerArm_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerarm-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerarm-back-png",
+        "name": "LowerArm_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/LowerArm_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerarm-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerarm-png",
+        "name": "LowerArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/LowerArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerarm-png",
+        "name": "LowerArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/LowerArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-lowerarm-png",
+        "name": "LowerArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/LowerArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-lowerarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerarm-png",
+        "name": "LowerArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/LowerArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-lowerarm-png",
+        "name": "LowerArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/LowerArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-lowerarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerleg-back-png",
+        "name": "LowerLeg_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/LowerLeg_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerleg-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerleg-back-png",
+        "name": "LowerLeg_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/LowerLeg_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerleg-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerleg-back-png",
+        "name": "LowerLeg_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/LowerLeg_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerleg-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerleg-png",
+        "name": "LowerLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/LowerLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-lowerleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerleg-png",
+        "name": "LowerLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/LowerLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-lowerleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-lowerleg-png",
+        "name": "LowerLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/LowerLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-lowerleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerleg-png",
+        "name": "LowerLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/LowerLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-lowerleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-lowerleg-png",
+        "name": "LowerLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/LowerLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-lowerleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-lung-png",
+        "name": "Lung.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Organs/Lung.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-lung-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-lung-png",
+        "name": "Lung.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Organs/Lung.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-lung-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-lung-png",
+        "name": "Lung.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Organs/Lung.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-lung-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-mandible-back-png",
+        "name": "Mandible_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Mandible_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-mandible-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-mandible-back-png",
+        "name": "Mandible_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Mandible_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-mandible-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-mandible-back-png",
+        "name": "Mandible_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Mandible_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-mandible-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-mandible-png",
+        "name": "Mandible.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Mandible.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-mandible-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-mandible-png",
+        "name": "Mandible.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Mandible.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-mandible-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-mandible-png",
+        "name": "Mandible.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Mandible.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-mandible-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-nose-back-png",
+        "name": "Nose_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Nose_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-nose-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-nose-back-png",
+        "name": "Nose_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Nose_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-nose-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-nose-back-png",
+        "name": "Nose_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Nose_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-nose-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-nose-png",
+        "name": "Nose.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Nose.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-nose-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-nose-png",
+        "name": "Nose.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Nose.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-nose-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-nose-png",
+        "name": "Nose.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Nose.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-nose-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-nose-png",
+        "name": "Nose.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Nose.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-nose-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-nose-png",
+        "name": "Nose.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Nose.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-nose-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcfrontleftfoot-png",
+        "name": "OrcFrontLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/OrcFrontLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcfrontleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcfrontleftfoot-png",
+        "name": "OrcFrontLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Old/OrcFrontLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcfrontleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcfrontleftfoot-png",
+        "name": "OrcFrontLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/OrcFrontLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcfrontleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcfrontleftfoot-png",
+        "name": "OrcFrontLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/OrcFrontLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcfrontleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcfrontrightarm-png",
+        "name": "OrcFrontRightArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/OrcFrontRightArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcfrontrightarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcfrontrightarm-png",
+        "name": "OrcFrontRightArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Old/OrcFrontRightArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcfrontrightarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcfrontrightarm-png",
+        "name": "OrcFrontRightArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/OrcFrontRightArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcfrontrightarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcfrontrightarm-png",
+        "name": "OrcFrontRightArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/OrcFrontRightArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcfrontrightarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcfrontrightfoot-png",
+        "name": "OrcFrontRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/OrcFrontRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcfrontrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcfrontrightfoot-png",
+        "name": "OrcFrontRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Old/OrcFrontRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcfrontrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcfrontrightfoot-png",
+        "name": "OrcFrontRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/OrcFrontRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcfrontrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcfrontrightfoot-png",
+        "name": "OrcFrontRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/OrcFrontRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcfrontrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcheadandshoulders-png",
+        "name": "OrcHeadAndShoulders.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/OrcHeadAndShoulders.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcheadandshoulders-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcheadandshoulders-png",
+        "name": "OrcHeadAndShoulders.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Old/OrcHeadAndShoulders.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcheadandshoulders-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcheadandshoulders-png",
+        "name": "OrcHeadAndShoulders.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/OrcHeadAndShoulders.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcheadandshoulders-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcheadandshoulders-png",
+        "name": "OrcHeadAndShoulders.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/OrcHeadAndShoulders.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcheadandshoulders-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcrearleftfoot-png",
+        "name": "OrcRearLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/OrcRearLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcrearleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcrearleftfoot-png",
+        "name": "OrcRearLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Old/OrcRearLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcrearleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcrearleftfoot-png",
+        "name": "OrcRearLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/OrcRearLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcrearleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcrearleftfoot-png",
+        "name": "OrcRearLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/OrcRearLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcrearleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcrearrightfoot-png",
+        "name": "OrcRearRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/OrcRearRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orcrearrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcrearrightfoot-png",
+        "name": "OrcRearRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Old/OrcRearRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-old-orcrearrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcrearrightfoot-png",
+        "name": "OrcRearRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/OrcRearRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orcrearrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcrearrightfoot-png",
+        "name": "OrcRearRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/OrcRearRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orcrearrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orctorso-png",
+        "name": "OrcTorso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/OrcTorso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-orctorso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orctorso-png",
+        "name": "OrcTorso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/OrcTorso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-orctorso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orctorso-png",
+        "name": "OrcTorso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/OrcTorso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-orctorso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-rearleftfoot-png",
+        "name": "RearLeftFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/RearLeftFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-rearleftfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-characters-rearrightfoot-png",
+        "name": "RearRightFoot.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Characters/RearRightFoot.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-characters-rearrightfoot-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-shoulder-back-png",
+        "name": "Shoulder_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Shoulder_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-shoulder-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-shoulder-back-png",
+        "name": "Shoulder_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Shoulder_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-shoulder-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-shoulder-back-png",
+        "name": "Shoulder_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Shoulder_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-shoulder-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-shoulder-png",
+        "name": "Shoulder.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Shoulder.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-shoulder-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-shoulder-png",
+        "name": "Shoulder.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Shoulder.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-shoulder-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-shoulder-png",
+        "name": "Shoulder.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Shoulder.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-shoulder-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-sideoforchead-png",
+        "name": "SideOfOrcHead.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/SideOfOrcHead.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-sideoforchead-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-sideoforchead-png",
+        "name": "SideOfOrcHead.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/SideOfOrcHead.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-sideoforchead-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-stomach-png",
+        "name": "Stomach.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Organs/Stomach.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-organs-stomach-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-stomach-png",
+        "name": "Stomach.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Organs/Stomach.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-organs-stomach-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-stomach-png",
+        "name": "Stomach.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Organs/Stomach.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-organs-stomach-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-tail-back-png",
+        "name": "Tail_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Tail_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-tail-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-tail-back-png",
+        "name": "Tail_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Tail_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-tail-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-tail-back-png",
+        "name": "Tail_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Tail_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-tail-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-tail-png",
+        "name": "Tail.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Tail.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-tail-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-tail-png",
+        "name": "Tail.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Tail.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-tail-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-tail-png",
+        "name": "Tail.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Tail.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-tail-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-thumb-png",
+        "name": "Thumb.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Thumb.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-thumb-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-toe-back-png",
+        "name": "Toe_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Toe_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-toe-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-toe-back-png",
+        "name": "Toe_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Toe_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-toe-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-toe-back-png",
+        "name": "Toe_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Toe_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-toe-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-toe-png",
+        "name": "Toe.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Toe.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-toe-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-toe-png",
+        "name": "Toe.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Toe.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-toe-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-toe-png",
+        "name": "Toe.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Toe.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-toe-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-toe-png",
+        "name": "Toe.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Toe.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-toe-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-toe-png",
+        "name": "Toe.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Toe.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-toe-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-back-png",
+        "name": "Torso_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Torso_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-back-png",
+        "name": "Torso_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Torso_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-torso-back-png",
+        "name": "Torso_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Torso_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-torso-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-front-png",
+        "name": "Torso_Front.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Torso_Front.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-front-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-front-png",
+        "name": "Torso_Front.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Torso_Front.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-front-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-left-png",
+        "name": "Torso_Left.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Torso_Left.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-left-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-left-png",
+        "name": "Torso_Left.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Torso_Left.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-left-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-right-png",
+        "name": "Torso_Right.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Torso_Right.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-right-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-right-png",
+        "name": "Torso_Right.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Torso_Right.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-right-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-png",
+        "name": "Torso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Torso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-torso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-torso-png",
+        "name": "Torso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/Torso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-torso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-png",
+        "name": "Torso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Torso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-torso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-torso-png",
+        "name": "Torso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/Torso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-torso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-torso-png",
+        "name": "Torso.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Torso.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-torso-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperarm-back-png",
+        "name": "UpperArm_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/UpperArm_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperarm-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperarm-back-png",
+        "name": "UpperArm_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/UpperArm_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperarm-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperarm-back-png",
+        "name": "UpperArm_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/UpperArm_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperarm-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperarm-png",
+        "name": "UpperArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/UpperArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-upperarm-png",
+        "name": "UpperArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Original/UpperArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-original-upperarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperarm-png",
+        "name": "UpperArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/UpperArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-upperarm-png",
+        "name": "UpperArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Original/UpperArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-original-upperarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperarm-png",
+        "name": "UpperArm.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/UpperArm.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperarm-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperleg-back-png",
+        "name": "UpperLeg_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/UpperLeg_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperleg-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperleg-back-png",
+        "name": "UpperLeg_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/UpperLeg_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperleg-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperleg-back-png",
+        "name": "UpperLeg_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/UpperLeg_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperleg-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperleg-png",
+        "name": "UpperLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/UpperLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-upperleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperleg-png",
+        "name": "UpperLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/UpperLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-upperleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperleg-png",
+        "name": "UpperLeg.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/UpperLeg.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-upperleg-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-wing-back-png",
+        "name": "Wing_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Wing_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-wing-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-wing-back-png",
+        "name": "Wing_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Wing_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-wing-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-wing-back-png",
+        "name": "Wing_Back.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Wing_Back.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-wing-back-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-wing-png",
+        "name": "Wing.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Human/Limbs/Wing.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-human-limbs-wing-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-wing-png",
+        "name": "Wing.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/Orc/Limbs/Wing.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-limbs-wing-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      },
+      {
+        "id": "d12:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-wing-png",
+        "name": "Wing.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Creatures/orc_spider/Limbs/Wing.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "appearance art reference"
+        },
+        "references": [
+          "a04:randomdungeonfighter-graphicsengine-content-images-creatures-orc-spider-limbs-wing-png"
+        ],
+        "note": "2D appearance resource, not a procedural appearance preset."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
   },
   {
     "id": "D13",

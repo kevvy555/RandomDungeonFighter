@@ -354,6 +354,48 @@
   "limitations": [
     "Path-level asset inventory; binary contents and licences not checked.",
     "Seed arguments preserved, not executed C#; authored local overrides excluded.",
-    "Empty categories and evidence-only entries are not completed definition catalogues."
-  ]
+    "Empty categories and evidence-only entries are not completed definition catalogues.",
+    "Catalogue evidence records are not fully normalized gameplay definitions; usage, licences and publication remain pending."
+  ],
+  "validation": {
+    "method": "JavaScript checks executed on generated data in connector runtime; browser and Node test command not executed",
+    "results": [
+      {
+        "name": "All source paths and references validate",
+        "pass": true
+      },
+      {
+        "name": "Search by ID",
+        "pass": true
+      },
+      {
+        "name": "Search is case insensitive",
+        "pass": true
+      },
+      {
+        "name": "Search excludes unmatched",
+        "pass": true
+      },
+      {
+        "name": "Status filter",
+        "pass": true
+      },
+      {
+        "name": "Counts",
+        "pass": true
+      },
+      {
+        "name": "Broken reference rejected",
+        "pass": true
+      },
+      {
+        "name": "Duplicate record rejected",
+        "pass": true
+      },
+      {
+        "name": "Wrong source commit rejected",
+        "pass": true
+      }
+    ]
+  }
 }
