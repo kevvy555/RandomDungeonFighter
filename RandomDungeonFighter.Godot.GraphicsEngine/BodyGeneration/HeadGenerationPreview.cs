@@ -92,7 +92,7 @@ public sealed class HeadGenerationPreview
         var parity=_model.Direct(p).Zip(_model.Blend(p)).Max(v=>N.Distance(v.First,v.Second));
         return $"{_model.Basis.Vertices.Count:N0} vertices | {_model.Basis.TriangleCount:N0} triangles\n"+
             $"Update {elapsed:F2} ms (CPU submission)\nCPU direct/target max delta {parity:E2}\n"+
-            (native?"Native corner blend shapes; normals interpolated.":"CPU deformation; normals recomputed.");
+            (native?"Native independent blend shapes; normals interpolated.":"CPU deformation; normals recomputed.");
     }
     public string Benchmark(int seed)
     {

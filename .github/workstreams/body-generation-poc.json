@@ -7,7 +7,7 @@
     "feature": 80,
     "pullRequest": 99
   },
-  "status": "implementation-staged-validation-pending",
+  "status": "implementation-complete-validation-pending",
   "stories": [
     {
       "id": "S01",
@@ -63,6 +63,12 @@
       "id": "S11",
       "issue": 111,
       "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S12",
+      "issue": 113,
+      "status": "implementation-complete-validation-pending"
     }
-  ]
+  ],
+  "pullRequest": 112
 }

@@ -56,6 +56,36 @@ public sealed class HeadMorphModelTest
     }
 
     [Test]
+    public void NewFacialSlidersChangeTheirOwnGeometryAndKeepTopology()
+    {
+        var m=new HeadMorphModel(OvalHeadGenerator.Create(),HeadLandmarks.Default);
+        var neutral=HeadParameters.Neutral;
+        foreach(var (small,large) in new[]{
+            (neutral with {MouthSize=0},neutral with {MouthSize=1}),
+            (neutral with {EarSize=0},neutral with {EarSize=1}),
+            (neutral with {ChinSize=0},neutral with {ChinSize=1})})
+        {
+            var a=m.Blend(small);var b=m.Blend(large);
+            Assert.That(a.Length,Is.EqualTo(m.Source.Vertices.Count));
+            Assert.That(a.Zip(b).Max(v=>Vector3.Distance(v.First,v.Second)),Is.GreaterThan(.03f));
+            Assert.That(b.Zip(m.Direct(large)).Max(v=>Vector3.Distance(v.First,v.Second)),Is.LessThan(.00001f));
+            Assert.That(m.Basis.Normals(b).All(MorphMesh.Finite),Is.True);
+            Assert.That(Enumerable.Range(0,a.Length).Where(i=>m.Source.Vertices[i].Y>.65f).All(i=>a[i]==b[i]),Is.True);
+        }
+        var ears=m.Blend(neutral with {EarSize=1});
+        Assert.That(ears.Max(p=>p.X),Is.GreaterThan(m.Blend(neutral with {EarSize=0}).Max(p=>p.X)));
+        Assert.That(ears.Max(p=>p.X),Is.EqualTo(-ears.Min(p=>p.X)).Within(.0001f));
+        var chin=m.Blend(neutral with {ChinSize=1});
+        Assert.That(chin.Zip(m.Blend(neutral with {ChinSize=0})).Any(v=>v.First.Y<v.Second.Y-.03f),Is.True);
+        for(var i=0;i<32;i++)
+        {
+            var p=HeadParameters.FromSeed(i);
+            Assert.That(m.Blend(p).Zip(m.Direct(p)).Max(v=>Vector3.Distance(v.First,v.Second)),Is.LessThan(.00001f));
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(()=>m.Blend(neutral with {EarSize=2}));
+    }
+
+    [Test]
     public void ImportedNeutralRetainsReferenceAndInvalidInputsFailExplicitly()
     {
         var source=OvalHeadGenerator.Create();

@@ -17,8 +17,8 @@ public partial class BodyGenerationValidation : Node
             var model=new HeadMorphModel(OvalHeadGenerator.Create(),HeadLandmarks.Default);
             var instance=new MeshInstance3D{Mesh=HeadMeshAdapter.Native(model)};
             AddChild(instance);
-            if(instance.GetBlendShapeCount()!=3)throw new InvalidOperationException("Native targets missing.");
-            foreach(var p in new[]{HeadParameters.Neutral,new HeadParameters(0,0,0),new HeadParameters(1,1,1),new HeadParameters(.4f,.3f,.8f)})
+            if(instance.GetBlendShapeCount()!=5)throw new InvalidOperationException("Native targets missing.");
+            foreach(var p in new[]{HeadParameters.Neutral,new HeadParameters(0,0,0,0,0,0),new HeadParameters(1,1,1,1,1,1),new HeadParameters(.4f,.3f,.8f,.2f,.9f,.6f)})
             {
                 HeadMeshAdapter.ApplyNative(instance,p);
                 var baked=instance.BakeMeshFromCurrentBlendShapeMix()??throw new InvalidOperationException("Unable to bake native morph.");

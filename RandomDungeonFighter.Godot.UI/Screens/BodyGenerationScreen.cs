@@ -21,8 +21,8 @@ public sealed class BodyGenerationScreen
     private readonly CheckBox _eyes=new(){Text="Show modular eyeballs",ButtonPressed=true};
     private readonly SpinBox _seed=new(){MinValue=0,MaxValue=int.MaxValue,Step=1,Value=42};
     private readonly OptionButton _yaw=new();
-    private readonly HSlider[] _morph=new HSlider[3];
-    private readonly HSlider[] _landmarks=new HSlider[6];
+    private readonly HSlider[] _morph=new HSlider[6];
+    private readonly HSlider[] _landmarks=new HSlider[9];
     private bool _editing;
 
     public BodyGenerationScreen(Control preview,Func<HeadParameters,HeadLandmarks,bool,bool,bool,string> update,
@@ -49,6 +49,9 @@ public sealed class BodyGenerationScreen
         _morph[0]=Slider(controls,"Head size",0,1,.5);
         _morph[1]=Slider(controls,"Nose size",0,1,.5);
         _morph[2]=Slider(controls,"Eye size",0,1,.5);
+        _morph[3]=Slider(controls,"Mouth size",0,1,.5);
+        _morph[4]=Slider(controls,"Ear size",0,1,.5);
+        _morph[5]=Slider(controls,"Chin size",0,1,.5);
         foreach(var box in new[]{_native,_wire,_eyes})
         {
             controls.AddChild(box);box.Toggled+=_=>Refresh();
@@ -75,6 +78,9 @@ public sealed class BodyGenerationScreen
         _landmarks[3]=Slider(controls,"Nose height",-.65,.65,l.NoseHeight);
         _landmarks[4]=Slider(controls,"Nose region width",.08,.4,l.NoseRegionWidth);
         _landmarks[5]=Slider(controls,"Nose region height",.12,.55,l.NoseRegionHeight);
+        _landmarks[6]=Slider(controls,"Mouth height",-.8,.2,l.MouthHeight);
+        _landmarks[7]=Slider(controls,"Ear height",-.55,.55,l.EarHeight);
+        _landmarks[8]=Slider(controls,"Chin height",-.95,-.35,l.ChinHeight);
         controls.AddChild(GameControls.ActionButton("Reset landmarks",()=>{ResetLandmarks();Refresh();}));
         controls.AddChild(_status);controls.AddChild(_metrics);
         controls.AddChild(GameControls.ActionButton("Benchmark 200 heads",RunBenchmark));
@@ -96,7 +102,7 @@ public sealed class BodyGenerationScreen
     private void SetMorph(HeadParameters p)
     {
         _editing=true;
-        try{_morph[0].Value=p.HeadSize;_morph[1].Value=p.NoseSize;_morph[2].Value=p.EyeSize;}
+        try{var values=new[]{p.HeadSize,p.NoseSize,p.EyeSize,p.MouthSize,p.EarSize,p.ChinSize};for(var i=0;i<values.Length;i++)_morph[i].Value=values[i];}
         finally{_editing=false;}
         Refresh();
     }
@@ -104,7 +110,7 @@ public sealed class BodyGenerationScreen
     private void ResetLandmarks()
     {
         var p=HeadLandmarks.Default;
-        var values=new[]{p.EyeSpacing,p.EyeHeight,p.EyeSurfaceDepth,p.NoseHeight,p.NoseRegionWidth,p.NoseRegionHeight};
+        var values=new[]{p.EyeSpacing,p.EyeHeight,p.EyeSurfaceDepth,p.NoseHeight,p.NoseRegionWidth,p.NoseRegionHeight,p.MouthHeight,p.EarHeight,p.ChinHeight};
         _editing=true;
         try{for(var i=0;i<values.Length;i++)_landmarks[i].Value=values[i];}
         finally{_editing=false;}
@@ -125,9 +131,11 @@ public sealed class BodyGenerationScreen
         if(_editing||_morph.Any(x=>x is null)||_landmarks.Any(x=>x is null))return;
         try
         {
-            var p=new HeadParameters((float)_morph[0].Value,(float)_morph[1].Value,(float)_morph[2].Value);
+            var p=new HeadParameters((float)_morph[0].Value,(float)_morph[1].Value,(float)_morph[2].Value,
+                (float)_morph[3].Value,(float)_morph[4].Value,(float)_morph[5].Value);
             var l=new HeadLandmarks((float)_landmarks[0].Value,(float)_landmarks[1].Value,(float)_landmarks[2].Value,
-                (float)_landmarks[3].Value,(float)_landmarks[4].Value,(float)_landmarks[5].Value);
+                (float)_landmarks[3].Value,(float)_landmarks[4].Value,(float)_landmarks[5].Value,
+                (float)_landmarks[6].Value,(float)_landmarks[7].Value,(float)_landmarks[8].Value);
             _metrics.Text=_update(p,l,_native.ButtonPressed,_wire.ButtonPressed,_eyes.ButtonPressed);
             _status.Text="";
         }

@@ -30,19 +30,16 @@ public static class HeadMeshAdapter
         return mesh;
     }
 
-    // Absolute corner shapes and nonnegative bilinear weights. The implicit
-    // basis weight is (1-n)*(1-e), avoiding negative basis weight when both
-    // independent sliders are at maximum. Position parity is exact (roundoff
-    // aside); interpolated native normals can differ from CPU recomputed normals.
+    // Godot normalized absolute targets add (target - basis) * weight.
+    // One target per parameter avoids exponential corner combinations.
+    // Vertex parity is exact; native interpolated normals can differ.
     public static ArrayMesh Native(HeadMorphModel model)
     {
         var mesh=new ArrayMesh{BlendShapeMode=Mesh.BlendShapeMode.Normalized};
-        mesh.AddBlendShape("Nose");
-        mesh.AddBlendShape("Eyes");
-        mesh.AddBlendShape("NoseAndEyes");
+        foreach(var target in model.Targets)mesh.AddBlendShape(target.Name);
         var shapes=new global::Godot.Collections.Array<global::Godot.Collections.Array>();
-        foreach(var p in new[]{new HeadParameters(.5f,1,0),new HeadParameters(.5f,0,1),new HeadParameters(.5f,1,1)})
-            shapes.Add(Arrays(model.Basis,model.Blend(p),true));
+        foreach(var target in model.Targets)
+            shapes.Add(Arrays(model.Basis,MorphTarget.Blend(model.Basis,[(target,1f)]),true));
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,Arrays(model.Basis,model.Basis.Vertices),shapes);
         return mesh;
     }
@@ -50,7 +47,7 @@ public static class HeadMeshAdapter
     public static float[] NativeWeights(HeadParameters p)
     {
         p.Validate();
-        return [p.NoseSize*(1-p.EyeSize),(1-p.NoseSize)*p.EyeSize,p.NoseSize*p.EyeSize];
+        return [p.NoseSize,p.EyeSize,p.MouthSize,p.EarSize,p.ChinSize];
     }
 
     public static void ApplyNative(MeshInstance3D instance,HeadParameters p)

@@ -41,13 +41,6 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP 'skeleton-comparison.log'
           & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game res://Diagnostics/SkeletonComparison.tscn 2>&1 | Tee-Object $log
           if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'SKELETON_COMPARISON_PASS' -Quiet)) { throw 'Native skeleton comparison failed' }
-      - name: Run isolated body generation validation
-        if: github.head_ref == 'feature/body-generation-poc' || github.ref == 'refs/heads/feature/body-generation-poc'
-        shell: pwsh
-        run: |
-          $log = Join-Path $env:RUNNER_TEMP 'body-generation.log'
-          & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game res://Diagnostics/BodyGenerationValidation.tscn 2>&1 | Tee-Object $log
-          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'BODY_GENERATION_PASS' -Quiet)) { throw 'Body generation validation failed' }
       - name: Smoke actual Godot game startup
         shell: pwsh
         run: |
@@ -95,9 +88,50 @@ jobs:
           name: skeleton-runtime-evidence
           path: |
             ${{ runner.temp }}/skeleton-comparison.log
-            ${{ runner.temp }}/body-generation.log
             ${{ runner.temp }}/godot-startup.log
             ${{ runner.temp }}/godot-export.log
             ${{ runner.temp }}/godot-export-startup.log
             ${{ runner.temp }}/godot-export-stderr.log
+          if-no-files-found: ignore
+  body-generation-renderer:
+    # Headless dummy RenderingServer cannot read back blend-shape arrays.
+    # Use a real compatibility renderer with Mesa software OpenGL under Xvfb.
+    if: github.head_ref == 'feature/body-generation-poc' || github.ref == 'refs/heads/feature/body-generation-poc'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install software renderer and official Godot
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0
+          curl -fL --retry 3 'https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_mono_linux_x86_64.zip' -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          exe=$(find "$RUNNER_TEMP/godot" -type f -name 'Godot*mono_linux.x86_64' | head -1)
+          if [ -z "$exe" ]; then exe=$(find "$RUNNER_TEMP/godot" -type f -name 'Godot*mono_linux*x86_64' | head -1); fi
+          test -n "$exe"
+          chmod +x "$exe"
+          echo "GODOT_EXE=$exe" >> "$GITHUB_ENV"
+      - name: Build and import
+        run: |
+          dotnet build RandomDungeonFighter.Godot.Game/RandomDungeonFighter.Godot.Game.csproj -c Debug
+          "$GODOT_EXE" --headless --editor --path RandomDungeonFighter.Godot.Game --import
+      - name: Validate actual native morph readback and GLB import
+        run: |
+          set -o pipefail
+          timeout 120s xvfb-run -a "$GODOT_EXE" --rendering-method gl_compatibility --audio-driver Dummy --path RandomDungeonFighter.Godot.Game res://Diagnostics/BodyGenerationValidation.tscn 2>&1 | tee "$RUNNER_TEMP/body-generation.log"
+          grep -q BODY_GENERATION_PASS "$RUNNER_TEMP/body-generation.log"
+          if grep -q 'ERROR:' "$RUNNER_TEMP/body-generation.log"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-generation-renderer-evidence
+          path: ${{ runner.temp }}/body-generation.log
           if-no-files-found: ignore
