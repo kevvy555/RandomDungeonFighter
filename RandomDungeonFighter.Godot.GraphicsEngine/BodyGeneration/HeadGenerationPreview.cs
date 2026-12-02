@@ -122,8 +122,11 @@ public sealed class HeadGenerationPreview
     {
         var timer=System.Diagnostics.Stopwatch.StartNew();
         var geometry=_bodyModel.Generate(parameters);
-        if(_body.Geometry is null)_bodyHair.SetReference(_bodyModel.Generate(UpperBodyParameters.Neutral));
+        if(_body.Geometry is null||_body.Geometry.Sections.Count!=geometry.Sections.Count)
+            _bodyHair.SetReference(_bodyModel.Generate(UpperBodyParameters.Neutral with
+                {Lower=parameters.Lower is null?null:LowerBodyParameters.Neutral}));
         _body.Rebuild(geometry);
+        if(_showBody){FrameBody(false);UpdateCamera();}
         _bodyHair.Refresh(_body.CurrentGeometry,_pose);
         if(_showBody){RefreshHeadSurface();RefreshHeadHair();}
         PlaceHead();
@@ -152,9 +155,19 @@ public sealed class HeadGenerationPreview
     {
         if(_showBody==visible)return;
         _showBody=visible;_body.Root.Visible=visible;
-        _cameraTarget=visible?new Vector3(0,.35f,0):Vector3.Zero;
-        _distance=visible?1.75f:4.4f;
+        if(visible)FrameBody(true);
+        else{_cameraTarget=Vector3.Zero;_distance=4.4f;}
         RefreshHeadSurface();RefreshHeadHair();PlaceHead();UpdateCamera();
+    }
+
+    private void FrameBody(bool resetDistance)
+    {
+        if(_body.Geometry is null)return;
+        var geometry=_body.Geometry;
+        var min=geometry.Sections.Min(s=>s.Mesh.Vertices.Min(p=>p.Y));
+        var max=geometry.Neck.Top.Y+.26f;
+        _cameraTarget=new Vector3(0,(min+max)*.5f,0);
+        if(resetDistance)_distance=Math.Max(1.75f,(max-min)*.65f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f)));
     }
 
     private void PlaceHead()
