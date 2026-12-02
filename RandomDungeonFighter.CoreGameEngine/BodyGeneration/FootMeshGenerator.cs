@@ -39,12 +39,14 @@ public static class FootMeshGenerator
         {
             var theta=MathF.PI*.5f*Math.Clamp(t*2,0,1);
             var vertical=new Vector3(0,MathF.Sin(theta),MathF.Cos(theta));
-            var z=length*t-heel*MathF.Sin(MathF.PI*t)*.45f;
+            var z=length*t-heel*MathF.Sin(MathF.PI*MathF.Min(t*2,1));
             var center=leg.Ankle+new Vector3(0,-height*.65f*MathF.Sin(MathF.PI*.5f*Math.Clamp(t*2,0,1)),z);
             var w=width*(.60f+.40f*MathF.Sin(MathF.PI*.5f*t));
             var h=height*(.85f-.43f*t);
             var q=center+across*((x/(float)WidthSteps-.5f)*w)+vertical*((y/(float)DepthSteps-.5f)*h);
-            if(y<DepthSteps/2)q.Y+=.015f*MathF.Sin(MathF.PI*t)*LowerBodyMorphRange.Scale(p.Arch,.85f)*(1-y/2f);
+            if(y<DepthSteps/2)
+                q.Y+=.017f*MathF.Exp(-MathF.Pow((t-.55f)/.23f,2))*LowerBodyMorphRange.Scale(p.Arch,.85f)*
+                    (1-y/2f)*(1-.7f*x/WidthSteps);
             return q;
         }
         var rows=new List<Vector3[]>{ankle};
