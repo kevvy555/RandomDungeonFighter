@@ -5,7 +5,11 @@ namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 /// <summary>Independent torso mesh in metre-scale rest coordinates. The
 /// boundary indices retain their order for subsequent neck/arm stitching.</summary>
 public sealed record TorsoMesh(MorphMesh Mesh, IReadOnlyList<int> Neck,
-    IReadOnlyList<int> LeftShoulder, IReadOnlyList<int> RightShoulder);
+    IReadOnlyList<int> LeftShoulder, IReadOnlyList<int> RightShoulder)
+{
+    /// <summary>Ordered open lower boundary, empty for the legacy capped torso.</summary>
+    public IReadOnlyList<int> Waist {get;init;}=Array.Empty<int>();
+}
 
 /// <summary>Neutral clay torso with actual open attachment sockets instead of
 /// overlapping closed primitives. This visual profile does not replace the
@@ -28,7 +32,10 @@ public static class TorsoMeshGenerator
         (.88f,.205f,.095f),(1,.065f,.055f)
     ];
 
-    public static TorsoMesh Create()
+    public static TorsoMesh Create()=>Create(false);
+
+    /// <summary>Full-body generation opts into an open waist for an exact pelvis seam.</summary>
+    public static TorsoMesh Create(bool openWaist)
     {
         var vertices=new List<Vector3>();
         var indices=new List<int>();
@@ -59,10 +66,13 @@ public static class TorsoMeshGenerator
             var c=Index(row+1,sector);var d=Index(row+1,sector+1);
             indices.AddRange([a,c,b,b,c,d]); // clockwise, outward
         }
-        var bottom=vertices.Count;
-        vertices.Add(Vector3.Zero);
-        for(var sector=0;sector<Sectors;sector++)
-            indices.AddRange([bottom,Index(0,sector),Index(0,sector+1)]);
+        if(!openWaist)
+        {
+            var bottom=vertices.Count;
+            vertices.Add(Vector3.Zero);
+            for(var sector=0;sector<Sectors;sector++)
+                indices.AddRange([bottom,Index(0,sector),Index(0,sector+1)]);
+        }
 
         // Remove unused vertices strictly inside the cutouts; all remaining
         // vertices participate in triangles and preserve deterministic order.
@@ -78,7 +88,10 @@ public static class TorsoMeshGenerator
             =>Array.AsReadOnly(values.Select(i=>remap[i]).ToArray());
         return new TorsoMesh(new MorphMesh(compact,indices.Select(i=>remap[i])),
             Remap(Enumerable.Range(0,Sectors).Select(s=>Index(Rows,s))),
-            Remap(Socket(LeftSector)),Remap(Socket(RightSector)));
+            Remap(Socket(LeftSector)),Remap(Socket(RightSector)))
+        {
+            Waist=openWaist?Remap(Enumerable.Range(0,Sectors).Select(s=>Index(0,s))):Array.Empty<int>()
+        };
 
         IEnumerable<int> Socket(int centre)
         {
