@@ -35,6 +35,9 @@ public sealed class BodyPartComponent : ComponentObject
     /// </summary>
     public int SideIndex { get; set; }
 
+    /// <summary>Optional stable external joint identity; null for legacy anatomy and organs.</summary>
+    public BodyPartAttachment? Attachment { get; set; }
+
     /// <summary>False when an older save did not retain anatomical side metadata.</summary>
     public bool HasKnownSideIndex { get; set; } = true;
 

@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.Godot.Game.Application;
 
@@ -28,7 +29,7 @@ public sealed class ArenaRuntime : IDisposable
     public string? LogError {get;private set;}
     public int HitCount=>_logger.EntryCount;
 
-    public ArenaRuntime(ArenaConfig config,GameDataCatalog catalog,CraftingServices crafting,GameSettings settings,string? logDirectory=null)
+    public ArenaRuntime(ArenaConfig config,GameDataCatalog catalog,CraftingServices crafting,GameSettings settings,string? logDirectory=null,PhysicalAnatomyCalibration? calibration=null)
     {
         _logDirectory=logDirectory??CombatLogger.DefaultOutputDirectory;
         Items=new ItemStorageService();
@@ -40,18 +41,19 @@ public sealed class ArenaRuntime : IDisposable
         var opponents=factory.CreateMonsters(config,center.X,center.Y,ArenaSessionBuilder.GetRoomRadius(config.RoomSize));
         if(config.MonsterWeaponMode==ArenaWeaponMode.Specific&&opponents.Any(m=>m.MainHandItemId is null))
             throw new InvalidOperationException("Selected opponent weapon could not be created or equipped.");
-        var session=PhysicalArenaBuilder.Build(config,Player.Id,opponents);
+        var session=PhysicalArenaBuilder.Build(config,Player.Id,opponents,calibration?.StandingShape(Player),
+            calibration is null?null:calibration.StandingShape,calibration);
         Fight=new(config,Player,opponents);
         var characters=new CharacterService(new TemporaryCharacterStore(),Items);
         characters.SetCurrentCharacterLocal(Player);
         var clock=new GameTimeService(settings.GameTimeSettings);
-        var combat=PhysicalCombatComposition.Create(catalog,crafting,Items,config.Seed);
+        var combat=PhysicalCombatComposition.Create(catalog,crafting,Items,config.Seed,calibration);
         Frame=new PhysicalSessionFrame(clock,settings,characters,crafting.Derived,catalog.Definitions,combat:combat.Session);
         _logger=new CombatLogger(combat.Service);
         _network=new MultiplayerManager();
         try
         {
-            Controller=new GameSessionController(session,_network,characters,new InjuryEffectService(),catalog.InjuryDefinitions);
+            Controller=new GameSessionController(session,_network,characters,new InjuryEffectService(),catalog.InjuryDefinitions,calibration);
             Controller.RestoreSnapshot(session.LastControllerSnapshot!);
             World=new PhysicalWorldBinding(Controller);
             Frame.AttachSession(session);

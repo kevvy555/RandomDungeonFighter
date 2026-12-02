@@ -99,6 +99,36 @@ public sealed class VoxelPatchMesherTest
     }
 
     [Test]
+    public void RoomZeroAndUnannotatedRoomsHaveStableSeededStylesAcrossPatches()
+    {
+        const int size=8;
+        var body=new CelestialBodyState();
+        var sphere=new SphereRegionShape(.5,.5,.5,4);
+        for(int x=6;x<=9;x++)
+        {
+            body.SetRoom(x,3,3);
+            body.SetStructureId(x,3,3,0);
+        }
+        var layers=new List<int>();
+        foreach(var segment in new[]{SegmentAddress.Origin,new SegmentAddress(1,0,0)})
+        {
+            var data=VoxelPatchMesher.Build(new VoxelPatch(new VoxelAddress(segment,0,0,0)),size,
+                a=>new CelestialSegmentVolume(a,size,sphere,body),_=>Colors.White,
+                new VoxelFaceVisibility(true,false,false),textureLayer:(cell,material,kind,floor,structure)=>
+                {
+                    Assert.That(kind,Is.EqualTo(VoxelTileType.Room));
+                    Assert.That(structure,Is.Zero);
+                    return LegacyWorldTextures.StructureVariant(42,structure,16)+1;
+                });
+            layers.AddRange(data.TextureLayers.Select(l=>(int)l.X));
+        }
+        Assert.That(layers.Count,Is.EqualTo(16));
+        Assert.That(layers.Distinct().Count(),Is.EqualTo(1));
+        Assert.That(Enumerable.Range(0,32).Select(seed=>LegacyWorldTextures.StructureVariant(seed,0,16)).Distinct().Count(),Is.GreaterThan(1));
+        Assert.That(LegacyWorldTextures.StructureVariant(42,-1,16),Is.EqualTo(LegacyWorldTextures.StructureVariant(42,-7,16)));
+    }
+
+    [Test]
     public void TextureVariationHashIsStableAndIncludesSegmentCoordinates()
     {
         var cell=new VoxelAddress(SegmentAddress.Origin,3,3,3);

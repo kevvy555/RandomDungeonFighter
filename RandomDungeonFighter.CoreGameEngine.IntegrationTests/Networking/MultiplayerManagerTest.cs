@@ -55,6 +55,26 @@ public sealed class MultiplayerManagerTest
         Assert.That(client.IsConnected, Is.False);
     }
 
+    [Test]
+    public void FullLobbyRejectionRemainsAuthoritativeDuringSocketCleanup()
+    {
+        using var host=new MultiplayerManager();
+        var config=new SessionConfig(8,42,6){UseConnectedPhysicalStairs=true};
+        host.StartHosting(config,"Host",maxPlayers:1,port:0,physical:true);
+        var game=new DiscoveredGame(host.GameId!.Value,"Host","127.0.0.1",1,1,
+            host.ListeningPort!.Value,DateTime.UtcNow,DiscoveryAnnouncement.PhysicalProtocol);
+        for(var attempt=0;attempt<32;attempt++)
+        {
+            using var client=new MultiplayerManager();
+            var error=Assert.ThrowsAsync<InvalidOperationException>(async()=>await client.JoinGameAsync(game,"Extra",physical:true));
+            Assert.That(error!.Message,Is.EqualTo("Lobby is full."));
+            Assert.That(client.LastError,Is.EqualTo("Lobby is full."));
+            Assert.That(client.IsConnected,Is.False);
+            Assert.That(client.GameId,Is.Null);
+        }
+        Assert.That(host.Players,Has.Count.EqualTo(1));
+    }
+
     private static async Task UntilAsync(Func<bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));

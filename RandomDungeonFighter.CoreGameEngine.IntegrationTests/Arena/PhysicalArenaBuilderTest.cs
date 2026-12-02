@@ -1,3 +1,4 @@
+using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -25,6 +26,14 @@ public sealed class PhysicalArenaBuilderTest
         var start=session.LastControllerSnapshot!.Physical!;
         var cell=VoxelAddress.FromPosition(start.Position,size);
         Assert.That(world.GetKind(cell),Is.EqualTo(SegmentTileKind.Open));
+        var body=session.SphereDigStates.Values.Single();
+        var room=body.GetStructureId(1,1,0);
+        Assert.That(room,Is.GreaterThanOrEqualTo(0));
+        Assert.That(body.GetStructureInfo(room),Is.Not.Null);
+        for(var y=1;y<config.RoomSize-1;y++)
+        for(var x=1;x<config.RoomSize-1;x++)
+        for(var z=0;z<3;z++)
+            Assert.That(body.GetStructureId(x,y,z),Is.EqualTo(room));
         Assert.That(world.IsSolid(cell.Offset(0,0,-1,size)),Is.True);
         Assert.That(world.IsSolid(cell.Offset(0,0,3,size)),Is.True);
         Assert.That(world.IsSolid(VoxelAddress.FromAbsolute(0,10,0,size)),Is.True);
@@ -71,4 +80,21 @@ public sealed class PhysicalArenaBuilderTest
     public void OversubscribedArenaCannotSpawnOverlappingActors()
         =>Assert.Throws<InvalidOperationException>(()=>PhysicalArenaBuilder.Build(new ArenaConfig(RoomSize:10,MonsterCount:100),
             EntityId.New(),Opponents(100)));
+
+    [Test]
+    public void CandidateArenaPlacesPlayerAndOpponentsAtTheirOwnStandingHeight()
+    {
+        var config=new ArenaConfig(Seed:420,RoomSize:20,MonsterCount:3);
+        var monsters=Opponents(3);
+        var player=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.3f),Vector3.UnitZ);
+        var opponent=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.2f,.45f),Vector3.UnitZ);
+        var session=PhysicalArenaBuilder.Build(config,EntityId.New(),monsters,player,_=>opponent);
+        Assert.That(session.LastControllerSnapshot!.Physical!.Position.Local.Z,Is.EqualTo(.3001f).Within(.0002));
+        var solver=new TerrainMotionSolver(new WorldVolumeQueries(session.Config.SegmentSizeTiles,session.CreateVolume));
+        foreach(var monster in monsters)
+        {
+            Assert.That(monster.Position.Local.Z,Is.EqualTo(.4501f).Within(.0002));
+            Assert.That(opponent.CanOccupy(solver,monster.Position),Is.True);
+        }
+    }
 }

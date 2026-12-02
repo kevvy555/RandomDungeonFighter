@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Doors;
@@ -35,6 +36,8 @@ public sealed class GameSessionController
     private PhysicalMovementSnapshot? _restoredPhysical;
     private float _physicalJumpHeight;
     private float _physicalJumpFacing;
+    private float _physicalJumpSpeed;
+    private bool _physicalJumpHeld;
     private readonly CharacterService? _characterService;
     private InjuryEffectService? _injuryEffectService;
     private IInjuryEffectDefinitionService? _injuryDefService;
@@ -119,6 +122,7 @@ public sealed class GameSessionController
     /// pipeline to scale walk/run playback rate.
     /// </summary>
     public float EffectiveSpeedTilesPerSecond { get; private set; }
+    public System.Numerics.Vector2 PhysicalLocalTravel {get;private set;}
 
     /// <summary>
     /// Per-frame stride speed multiplier set by the animation system.
@@ -143,8 +147,27 @@ public sealed class GameSessionController
     private const float JumpStrengthScale = 0.1f;        // extra tiles per Strength point above 10
 
     /// <summary>True when the player is currently sprinting.</summary>
-    public float PhysicalCollisionRadius=>_physicalMotion?.Radius??PhysicalActorCollision.Radius(World.Player.CollisionRadius);
-    public bool IsPhysicalGrounded => _physicalMotion is { Context: not PhysicalMovementContext.Space, IsSupported: true };
+    public PhysicalClearanceShape PhysicalClearance=>_physicalMotion?.Clearance??new PhysicalClearanceShape(PhysicalActorCollision.Radius(World.Player.CollisionRadius));
+    public float PhysicalCollisionRadius=>PhysicalClearance.Radius;
+    public PhysicalAnatomyCalibration? AnatomyCalibration {get;}
+    public PhysicalClearanceShape ResolveMonsterClearance(MonsterInstance actor)=>
+        AnatomyCalibration?.StandingShape(actor)??new PhysicalClearanceShape(PhysicalActorCollision.Radius(actor.CollisionRadius));
+    private bool _activePhysicalVerticalMotion;
+    private float _acceptedVerticalSpeed;
+    public float PhysicalVerticalSpeed=>_activePhysicalVerticalMotion?_acceptedVerticalSpeed:_physicalMotion?.SignedVerticalSpeed??0;
+    public PhysicalGroundState PhysicalMotionState
+    {
+        get
+        {
+            if(_physicalMotion is not { } motion)return PhysicalGroundState.Unavailable;
+            if(motion.Context==PhysicalMovementContext.Space)return PhysicalGroundState.Space;
+            if(IsJumping)return PhysicalGroundState.Jumping;
+            if(_activePhysicalVerticalMotion&&motion.CanContinueVerticalMotion)
+                return motion.Context==PhysicalMovementContext.Surface?PhysicalGroundState.SurfaceThrust:PhysicalGroundState.Climbing;
+            return motion.IsSupported?PhysicalGroundState.Grounded:PhysicalGroundState.Falling;
+        }
+    }
+    public bool IsPhysicalGrounded => PhysicalMotionState==PhysicalGroundState.Grounded;
     public bool IsRunning { get; private set; }
 
     /// <summary>True when the player is currently mid-jump.</summary>
@@ -260,8 +283,9 @@ public sealed class GameSessionController
     private float _pushHighAngle;
 
     public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null,
-        InjuryEffectService? injuryEffectService = null, IInjuryEffectDefinitionService? injuryDefService = null)
+        InjuryEffectService? injuryEffectService = null, IInjuryEffectDefinitionService? injuryDefService = null,PhysicalAnatomyCalibration? anatomyCalibration=null)
     {
+        AnatomyCalibration=anatomyCalibration;
         Session = session ?? throw new ArgumentNullException(nameof(session));
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
         _characterService = characterService;
@@ -269,6 +293,8 @@ public sealed class GameSessionController
         _injuryDefService = injuryDefService;
         World = session.World;
         Spatial = session.Spatial;
+        if(anatomyCalibration is not null&&!session.IsPhysicalOnly)
+            throw new InvalidOperationException("Anatomical calibration requires a continuous physical session.");
         if(!session.IsPhysicalOnly)LoadNeighborMaps();
     }
 
@@ -292,7 +318,12 @@ public sealed class GameSessionController
         var snapshot=_physicalMotion?.Capture(FacingAngle)??_restoredPhysical;
         return snapshot is null?null:snapshot with
         {
-            Jump=IsJumping?new PhysicalJumpSnapshot(_jumpTimer,_jumpDuration,_physicalJumpHeight,_physicalJumpFacing,_jumpSurfaceInput):null
+            MetresPerTile=_physicalMotion is not null?AnatomyCalibration?.MetresPerTile:snapshot.MetresPerTile,
+            Jump=IsJumping?new PhysicalJumpSnapshot(_jumpTimer,_jumpDuration,_physicalJumpHeight,_physicalJumpFacing,_jumpSurfaceInput)
+            {
+                UpwardSpeed=_physicalMotion?.UpwardSpeed??snapshot.Jump?.UpwardSpeed,
+                HorizontalSpeed=_physicalMotion is not null?_physicalJumpSpeed:snapshot.Jump?.HorizontalSpeed
+            }:null
         };
     }
 
@@ -344,6 +375,8 @@ public sealed class GameSessionController
     /// </summary>
     public void RestoreSnapshot(ControllerSnapshot snapshot)
     {
+        _activePhysicalVerticalMotion=false;
+        _physicalJumpHeld=false;
         _restoredPhysical = snapshot.Physical;
         if(snapshot.PhysicalWalkSpeed is { } speed&&float.IsFinite(speed))SpeedTilesPerSecond=Math.Clamp(speed,2,40);
         _lastPhysicalEntry=snapshot.LastPhysicalEntry;
@@ -387,8 +420,12 @@ public sealed class GameSessionController
             IsJumping=physical.Jump is not null;
             if(physical.Jump is { } jump)
             {
-                _jumpTimer=jump.Elapsed;_jumpDuration=jump.Duration;_physicalJumpHeight=jump.Height;
-                _physicalJumpFacing=jump.Facing;_jumpSurfaceInput=jump.Input;JumpProgress=jump.Elapsed/jump.Duration;
+                JumpProgress=jump.Elapsed/jump.Duration;
+                _jumpDuration=jump.HorizontalSpeed.HasValue?jump.Duration:GroundGravity.NominalJumpDuration;
+                _jumpTimer=JumpProgress*_jumpDuration;
+                _physicalJumpSpeed=jump.HorizontalSpeed??SpeedTilesPerSecond*JumpSpeedMultiplier*jump.Duration/_jumpDuration;
+                _physicalJumpHeight=jump.Height;
+                _physicalJumpFacing=jump.Facing;_jumpSurfaceInput=jump.Input;
             }
             else{JumpProgress=0;_physicalJumpHeight=0;}
         }
@@ -423,7 +460,12 @@ public sealed class GameSessionController
         {
             initial = GetPhysicalPlayerView();
         }
-        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState,GetPlayerEffectiveStrength);
+        var calibration=AnatomyCalibration;
+        var anatomy=calibration is null?null:(AnatomicalCollisionEnvelope?)calibration.StandingShape(
+            _characterService?.GetCurrentCharacter()??throw new InvalidOperationException("Calibrated movement requires the current character anatomy.")).Anatomy;
+        var restored=PhysicalCalibrationTransition.Prepare(Session,queries,_restoredPhysical,calibration,anatomy);
+        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,restored,Session.GetDigState,GetPlayerEffectiveStrength,
+            anatomy,calibration is null?null:ResolveMonsterClearance,calibration);
         _restoredPhysical=null;
         _physicalExcavation=new PhysicalExcavation(queries);
     }
@@ -441,6 +483,7 @@ public sealed class GameSessionController
     public bool ApplyPhysicalKnockback(SpatialCoordinate source,float distance)
     {
         if(!IsPlaying||_physicalMotion is not { } motion||!motion.ApplyKnockback(source,distance))return false;
+        _activePhysicalVerticalMotion=false;
         _multiplayer.UpdateLocalPlayer(motion.Position);
         return true;
     }
@@ -454,6 +497,11 @@ public sealed class GameSessionController
 
     public void UpdatePhysical(InputState input,int verticalDirection,float seconds)
     {
+        _activePhysicalVerticalMotion=false;
+        PhysicalLocalTravel=System.Numerics.Vector2.Zero;
+        _acceptedVerticalSpeed=0;
+        var jumpRequested=input.Jump&&!_physicalJumpHeld;
+        _physicalJumpHeld=input.Jump;
         if (!IsPlaying) return;
         if (!float.IsFinite(seconds)||seconds<0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
@@ -463,8 +511,14 @@ public sealed class GameSessionController
         var injury=_characterService?.GetCurrentCharacter() is { } actor?GetInjuryModifiers(actor):StatModifierSet.None;
         if(motion.Context!=PhysicalMovementContext.Space&&injury.SpecialEffects.Contains("CannotWalk"))
         {input=InputState.None;verticalDirection=0;}
-        if (verticalDirection!=0)
-            motion.AdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
+        var beforeVertical=motion.Position;
+        var verticalAdvanced=verticalDirection!=0&&(!IsJumping||motion.Context==PhysicalMovementContext.Space)&&
+            motion.TryAdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
+        if(verticalAdvanced&&seconds>0&&motion.Context!=PhysicalMovementContext.Space)
+        {
+            var delta=PhysicalSight.Difference(motion.Position,beforeVertical,Session.Config.SegmentSizeTiles);
+            _acceptedVerticalSpeed=verticalDirection*delta.Length()/seconds;
+        }
         if (motion.Context==PhysicalMovementContext.Space)
         {
             EffectiveSpeedTilesPerSecond=0;
@@ -479,11 +533,12 @@ public sealed class GameSessionController
 
         var isMoving=input.Up||input.Down||input.StrafeLeft||input.StrafeRight;
         IsRunning=input.Run&&isMoving&&!IsExhausted&&!IsJumping;
-        if (!IsJumping&&input.Jump&&isMoving&&!IsExhausted&&motion.IsSupported)
+        if (!IsJumping&&!verticalAdvanced&&jumpRequested&&isMoving&&!IsExhausted&&motion.TryBeginJump())
         {
             var strength=GetPlayerEffectiveStrength();
             var distance=JumpBaseDistance+Math.Max(0,(float)(strength-10)*JumpStrengthScale);
-            _jumpDuration=distance/Math.Max(.001f,SpeedTilesPerSecond*JumpSpeedMultiplier);
+            _jumpDuration=GroundGravity.NominalJumpDuration;
+            _physicalJumpSpeed=distance/_jumpDuration;
             _jumpTimer=0;
             _jumpSurfaceInput=input;
             _physicalJumpHeight=0;
@@ -498,14 +553,16 @@ public sealed class GameSessionController
         else
         {
             var multiplier=IsExhausted?ExhaustedSpeedMultiplier:IsRunning?RunSpeedMultiplier:1f;
-            var speed=SpeedTilesPerSecond*multiplier*GetPlayerBloodSpeedMultiplier()*GetPlayerInjurySpeedMultiplier()*StrideSpeedMultiplier;
+            var speed=SpeedTilesPerSecond*multiplier*GetPlayerBloodSpeedMultiplier()*GetPlayerInjurySpeedMultiplier();
             var before=motion.Position;
             motion.MoveGround(input,FacingAngle,speed*seconds);
+            PhysicalLocalTravel=new System.Numerics.Vector2((input.StrafeRight?1:0)-(input.StrafeLeft?1:0),(input.Up?1:0)-(input.Down?1:0));
             var actual=SpatialCoordinateMath.RelativeTo(motion.Position,before,Session.Config.SegmentSizeTiles);
             EffectiveSpeedTilesPerSecond=seconds>0?(float)(Math.Sqrt(actual.X*actual.X+actual.Y*actual.Y+actual.Z*actual.Z)/seconds):0;
             if(isMoving) DrainStaminaForMovement(seconds,IsRunning?RunSpeedMultiplier:1f);
             else RegenStamina(seconds);
-            if(verticalDirection==0)motion.ApplyGroundGravity(seconds);
+            _activePhysicalVerticalMotion=verticalAdvanced&&motion.CanContinueVerticalMotion;
+            if(!_activePhysicalVerticalMotion)motion.ApplyGroundGravity(seconds);
         }
 
         motion.AdvanceDoorMotion(seconds);
@@ -514,24 +571,33 @@ public sealed class GameSessionController
 
     private void AdvancePhysicalJump(PhysicalPlayerMotion motion,float seconds)
     {
-        var elapsed=Math.Min(seconds,Math.Max(0,_jumpDuration-_jumpTimer));
-        _jumpTimer+=elapsed;
-        JumpProgress=Math.Clamp(_jumpTimer/_jumpDuration,0,1);
-        // The previous implementation used a visual leap with locked horizontal travel.
-        // A half-tile physical arc is now limited by the actual voxel ceiling.
-        var height=.5f*MathF.Sin(MathF.PI*JumpProgress);
-        _physicalJumpHeight+=motion.MoveJumpHeight(height-_physicalJumpHeight);
-        var speed=SpeedTilesPerSecond*JumpSpeedMultiplier;
-        var heading=motion.Context==PhysicalMovementContext.Underground?_physicalJumpFacing:FacingAngle;
-        motion.MoveGround(_jumpSurfaceInput,heading,speed*elapsed);
-        EffectiveSpeedTilesPerSecond=speed;
-        DrainStaminaForMovement(elapsed,JumpSpeedMultiplier);
-        if(JumpProgress>=1)
+        var consumed=0f;
+        while(IsJumping&&consumed<seconds)
         {
-            IsJumping=false;
+            var step=Math.Min(.025f,Math.Min(seconds-consumed,Math.Max(0,_jumpDuration-_jumpTimer)));
+            if(step<=0){IsJumping=false;break;}
+            _physicalJumpHeight+=motion.AdvanceJumpGravity(step);
+            var heading=motion.Context==PhysicalMovementContext.Underground?_physicalJumpFacing:FacingAngle;
+            var before=motion.Position;
+            motion.MoveGround(_jumpSurfaceInput,heading,_physicalJumpSpeed*step,false);
+            var (x,y,z)=SpatialCoordinateMath.RelativeTo(motion.Position,before,Session.Config.SegmentSizeTiles);
+            EffectiveSpeedTilesPerSecond=(float)(Math.Sqrt(x*x+y*y+z*z)/step);
+            // Preserve stamina cost per intended horizontal distance rather
+            // than charging the old 6x rate for the longer physical arc.
+            DrainStaminaForMovement(step,_physicalJumpSpeed/Math.Max(.001f,SpeedTilesPerSecond));
+            consumed+=step;
+            _jumpTimer+=step;
+            JumpProgress=Math.Clamp(_jumpTimer/_jumpDuration,0,1);
+            if(motion.UpwardSpeed<=0&&motion.IsSupported||_jumpTimer>=_jumpDuration-.000001f)
+                IsJumping=false;
+        }
+        if(!IsJumping)
+        {
             JumpProgress=0;
             _physicalJumpHeight=0;
-            motion.ApplyGroundGravity(seconds-elapsed);
+            // A jump over a ledge can end its horizontal leap phase while
+            // still airborne. Keep signed velocity and continue falling.
+            motion.ApplyGroundGravity(Math.Max(0,seconds-consumed),false);
         }
     }
 

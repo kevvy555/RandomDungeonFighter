@@ -1,3 +1,4 @@
+using System.Numerics;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -39,5 +40,20 @@ public sealed class PhysicalMonsterCoordinatesTest
         Assert.That(PhysicalMonsterCoordinates.TryConvert(monster,new SphereDungeonLayout(),world),Is.False);
         Assert.That(monster.Position,Is.EqualTo(original));
         Assert.That(monster.UsesPhysicalPosition,Is.False);
+    }
+
+    [Test]
+    public void CandidateConversionAlignsNewSpawnButNeverMovesAlreadyCanonicalActor()
+    {
+        var body=new CelestialBodyState();body.SetDug(-9,3,17);
+        var world=new WorldVolumeQueries(8,a=>new CelestialSegmentVolume(a,8,new SphereRegionShape(0,0,0,10),body));
+        var layout=new SphereDungeonLayout();layout.Levels.Add(new(2,17,17d/8,10,4));
+        var monster=new MonsterInstance{Position=new SpatialCoordinate(0,0,0,-8.5f,3.5f,2),DungeonIndex=4};
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        Assert.That(PhysicalMonsterCoordinates.TryConvert(monster,layout,world,shape),Is.True);
+        Assert.That(monster.Position.Local.Z,Is.EqualTo(1.4501f).Within(.0002));
+        var position=monster.Position;
+        Assert.That(PhysicalMonsterCoordinates.TryConvert(monster,layout,world,new PhysicalClearanceShape(.2f)),Is.True);
+        Assert.That(monster.Position,Is.EqualTo(position));
     }
 }

@@ -1,4 +1,8 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -90,5 +94,51 @@ public sealed class WorldCameraPoseTest
         Assert.That((reversed.Target-reversed.Position).Normalized().Dot(forward),Is.EqualTo(-1).Within(.0001f));
         var pitched=WorldCameraPose.Resolve(player,mapper,body,true,.4f);
         Assert.That((pitched.Target-pitched.Position).Normalized().Dot(first.Up),Is.EqualTo(MathF.Sin(.4f)).Within(.0001f));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CandidateCameraProjectsSharedAnatomicalEyesAtAuthoritativeScale(bool surface)
+    {
+        var character=new Character();
+        var species=InitialSpeciesData.Human.Definition;
+        character.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
+        var layout=CreatureRigLayout.Build(character.BodyParts);
+        var snapshot=PhysicalRigSnapshot.Create(character,layout,species,null,
+            calibration:new PhysicalAnatomyCalibration(3));
+        var position=new SpatialCoordinate(1,0,0,.5f,.5f,.5f);
+        var center=new SpatialCoordinate(0,0,0,0,0,0);
+        var body=surface?new CelestialBodyVisual(Guid.NewGuid(),"Moon",42,center,8,Colors.Gray):null;
+        var player=new PhysicalPlayerView(position,surface?PhysicalMovementContext.Surface:PhysicalMovementContext.Underground,.7f,(0,0,0));
+        var mapper=new RenderCoordinateMapper(position,8,2);
+        var frame=WorldCameraPose.ActorFrame(player,mapper,body);
+        var eye=frame.ProjectRigPoint(snapshot.EyeAnchor(),snapshot.Scale*mapper.UnitsPerTile);
+        var first=WorldCameraPose.Resolve(player,mapper,body,true,0,snapshot);
+        var pitched=WorldCameraPose.Resolve(player,mapper,body,true,.4f,snapshot);
+        Assert.That(first.Position.DistanceTo(eye),Is.LessThan(.00001f));
+        Assert.That(pitched.Position.DistanceTo(eye),Is.LessThan(.00001f));
+        Assert.That((pitched.Target-pitched.Position).Normalized().Dot(frame.Up),Is.EqualTo(MathF.Sin(.4f)).Within(.00001));
+        Assert.That(first.Position.Dot(frame.Up),Is.GreaterThan(0));
+        var legacy=PhysicalRigSnapshot.Create(character,layout,species,null);
+        Assert.That(WorldCameraPose.Resolve(player,mapper,body,true,0,legacy),
+            Is.EqualTo(WorldCameraPose.Resolve(player,mapper,body,true)));
+    }
+
+    [Test]
+    public void EyeAnchorUsesVisibleEyeSurfacesAndProjectsIdenticallyToWorldRig()
+    {
+        var character=new Character();
+        var species=InitialSpeciesData.Human.Definition;
+        character.SetBodyParts(new SpeciesBodyGenerator().Generate(species,42));
+        var snapshot=PhysicalRigSnapshot.Create(character,CreatureRigLayout.Build(character.BodyParts),species,null,
+            calibration:new PhysicalAnatomyCalibration(3));
+        var eyes=snapshot.Joints.Where(j=>j.Visible&&j.Layout.Part.PartType==BodyPartType.Eye).ToArray();
+        Assert.That(eyes.Length,Is.GreaterThan(0));
+        var expected=eyes.Select(j=>System.Numerics.Vector3.Transform(new(0,0,.5f),j.MeshTransform))
+            .Aggregate(System.Numerics.Vector3.Zero,(a,b)=>a+b)/eyes.Length;
+        Assert.That(snapshot.EyeAnchor(),Is.EqualTo(expected));
+        var frame=new WorldCameraPose(new Vector3(1,2,3),new Vector3(1,2,4),Vector3.Up);
+        var result=frame.ProjectRigPoint(new(1,2,3),.5f);
+        Assert.That(result,Is.EqualTo(new Vector3(1.5f,3,4.5f)));
     }
 }

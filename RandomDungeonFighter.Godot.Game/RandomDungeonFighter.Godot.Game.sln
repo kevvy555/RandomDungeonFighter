@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RandomDungeonFighter.Godot.Game", "RandomDungeonFighter.Godot.Game.csproj", "{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		ExportDebug|Any CPU = ExportDebug|Any CPU
+		ExportRelease|Any CPU = ExportRelease|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0005}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

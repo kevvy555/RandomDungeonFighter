@@ -23,7 +23,7 @@ public sealed class PhysicalCombatDropsTest
     public void SeveredArmReleasesDescendantGripWithoutDuplicatingWorldItem(bool sharedGrip)
     {
         BodyPartComponent Part(BodyPartType type) =>
-            new(EntityId.New(),new DefinitionId(type.ToString()),type,.2,.3,.2);
+            new(EntityId.New(),new DefinitionId(type.ToString()),type,.2,.3,.2){MaterialId=new DefinitionId("mat_meat")};
         var creature=new Character();
         var torso=Part(BodyPartType.Torso);
         var upper=Part(BodyPartType.UpperArm);
@@ -54,6 +54,8 @@ public sealed class PhysicalCombatDropsTest
         PhysicalCombatDrops.PlaceSeverance(body,hit,report,Size,5,storage);
         Assert.That(hand.HeldItemId,Is.Null);
         Assert.That(body.PlacedObjects.Count,Is.EqualTo(1));
+        Assert.That(limb.DetachedAnatomy,Is.Not.Null);
+        Assert.That(limb.DetachedAnatomy!.Parts.Select(p=>p.ComponentId),Is.EquivalentTo(new[]{upper.ComponentId.Value,lower.ComponentId.Value,hand.ComponentId.Value}));
         Assert.That(body.DroppedItems.Count,Is.EqualTo(sharedGrip?0:1));
         Assert.That(creature.OwnsItem(id),Is.EqualTo(sharedGrip));
         Assert.That(item.OwnerCharacterId,Is.EqualTo(sharedGrip?(EntityId?)creature.Id:null));

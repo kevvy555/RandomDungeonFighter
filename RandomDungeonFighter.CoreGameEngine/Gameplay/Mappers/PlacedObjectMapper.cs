@@ -19,6 +19,7 @@ public static class PlacedObjectMapper
     public static PlacedObjectDto Serialize(PlacedObject placed)
     {
         ArgumentNullException.ThrowIfNull(placed);
+        placed.DetachedAnatomy?.Validate();
 
         return new PlacedObjectDto
         {
@@ -34,6 +35,7 @@ public static class PlacedObjectMapper
             LocalY = placed.PhysicalPosition?.Local.Y ?? 0,
             LocalZ = placed.PhysicalPosition?.Local.Z ?? 0,
             PhysicalWidth = placed.PhysicalWidth, PhysicalHeight = placed.PhysicalHeight, PhysicalDepth = placed.PhysicalDepth,
+            DetachedAnatomy = placed.DetachedAnatomy,
             DepthLevel = placed.DepthLevel,
             DungeonIndex = placed.DungeonIndex,
             Mass = placed.Mass,
@@ -59,6 +61,7 @@ public static class PlacedObjectMapper
     public static PlacedObject Deserialize(PlacedObjectDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
+        dto.DetachedAnatomy?.Validate();
 
         return new PlacedObject
         {
@@ -69,6 +72,7 @@ public static class PlacedObjectMapper
             PhysicalPosition = dto.SegmentX is { } x && dto.SegmentY is { } y && dto.SegmentZ is { } z
                 ? new SpatialCoordinate(x,y,z,dto.LocalX,dto.LocalY,dto.LocalZ) : null,
             PhysicalWidth = dto.PhysicalWidth, PhysicalHeight = dto.PhysicalHeight, PhysicalDepth = dto.PhysicalDepth,
+            DetachedAnatomy = dto.DetachedAnatomy,
             DepthLevel = dto.DepthLevel,
             DungeonIndex = dto.DungeonIndex,
             Mass = dto.Mass,

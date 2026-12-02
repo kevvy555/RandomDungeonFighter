@@ -19,13 +19,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
 /// <summary>Owns accepted actions and their single impact in the physical session.</summary>
 public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedStatsService derived,
-    ISpeciesDefinitionService species,ItemStorageService items,CombatService combat)
+    ISpeciesDefinitionService species,ItemStorageService items,CombatService combat,PhysicalAnatomyCalibration? calibration=null)
 {
     private sealed record Swing(CreatureEntity Attacker,Guid BodyId,EntityId? WeaponId,
         Vector3 Direction,PhysicalSwingTimeline Timeline,EquippedGripAssessment? Grip);
     private readonly Dictionary<EntityId,Swing> _swings=new();
     private readonly GripAssessmentService _grips=new(resolveWeaponMass:item=>derived.ComputeItem(item,null,definitions).TotalMass);
-    private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem);
+    private readonly PhysicalCreaturePoses _poses=new(species,items.GetItem,calibration);
     private readonly CombatAttackBuilder _builder=new(new CombatContactPartSelector(),derived);
     private readonly MiningDamageService _damage=new(definitions,derived);
     private readonly IMiningSwingOrchestrator _weaponImpact=ItemSystemFacadeFactory.CreateMiningOrchestrator(definitions,derived);
@@ -49,6 +49,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var result=_soundCues.ToArray();_soundCues.Clear();return result;
     }
     private float _playerCooldown;
+    public PhysicalAnatomyCalibration? AnatomyCalibration=>calibration;
     public float PlayerCooldown=>_playerCooldown;
     public string LastAction {get;private set;}=string.Empty;
     public PhysicalRigSnapshot? GetPose(EntityId id)=>_poses.Get(id);
@@ -175,8 +176,12 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             if(swing.Attacker is MonsterInstance m)m.SwingTimer=Math.Max(0,swing.Timeline.Duration-swing.Timeline.Elapsed);
         }
         var progress=player is not null&&_swings.TryGetValue(player.Id,out var action)?action.Timeline.Progress:(float?)null;
+        var impactActors=impacts.Select(s=>s.Attacker.Id).ToHashSet();
+        // Long frames may cross the impact phase. Sample its exact pose once
+        // for shared contact and presentation without rewinding gameplay time.
         var actionPoses=_swings.ToDictionary(p=>p.Key,p=>new PhysicalActionPose(
-            p.Value.Timeline.Progress,p.Value.Grip));
+            impactActors.Contains(p.Key)?p.Value.Timeline.ImpactFraction:p.Value.Timeline.Progress,p.Value.Grip)
+            {Direction=p.Value.Direction,ImpactFraction=p.Value.Timeline.ImpactFraction,WeaponId=p.Value.WeaponId});
         _poses.Advance(controller,player,seconds,progress,actionPoses,
             _kick is { } activeKick?activeKick.Side:null,
             _kick is { } kickPhase?kickPhase.Elapsed/LegKickClipFactory.DurationSeconds:null,
@@ -251,23 +256,31 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             var cell=VoxelAddress.FromPosition(view.Position,world.SegmentSize);
             var level=PhysicalDungeonLevel.Resolve(body,cell,world.SegmentSize);
             if(PhysicalMonsterSimulation.ResolveTier(monster,view.Position,world.SegmentSize,level?.DungeonIndex,level?.Index)==SimulationTier.Dormant||
-                new PhysicalMonsterNavigation(world,body).AllyBlocks(monster,view.Position))return;
+                new PhysicalMonsterNavigation(world,body,resolveShape:controller.ResolveMonsterClearance,calibration:controller.AnatomyCalibration).AllyBlocks(monster,view.Position))return;
         }
         var weapon=swing.WeaponId is { } id&&attacker.MainHandItemId==id?items.GetItem(id):null;
         if(swing.WeaponId.HasValue&&(weapon is null||weapon.LifecycleState==ItemLifecycleState.Broken))return;
         var roll=weapon is not null?_random.Next():0;
-        var built=weapon is not null?_builder.Build(weapon,attacker,definitions,roll):null;
+        // The explicit anatomical calibration is installed atomically with
+        // actor clearance. Legacy sessions retain their existing reach contract.
+        var useGeometry=calibration is not null&&weapon is not null;
+        var candidates=Candidates(body,player,view,attacker,world.SegmentSize).ToArray();
+        var physicalContact=useGeometry?ResolveWeaponContact(controller,body,world,view,swing,origin,weapon!,candidates):null;
+        var built=weapon is not null?_builder.Build(weapon,attacker,definitions,roll,physicalContact?.WeaponPartId):null;
         var injury=controller.GetInjuryModifiers(attacker);
         if(weapon is not null&&built is not null&&attacker.Strength*injury.StrengthMultiplier/Math.Max(1e-9,built.DerivedStats.HandlingDemand)<definitions.Limits.MinHandlingRatioToInitiateAttack)
         {if(monster is null)LastAction="Weapon is too heavy to handle.";return;}
         var reach=(float)(built?.DerivedStats.WeaponReachTiles??monster?.AttackRange??0);
         if(monster is not null)reach=Math.Min(reach,monster.AttackRange);
-        if(!float.IsFinite(reach)||reach<=0)return;
-        var contact=PhysicalMeleeTargeting.FirstContact(world,body,origin,swing.Direction,reach,
-            Candidates(body,player,view,attacker,world.SegmentSize));
+        if(!useGeometry&&(!float.IsFinite(reach)||reach<=0))return;
+        var contact=useGeometry?physicalContact?.Creature:
+            PhysicalMeleeTargeting.FirstContact(world,body,origin,swing.Direction,reach,candidates);
         if(contact is null&&monster is null&&weapon is not null)
         {
-            LastAction=_environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,_random.Next(),gameSeconds,out var sound);
+            GameSoundId? sound;
+            var tick=_random.Next();
+            LastAction=useGeometry?_environment.ResolvePhysical(controller,body,world,player,weapon,origin,physicalContact,tick,gameSeconds,out sound):
+                _environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,tick,gameSeconds,out sound);
             if(sound is { } cue)_soundCues.Add(new(cue));
             _feedback.Add(new(LastAction,sound==GameSoundId.WeaponMiss?PhysicalFeedbackKind.Miss:PhysicalFeedbackKind.Information));
             return;
@@ -333,7 +346,10 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         if(report is not null)
         {
             PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds,items,
-                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
+                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0,_poses.Get(hit.Creature.Id),world);
+            if(report.CreatedPlacedObject is {DetachedAnatomy:{ } branch,PhysicalPosition:{ } anchor}&&
+                !PhysicalDetachedPlacement.IsClear(world,body,anchor,branch.GroundExtent()))
+                _feedback.Add(new("Detached limb retained - no clear placement",PhysicalFeedbackKind.Information,anchor));
             _feedback.Add(new($"{report.SeveredPart.PartType} severed!",PhysicalFeedbackKind.Severance,
                 monster is null?hit.Position:null));
         }
@@ -343,6 +359,31 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         if(monster is null)LastAction=$"Hit {hit.Creature.Name}: {hit.Part.PartType}";
     }
 
+    private PhysicalWeaponContact? ResolveWeaponContact(GameSessionController controller,CelestialBodyState body,
+        WorldVolumeQueries world,PhysicalPlayerView view,Swing swing,SpatialCoordinate origin,ItemInstance weapon,
+        PhysicalMeleeCandidate[] candidates)
+    {
+        if(_poses.Get(swing.Attacker.Id) is not {UsesAnatomicalScale:true} rig||
+            PhysicalHeldWeaponPose.Create(rig,weapon,swing.Grip) is not { } held)return null;
+        var frame=swing.Attacker is MonsterInstance monster?PhysicalRigFrame.Underground(monster.FacingAngle):
+            view.Context==PhysicalMovementContext.Surface&&controller.FindSphereShape() is { } sphere
+                ?PhysicalRigFrame.Surface(origin,sphere,world.SegmentSize,view.FacingAngle)
+                :PhysicalRigFrame.Underground(view.FacingAngle);
+        PhysicalHeldWeaponPose Eligible(PhysicalHeldWeaponPose pose)=>pose with {Parts=pose.Parts.Where(p=>
+            CombatContactPartSelector.IsPhysicalContactPart(weapon,definitions,p.PartId)).ToArray()};
+        IEnumerable<(PhysicalRigSnapshot Rig,PhysicalHeldWeaponPose Weapon)> Samples()
+        {
+            foreach(var sample in _poses.GetStrike(swing.Attacker.Id))
+            {
+                if(ReferenceEquals(sample,rig))continue;
+                if(PhysicalHeldWeaponPose.Create(sample,weapon,swing.Grip) is { } posed)
+                    yield return (sample,Eligible(posed));
+            }
+            yield return (rig,Eligible(held));
+        }
+        return PhysicalWeaponTargeting.FirstStrikeContact(world,body,origin,frame,Samples(),candidates);
+    }
+
     private IEnumerable<PhysicalMeleeCandidate> Candidates(CelestialBodyState body,Character player,
         PhysicalPlayerView view,CreatureEntity attacker,int worldSize)
     {
@@ -350,7 +391,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             yield return new(player,view.Position,view.FacingAngle,playerRig);
         foreach(var m in body.Monsters.Concat(body.DeadMonsters))
             if(m!=attacker&&m.UsesPhysicalPosition&&(!m.IsDead||body.DeadMonsters.Contains(m))&&_poses.Get(m.Id) is { } rig)
-                yield return new(m,m.IsDead?PhysicalCorpseStacks.PosePosition(body,m,worldSize):m.Position,
+                yield return new(m,m.IsDead?(rig.UsesAnatomicalScale?PhysicalCorpseStacks.PosePosition(body,m,worldSize,rig.Scale):
+                        PhysicalCorpseStacks.PosePosition(body,m,worldSize)):m.Position,
                     m.IsDead?m.DeathState?.FacingAngleAtDeath??m.FacingAngle:m.FacingAngle,rig);
     }
 }

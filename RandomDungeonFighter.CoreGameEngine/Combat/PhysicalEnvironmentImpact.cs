@@ -1,4 +1,6 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
@@ -30,13 +32,37 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
         var target=SpatialCoordinateMath.Translate(origin,world.SegmentSize,direction.X*targetDistance,direction.Y*targetDistance,direction.Z*targetDistance);
         var stackBlocked=PhysicalCorpseStacks.BlocksRay(body,origin,target,world.SegmentSize);
         if(stackBlocked||!hitDoor&&voxel is null)
-        {
-            var cost=SwingStaminaCost.Compute(player,derived.ComputeItem(weapon,player,definitions),derived,definitions,CombatTuning.Default);
-            if(player.StaminaCurrent<cost)return "Not enough stamina.";
-            player.StaminaCurrent-=cost;
-            sound=GameSoundId.WeaponMiss;
-            return stackBlocked?"Corpse stack blocks impact":"Miss";
-        }
+            return Miss(player,weapon,stackBlocked?"Corpse stack blocks impact":"Miss",out sound);
+        return Apply(controller,body,world,player,weapon,origin,hitDoor?null:voxel?.Cell,
+            hitDoor?door!.Value.Door:null,null,tick,gameSeconds,out sound);
+    }
+
+    public string ResolvePhysical(GameSessionController controller,CelestialBodyState body,WorldVolumeQueries world,
+        Character player,ItemInstance weapon,SpatialCoordinate origin,PhysicalWeaponContact? contact,long tick,
+        double gameSeconds,out GameSoundId? sound)
+    {
+        if(contact is null||contact.Creature is not null||
+            contact.Door is not {IsAlive:true}&&(contact.Terrain is not { } cell||!world.IsSolid(cell)))
+            return Miss(player,weapon,"Miss",out sound);
+        return Apply(controller,body,world,player,weapon,origin,contact.Terrain,contact.Door,
+            contact.WeaponPartId,tick,gameSeconds,out sound);
+    }
+
+    private string Miss(Character player,ItemInstance weapon,string message,out GameSoundId? sound)
+    {
+        sound=null;
+        var cost=SwingStaminaCost.Compute(player,derived.ComputeItem(weapon,player,definitions),derived,definitions,CombatTuning.Default);
+        if(player.StaminaCurrent<cost)return "Not enough stamina.";
+        player.StaminaCurrent-=cost;
+        sound=GameSoundId.WeaponMiss;
+        return message;
+    }
+
+    private string Apply(GameSessionController controller,CelestialBodyState body,WorldVolumeQueries world,
+        Character player,ItemInstance weapon,SpatialCoordinate origin,VoxelAddress? voxel,DoorInstance? door,
+        EntityId? contactPart,long tick,double gameSeconds,out GameSoundId? sound)
+    {
+        sound=null;
         if(controller.Session.IsArena)
         {
             var cost=SwingStaminaCost.Compute(player,derived.ComputeItem(weapon,player,definitions),derived,definitions,CombatTuning.Default);
@@ -45,10 +71,10 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             sound=GameSoundId.WeaponHit;
             return "Arena wall - indestructible";
         }
-        var material=hitDoor?door!.Value.Door.MaterialId:world.GetSolidMaterial(voxel!.Value.Cell);
+        var material=door is not null?door.MaterialId:world.GetSolidMaterial(voxel!.Value);
         if(material is not { } materialId||!definitions.GetAllMaterials().Any(m=>m.Id==materialId))return "Unknown target material";
         var result=_mining.ExecuteSwing(new(player,weapon,materialId,_damage.GetOreHardness(materialId),tick,
-            InjuryStrengthMultiplier:controller.GetInjuryModifiers(player).StrengthMultiplier));
+            InjuryStrengthMultiplier:controller.GetInjuryModifiers(player).StrengthMultiplier){PhysicalContactPartId=contactPart});
         if(!result.Succeeded)return result.BlockReason.ToString();
         sound=GameSoundId.WeaponHit;
         items.StoreItem(result.UpdatedWeapon);
@@ -56,9 +82,9 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             id=>definitions.TryGetMaterial(id,out var definition)?definition.BaseProps.Density:0,
             controller.GetPhysicalPlayerView().Context==PhysicalMovementContext.Surface?WorldObjects.PlacedLocationContext.Surface:WorldObjects.PlacedLocationContext.Dungeon);
         if(!double.IsFinite(result.EffectiveDamage)||result.EffectiveDamage<=0)return "No effective damage";
-        if(hitDoor)
+        if(door is not null)
         {
-            var panel=door!.Value.Door;
+            var panel=door;
             panel.ApplyDamage(result.EffectiveDamage);
             if(!panel.IsAlive)
             {
@@ -74,7 +100,7 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             }
             return panel.IsAlive?"Door damaged":"Door destroyed";
         }
-        var mined=controller.HitPhysicalVoxel(voxel!.Value.Cell,result.EffectiveDamage,_damage.ComputeOreResistance(materialId));
+        var mined=controller.HitPhysicalVoxel(voxel!.Value,result.EffectiveDamage,_damage.ComputeOreResistance(materialId));
         if(mined.Success&&mined.RemovedVolume>0&&_yield.CreateChunkYield(mined) is { } chunk)
         {
             chunk.Position=PhysicalMiningYieldPlacement.Find(world,body.Doors,origin,unchecked((int)tick));

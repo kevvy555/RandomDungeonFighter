@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Interfaces;
@@ -37,6 +38,7 @@ public sealed class HeldBodyPart : PhysicalBase, IHoldable
 
     // A detached limb retains its original measured mass and identity across ownership transitions.
     public double? DetachedMass { get; init; }
+    public DetachedAnatomyShape? DetachedAnatomy { get; init; }
     public double GameSecondsCreated { get; init; }
     public override double Mass => DetachedMass ?? base.Mass;
     public override double Density => Volume > 0 && DetachedMass.HasValue ? DetachedMass.Value / Volume : base.Density;
@@ -48,14 +50,15 @@ public sealed class HeldBodyPart : PhysicalBase, IHoldable
             !double.IsFinite(obj.PhysicalWidth) || obj.PhysicalWidth <= 0 ||
             !double.IsFinite(obj.PhysicalHeight) || obj.PhysicalHeight <= 0 ||
             !double.IsFinite(obj.PhysicalDepth) || obj.PhysicalDepth <= 0 ||
-            !float.IsFinite(obj.Mass) || obj.Mass < 0) return null;
+            !float.IsFinite(obj.Mass) || obj.Mass < 0 || obj.DetachedAnatomy is { } geometry&&!geometry.IsValid()) return null;
         return new HeldBodyPart
         {
             ObjectId = new EntityId(obj.ObjectId), DisplayName = obj.DisplayName,
             SpeciesId = obj.SpeciesId.Value, PartType = type,
             PrimaryMaterialId = obj.MaterialId, MaterialId = obj.MaterialId,
             Width = obj.PhysicalWidth, Height = obj.PhysicalHeight, Depth = obj.PhysicalDepth,
-            DetachedMass = obj.Mass, GameSecondsCreated = obj.GameSecondsCreated
+            DetachedMass = obj.Mass, GameSecondsCreated = obj.GameSecondsCreated,
+            DetachedAnatomy = obj.DetachedAnatomy
         };
     }
 
@@ -67,6 +70,7 @@ public sealed class HeldBodyPart : PhysicalBase, IHoldable
         SpeciesId = new DefinitionId(SpeciesId), MaterialId = PrimaryMaterialId,
         PartType = PartType.ToString(), PhysicalWidth = Width, PhysicalHeight = Height,
         PhysicalDepth = Depth, Mass = (float)Mass, GameSecondsCreated = GameSecondsCreated,
+        DetachedAnatomy = DetachedAnatomy,
         IsActive = true
     };
 

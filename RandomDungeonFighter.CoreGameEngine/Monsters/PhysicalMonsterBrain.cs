@@ -189,6 +189,9 @@ internal sealed class PhysicalMonsterBrain
     }
 
     internal void Move(MonsterInstance m,PhysicalMonsterNavigation nav,SpatialCoordinate player,float radius,float seconds)
+        =>Move(m,nav,player,new PhysicalClearanceShape(radius),seconds);
+
+    internal void Move(MonsterInstance m,PhysicalMonsterNavigation nav,SpatialCoordinate player,PhysicalClearanceShape playerShape,float seconds)
     {
         if(m.IsDead||!m.IsActive||m.State!=MonsterState.Alive||m.Tier==SimulationTier.Dormant||m.Behavior==AiBehavior.Dead)return;
         m.AttackCooldownRemaining=Math.Max(0,m.AttackCooldownRemaining-seconds);
@@ -206,7 +209,7 @@ internal sealed class PhysicalMonsterBrain
         if(HasPath)
         {
             var before=m.Position;
-            if(nav.TryMove(m,_path![_next],player,radius,seconds)){_next++;_blockedTime=0;}
+            if(nav.TryMove(m,_path![_next],player,playerShape,seconds)){_next++;_blockedTime=0;}
             else if(nav.Difference(before,m.Position).LengthSquared()<.000001f)
             {
                 _blockedTime+=seconds;
@@ -219,7 +222,7 @@ internal sealed class PhysicalMonsterBrain
             m.FootstepAccum=0;
             if((m.Behavior is AiBehavior.Chase or AiBehavior.Search)&&LastKnown is { } last&&nav.TryAttackDoor(m,last))return;
             if(m.Behavior==AiBehavior.Chase&&LastKnown is { } target)
-                nav.TryDirectChase(m,target,player,radius,seconds);
+                nav.TryDirectChase(m,target,player,playerShape,seconds);
         }
     }
 }

@@ -1,5 +1,6 @@
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.DAL.Storage;
 
 namespace RandomDungeonFighter.Godot.Game.Application;
@@ -67,6 +68,13 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
             if (profiles.Any(p => p.Id == restored.Character.Id && p.IsDead) ||
                 characters.CurrentCharacter is { IsDead: true } current && current.Id == restored.Character.Id)
                 throw new InvalidDataException("This character has died. The earlier world save is preserved but cannot be resumed.");
+            // Reject incompatible scale before replacing the selected character,
+            // inventory or clock. The original save stays intact.
+            var calibration=sessionBinding.AnatomyCalibration;
+            var session=restored.Session;
+            var world=new WorldVolumeQueries(session.Config.SegmentSizeTiles,session.CreateVolume);
+            PhysicalCalibrationTransition.Prepare(session,world,session.LastControllerSnapshot?.Physical,
+                calibration,calibration?.StandingShape(restored.Character).Anatomy);
             var others=profiles.Where(p=>p.Id!=restored.Character.Id).Select(p=>p.Id).ToHashSet();
             token.ThrowIfCancellationRequested();
             characters.ItemStorage.RestorePhysicalItems(restored.Items,others);

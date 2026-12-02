@@ -10,6 +10,9 @@ internal sealed class PhysicalConnectorMotion(WorldVolumeQueries world,TerrainMo
     private readonly TerrainMotionSolver _rock=new(world);
 
     public SpatialCoordinate AlignForTurn(SpatialCoordinate position,Vector3 intent,float distance,float radius)
+        =>AlignForTurn(position,intent,distance,new PhysicalClearanceShape(radius));
+
+    public SpatialCoordinate AlignForTurn(SpatialCoordinate position,Vector3 intent,float distance,PhysicalClearanceShape shape)
     {
         if(distance<=0||intent.LengthSquared()<.00001f)return position;
         var cell=VoxelAddress.FromPosition(position,world.SegmentSize);
@@ -25,7 +28,7 @@ internal sealed class PhysicalConnectorMotion(WorldVolumeQueries world,TerrainMo
         // otherwise clear path must not cause an automatic side-step.
         var toward=PhysicalSight.Difference(target.Center,position,world.SegmentSize);
         var advance=axis*Vector3.Dot(toward,axis);
-        var swept=_rock.Sweep(position,advance,radius,false);
+        var swept=shape.Sweep(_rock,position,advance,false);
         if(PhysicalSight.Difference(swept,position,world.SegmentSize).Length()>=advance.Length()-.001f)
             return position;
 
@@ -35,14 +38,14 @@ internal sealed class PhysicalConnectorMotion(WorldVolumeQueries world,TerrainMo
         if(length<.001f)return position;
         // Confirm the complete lateral alignment and subsequent face crossing
         // are physically possible before spending any movement on the turn.
-        var aligned=clearance.Sweep(position,lateral,radius,false);
+        var aligned=shape.Sweep(clearance,position,lateral,false);
         if((PhysicalSight.Difference(aligned,position,world.SegmentSize)-lateral).LengthSquared()>.000001f)
             return position;
         var forward=PhysicalSight.Difference(target.Center,aligned,world.SegmentSize);
-        var end=clearance.Sweep(aligned,forward,radius,false);
+        var end=shape.Sweep(clearance,aligned,forward,false);
         if(PhysicalSight.Difference(end,target.Center,world.SegmentSize).LengthSquared()>.000001f)
             return position;
-        return clearance.Sweep(position,lateral*(Math.Min(distance,length)/length),radius,false);
+        return shape.Sweep(clearance,position,lateral*(Math.Min(distance,length)/length),false);
     }
 
     private static Vector3 DominantAxis(Vector3 intent)

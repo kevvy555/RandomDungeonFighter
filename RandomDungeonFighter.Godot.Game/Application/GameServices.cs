@@ -8,6 +8,7 @@ using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.DAL.Storage;
 
 namespace RandomDungeonFighter.Godot.Game.Application;
@@ -16,8 +17,9 @@ namespace RandomDungeonFighter.Godot.Game.Application;
 public sealed class GameServices : IDisposable
 {
     public GameServices(ICharacterStore characters, IItemStore items, IGameSettingsStore settings,
-        GameDataCatalog? catalog = null, DesktopStorageClient? storage = null)
+        GameDataCatalog? catalog = null, DesktopStorageClient? storage = null,PhysicalAnatomyCalibration? calibration=null)
     {
+        AnatomyCalibration=calibration;
         Catalog = catalog;
         Storage = storage;
         Crafting = new CraftingServices();
@@ -31,9 +33,10 @@ public sealed class GameServices : IDisposable
             CharacterSelection = new CharacterSelectionController(characters, Characters, catalog.Definitions, catalog.Species);
         App = new GameAppController(Characters, Settings);
         Multiplayer = new MultiplayerManager();
-        Session = new SessionBinding(Characters, Multiplayer, new InjuryEffectService(), catalog?.InjuryDefinitions);
+        Session = new SessionBinding(Characters, Multiplayer, new InjuryEffectService(), catalog?.InjuryDefinitions,calibration);
     }
 
+    public PhysicalAnatomyCalibration? AnatomyCalibration {get;}
     public GameDataCatalog? Catalog { get; }
     private ICharacterStore CharacterStore { get; }
     public DesktopStorageClient? Storage { get; }
@@ -49,13 +52,17 @@ public sealed class GameServices : IDisposable
     public MultiplayerManager Multiplayer { get; }
     public SessionBinding Session { get; }
 
-    public static GameServices CreateDesktop()
+    // Feature #80: approved production scale, 2026-12-01. The desktop
+    // composition owns the choice; Core only consumes explicit calibration.
+    public const float ProductionMetresPerTile=3f;
+
+    public static GameServices CreateDesktop(PhysicalAnatomyCalibration? calibration=null,string? appDataPath=null)
     {
         PackagedGameResources.RequireSounds(Path.Combine(AppContext.BaseDirectory,"Sounds"));
-        var storage = new DesktopStorageClient(failOnReadError: true);
+        var storage = new DesktopStorageClient(appDataPath,failOnReadError: true);
         var catalog = GameDataCatalog.Open(storage.AppDataPath, Path.Combine(AppContext.BaseDirectory, "Data"));
         return new GameServices(new LocalCharacterStore(storage), new LocalItemStore(storage),
-            new LocalGameSettingsStore(storage), catalog, storage);
+            new LocalGameSettingsStore(storage), catalog, storage,calibration??new PhysicalAnatomyCalibration(ProductionMetresPerTile));
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -72,7 +79,7 @@ public sealed class GameServices : IDisposable
             ? new PhysicalDungeonPopulation(catalog.Species, catalog.Definitions, Items, new EquipService()) : null;
         PhysicalCombatSession? physicalCombat=null;
         if(Catalog is { } data)
-            physicalCombat=PhysicalCombatComposition.Create(data,Crafting,Items).Session;
+            physicalCombat=PhysicalCombatComposition.Create(data,Crafting,Items,calibration:AnatomyCalibration).Session;
         PhysicalFrame = new PhysicalSessionFrame(Clock, settings, Characters, Crafting.Derived, Catalog?.Definitions, population,physicalCombat);
         SaveGame = new GameSaveService(Characters, Catalog?.Storage, Catalog?.Document,
             saveSaveGame: Storage is { } storage ? storage.SaveSaveGameAsync : null,

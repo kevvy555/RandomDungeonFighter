@@ -6,20 +6,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Doors;
 
 /// <summary>Queries prospective panel clearance against the same physical world
 /// and actor positions used by movement. Never mutates a door during a query.</summary>
-public sealed class PhysicalDoorMotion(WorldVolumeQueries world,CelestialBodyState body)
+public sealed class PhysicalDoorMotion(WorldVolumeQueries world,CelestialBodyState body,
+    Func<MonsterInstance,PhysicalClearanceShape>? resolveShape=null)
 {
     private int Size=>world.SegmentSize;
 
     public bool CanRotate(DoorInstance door,float angle,SpatialCoordinate player,float playerRadius)
+        =>CanRotate(door,angle,player,new PhysicalClearanceShape(playerRadius));
+
+    public bool CanRotate(DoorInstance door,float angle,SpatialCoordinate player,PhysicalClearanceShape shape)
     {
         var panel=PhysicalDoorPanel.FromDoor(door,Size,angle);
-        if(panel.Overlaps(player,playerRadius,Size))return false;
+        if(shape.Overlaps(panel,player,Size))return false;
         foreach(var m in body.Monsters.Concat(body.DeadMonsters))
         {
             if(!m.IsActive||!m.UsesPhysicalPosition)continue;
-            var radius=m.IsDead?CollisionService.CorpseCollisionRadius:
-                PhysicalActorCollision.Radius(m.CollisionRadius);
-            if(panel.Overlaps(m.Position,radius,Size))return false;
+            var actorShape=m.IsDead?new PhysicalClearanceShape(CollisionService.CorpseCollisionRadius):
+                resolveShape?.Invoke(m)??new PhysicalClearanceShape(PhysicalActorCollision.Radius(m.CollisionRadius));
+            if(actorShape.Overlaps(panel,m.Position,Size))return false;
         }
         // Ignore the fixed hinge contact with its jamb; sample the moving
         // panel interior at sub-voxel intervals, including both broad faces.
@@ -41,17 +45,23 @@ public sealed class PhysicalDoorMotion(WorldVolumeQueries world,CelestialBodySta
     }
 
     public DoorInstance? FindPushContact(SpatialCoordinate player,Vector2 direction,float distance,float radius)
+        =>FindPushContact(player,direction,distance,new PhysicalClearanceShape(radius));
+
+    public DoorInstance? FindPushContact(SpatialCoordinate player,Vector2 direction,float distance,PhysicalClearanceShape shape)
     {
         if(distance<=0||direction.LengthSquared()<.00001f)return null;
         var step=Vector2.Normalize(direction)*Math.Min(distance,.2f);
-        var probe=new TerrainMotionSolver(world).Sweep(player,new Vector3(step.X,step.Y,0),radius,false);
+        var probe=shape.Sweep(new TerrainMotionSolver(world),player,new Vector3(step.X,step.Y,0),false);
         if(probe==player)return null;
         return body.Doors.AllDoors.Where(d=>d.IsAlive&&
-            PhysicalDoorPanel.FromDoor(d,Size).Overlaps(probe,radius,Size))
+            shape.Overlaps(PhysicalDoorPanel.FromDoor(d,Size),probe,Size))
             .OrderBy(d=>d.DoorId.Value).FirstOrDefault();
     }
 
     public bool TryPush(DoorInstance door,SpatialCoordinate player,float radius,float distance)
+        =>TryPush(door,player,new PhysicalClearanceShape(radius),distance);
+
+    public bool TryPush(DoorInstance door,SpatialCoordinate player,PhysicalClearanceShape shape,float distance)
     {
         if(!door.IsAlive||door.IsLocked||door.IsClickOpening||distance<=0)return false;
         if(door.CurrentAngleDegrees<.5f)
@@ -64,9 +74,12 @@ public sealed class PhysicalDoorMotion(WorldVolumeQueries world,CelestialBodySta
         var before=door.CurrentAngleDegrees;
         var increment=DoorSwingCalculator.PushDistanceToAngle(distance,door.MaxSwingDegrees);
         return body.Doors.PushPhysicalDoor(door.DoorId,before+increment,
-            (leaf,angle)=>CanRotate(leaf,angle,player,radius))>before;
+            (leaf,angle)=>CanRotate(leaf,angle,player,shape))>before;
     }
 
     public void Advance(float seconds,SpatialCoordinate player,float radius)
-        =>body.Doors.UpdatePhysicalSwingAnimations(seconds,(door,angle)=>CanRotate(door,angle,player,radius));
+        =>Advance(seconds,player,new PhysicalClearanceShape(radius));
+
+    public void Advance(float seconds,SpatialCoordinate player,PhysicalClearanceShape shape)
+        =>body.Doors.UpdatePhysicalSwingAnimations(seconds,(door,angle)=>CanRotate(door,angle,player,shape));
 }

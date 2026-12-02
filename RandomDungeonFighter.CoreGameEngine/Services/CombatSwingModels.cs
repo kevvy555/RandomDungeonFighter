@@ -19,7 +19,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         double TargetHardness,
         long Tick,
         MeleeImpactContext? Melee = null,
-        double InjuryStrengthMultiplier = 1.0);
+        double InjuryStrengthMultiplier = 1.0)
+    {
+        /// <summary>Witnessed environmental contact. Melee carries its own
+        /// already-accepted contact component.</summary>
+        public EntityId? PhysicalContactPartId {get;init;}
+    }
 
     /// <summary>Already accepted and stamina-charged creature contact, with the actual
     /// selected striking component and anatomical damage packet inputs.</summary>
@@ -33,7 +38,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         None,
         WeaponBroken,
         HandlingTooLow,
-        InsufficientStamina
+        InsufficientStamina,
+        InvalidContactPart
     }
 
     /// <summary>

@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
@@ -27,6 +28,7 @@ public sealed class PhysicalActorSaveRoundTripTest
             Name="Saved boss",SpeciesId="orc_boss",MonsterTier=MonsterTier.Boss,
             CarriedKeyId=key,DeathState=new DeathState(),IsDead=false
         };
+        boss.SetBodyParts(new SpeciesBodyGenerator().Generate(InitialSpeciesData.Orc.Definition,42));
         boss.SetPhysicalLocation(position,2,1,8);
         boss.DeathState!.CorpseIntegrity=27;
         boss.DeathState.ActiveTimers.Add(new DeathTimer
@@ -50,6 +52,8 @@ public sealed class PhysicalActorSaveRoundTripTest
         Assert.That(actor.DepthLevel,Is.EqualTo(2));
         Assert.That(actor.DungeonIndex,Is.EqualTo(1));
         Assert.That(actor.Name,Is.EqualTo(boss.Name));
+        Assert.That(actor.BodyParts.Select(p=>(p.ComponentId,p.Attachment)),
+            Is.EqualTo(boss.BodyParts.Select(p=>(p.ComponentId,p.Attachment))));
         Assert.That(actor.MonsterTier,Is.EqualTo(MonsterTier.Boss));
         Assert.That(actor.CarriedKeyId,Is.EqualTo(key));
         Assert.That(actor.OwnedItemIds,Does.Contain(key));

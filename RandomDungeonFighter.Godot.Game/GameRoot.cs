@@ -56,6 +56,7 @@ public partial class GameRoot : Node
     private string _completionMessage=string.Empty;
     private PhysicalSaveBinding? _saveBinding;
     private bool _initialized;
+    private bool _startupValidation;
     private GameFlowScreen? _mountedScreen;
     private PhysicalWorldPresentation? _physicalPresentation;
     private LegacyWorldTextures? _worldTextures;
@@ -156,7 +157,7 @@ public partial class GameRoot : Node
     {
         var controller=ActiveGroundController();
         var desired=_mouseLookRequested&&controller is not null&&_physicalPresentation is { } presentation&&
-            DungeonMouseLook.SupportsMouseLook(controller.GetPhysicalPlayerView().Context,presentation.CameraControls.FirstPerson)&&
+            (presentation.CameraControls.Cinematic||DungeonMouseLook.SupportsMouseLook(controller.GetPhysicalPlayerView().Context,presentation.CameraControls.FirstPerson))&&
             !WorldInputBlocked&&_worldDiagnostics?.Root.Visible!=true;
         if(desired==MouseCaptured)return;
         if(desired)
@@ -194,6 +195,14 @@ public partial class GameRoot : Node
                 RefreshMouseCapture();
                 return true;
             }
+            if(physical==Key.M&&!presentation.CameraControls.FirstPerson&&_worldDiagnostics?.Root.Visible!=true)
+            {
+                presentation.CameraControls.ToggleCinematic();
+                ResetInput();
+                if(presentation.CameraControls.Cinematic)_mouseLookRequested=true;
+                RefreshMouseCapture();
+                return true;
+            }
             if(physical==Key.C)
             {
                 presentation.CameraControls.TogglePerspective();
@@ -202,8 +211,23 @@ public partial class GameRoot : Node
             }
         }
         var context=controller.GetPhysicalPlayerView().Context;
-        if(!MouseCaptured||_worldDiagnostics?.Root.Visible==true||
-            !DungeonMouseLook.SupportsMouseLook(context,presentation.CameraControls.FirstPerson))return false;
+        if(!MouseCaptured||_worldDiagnostics?.Root.Visible==true)return false;
+        if(presentation.CameraControls.Cinematic)
+        {
+            if(inputEvent is InputEventMouseMotion orbit)
+            {
+                presentation.CameraControls.OrbitMouse(orbit.Relative.X,orbit.Relative.Y);
+                return true;
+            }
+            if(inputEvent is InputEventMouseButton inspectMouse)
+            {
+                if(inspectMouse.Pressed&&(inspectMouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown))
+                    presentation.CameraControls.ZoomStep(inspectMouse.ButtonIndex==MouseButton.WheelUp?1:-1);
+                return true;
+            }
+            return false;
+        }
+        if(!DungeonMouseLook.SupportsMouseLook(context,presentation.CameraControls.FirstPerson))return false;
         if(inputEvent is InputEventMouseMotion motion)
         {
             controller.FacingAngle=DungeonMouseLook.Turn(controller.FacingAngle,motion.Relative.X,context);
@@ -252,7 +276,14 @@ public partial class GameRoot : Node
         ShowStatus("Loading game data...");
         try
         {
-            _services = GameServices.CreateDesktop();
+            _startupValidation=OS.GetCmdlineUserArgs().Contains("--validate-startup");
+            // Explicit validation mode never touches the player's normal
+            // character/settings store. A fresh disposable store is required.
+            var validationPath=_startupValidation?System.Environment.GetEnvironmentVariable("RDF_VALIDATION_STORE"):null;
+            if(_startupValidation&&(string.IsNullOrWhiteSpace(validationPath)||!Path.IsPathFullyQualified(validationPath)||
+                Directory.Exists(validationPath)&&Directory.EnumerateFileSystemEntries(validationPath).Any()))
+                throw new InvalidOperationException("Startup validation requires a new empty absolute RDF_VALIDATION_STORE.");
+            _services = GameServices.CreateDesktop(appDataPath:validationPath);
             _sound = new PhysicalSoundPlayer(Path.Combine(AppContext.BaseDirectory,"Sounds"));
             _startup = _services.InitializeAsync(_lifetime.Token);
         }
@@ -288,6 +319,23 @@ public partial class GameRoot : Node
                 Services.App.Flow.StateChanged += QueueFlowChange;
                 Services.Multiplayer.GameStarted += QueueNetworkStart;
                 OnFlowChanged(Services.App.Flow.State);
+                if(_startupValidation)
+                {
+                    if(_mountedScreen!=GameFlowScreen.MainMenu)
+                    {
+                        ReportFailure("Startup validation failed",new InvalidOperationException("Main menu was not mounted."));
+                        return;
+                    }
+                    if(Services.AnatomyCalibration?.MetresPerTile!=GameServices.ProductionMetresPerTile)
+                    {
+                        ReportFailure("Startup validation failed",new InvalidOperationException("Production anatomy calibration was not installed."));
+                        return;
+                    }
+                    GD.Print($"RDF_PRODUCTION_METRES_PER_TILE={Services.AnatomyCalibration.MetresPerTile}");
+                    GD.Print("RDF_STARTUP_VALIDATION_PASS");
+                    GetTree().Quit(0);
+                    return;
+                }
             }
             else if (startup.Exception is { } error)
                 ReportFailure("Startup failed", error.GetBaseException());
@@ -380,7 +428,7 @@ public partial class GameRoot : Node
                 {
                     _physicalPresentation.UpdateDiagnostics(motion,physical.Origin.Mapper,delta);
                     _hud?.RefreshLocation(PhysicalLocationStatus.Describe(motion.Session,physical.Player,
-                        motion.EffectiveSpeedTilesPerSecond,motion.IsPhysicalGrounded));
+                        motion.EffectiveSpeedTilesPerSecond,motion.IsPhysicalGrounded,motion.PhysicalMotionState));
                     RefreshDungeonStatus(motion.Session,physical.Player,(float)Math.Clamp(delta,0,.1));
                 }
             }
@@ -763,6 +811,7 @@ public partial class GameRoot : Node
             GetViewport().SetInputAsHandled();
             return;
         }
+        if(_physicalPresentation?.CameraControls.Cinematic==true&&inputEvent is InputEventMouseButton)return;
         if(_mountedScreen==GameFlowScreen.ArenaFight&&_arena is {Fight.Outcome:null} arena&&
             inputEvent is InputEventMouseButton{Pressed:true} arenaMouse)
         {
@@ -900,7 +949,7 @@ public partial class GameRoot : Node
     private void StartArena(ArenaConfig config)
     {
         var catalog=Services.Catalog??throw new InvalidOperationException("Arena definitions unavailable.");
-        var prepared=new ArenaRuntime(config,catalog,Services.Crafting,Services.Settings.GetCached());
+        var prepared=new ArenaRuntime(config,catalog,Services.Crafting,Services.Settings.GetCached(),calibration:Services.AnatomyCalibration);
         try
         {
             UnmountPhysicalWorld();
@@ -983,7 +1032,7 @@ public partial class GameRoot : Node
     {
         if(WorldInputBlocked||_physicalPresentation is null||!controller.IsPlaying)return;
         var view=controller.GetPhysicalPlayerView();
-        if(_attackHeld&&view.Context is PhysicalMovementContext.Underground or PhysicalMovementContext.Surface)
+        if(!_physicalPresentation.CameraControls.Cinematic&&_attackHeld&&view.Context is (PhysicalMovementContext.Underground or PhysicalMovementContext.Surface))
             frame.RequestPlayerAttack(_physicalPresentation.AimDirection(GetViewport().GetMousePosition(),MouseCaptured?controller.FacingAngle:null));
         if(DungeonInput.WasPressed(InputAction.DungeonHeadNod))frame.RequestPlayerNod();
         if(DungeonInput.WasPressed(InputAction.LegKickLeft))frame.RequestPlayerKick(0);
@@ -1175,6 +1224,7 @@ public partial class GameRoot : Node
     private void ReportFailure(string message, Exception error)
     {
         GD.PushError($"{message}: {error}");
+        if(_startupValidation){GetTree().Quit(1);return;}
         ShowStatus(message);
     }
 

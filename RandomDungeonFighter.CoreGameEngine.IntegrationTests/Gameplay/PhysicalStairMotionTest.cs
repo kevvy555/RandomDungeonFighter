@@ -34,6 +34,21 @@ public sealed class PhysicalStairMotionTest
     }
 
     [Test]
+    public void IdleActorOnOpenStairBridgeFallsToActualTread()
+    {
+        var (body,spatial,world,region)=Fixture();
+        var start=VoxelAddress.FromAbsolute(7,0,3,Size).Center;
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,world,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Underground,0,(0,0,0)),
+            getBodyState:id=>id==region.Id?body:null);
+        Assert.That(motion.IsSupported,Is.False);
+        for(var i=0;i<120;i++)motion.ApplyGroundGravity(1f/60);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,Size).ToAbsolute(Size),Is.EqualTo((7L,0L,2L)));
+        Assert.That(motion.IsSupported,Is.True);
+    }
+
+    [Test]
     public void StairMotionDoesNotBypassAnActorOnTheNextTread()
     {
         var (body,_,world,_) = Fixture();
@@ -99,5 +114,20 @@ public sealed class PhysicalStairMotionTest
         spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(Size));
         var world=new WorldVolumeQueries(Size,a=>spatial.CreateVolume(a,id=>id==region.Id?body:null));
         return (body,spatial,world,region);
+    }
+
+    [Test]
+    public void AnatomicalStairStepHonoursEnvelopeAwareDynamicBlocker()
+    {
+        var (body,_,world,_)=Fixture();
+        var start=SpatialCoordinateMath.Translate(VoxelAddress.FromAbsolute(7,0,3,Size).Center,Size,.32,0,0);
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        var stairs=new PhysicalStairMotion(world,new TerrainMotionSolver(world));
+        var advanced=stairs.Advance(start,Vector2.UnitX,.2f,shape,body);
+        Assert.That(advanced,Is.Not.EqualTo(start));
+        Assert.That(shape.CanOccupy(new TerrainMotionSolver(world),advanced),Is.True);
+        var blocked=new PhysicalStairMotion(world,new TerrainMotionSolver(world,isEnvelopeBlocked:(pos,half)=>
+            half.Z>.4f&&PhysicalSight.Difference(pos,start,Size).Z<-.001f));
+        Assert.That(blocked.Advance(start,Vector2.UnitX,.2f,shape,body),Is.EqualTo(start));
     }
 }

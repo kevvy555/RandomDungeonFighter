@@ -1,3 +1,4 @@
+using System.Numerics;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -54,5 +55,22 @@ public sealed class PhysicalDungeonStartTest
         Assert.Throws<InvalidOperationException>(() => PhysicalDungeonStart.CreateSnapshot(session, body));
         Assert.That(session.SphereDigStates[body].DugCount, Is.Zero);
         Assert.That(session.LastControllerSnapshot, Is.Null);
+    }
+
+    [Test]
+    public void CandidateAnatomicalStartUsesSupportedCenterWithoutChangingGeneratedWorld()
+    {
+        var config=new SessionConfig(16,42,6,RoomCount:3,MinRoomCount:1,MinDungeonLevels:1,MaxDungeonLevels:1)
+            {UseConnectedPhysicalStairs=true,PhysicalMinPlanetRadius=3,PhysicalMaxPlanetRadius=3};
+        var session=GameSession.CreateOnCelestialBody(EntityId.New(),config,3,3);
+        var bodyId=session.Spatial!.FindAllSphereRegions().First().Region.Id;
+        var original=session.World.Player.Position;
+        var shape=new PhysicalClearanceShape(new AnatomicalCollisionEnvelope(.15f,.45f),Vector3.UnitZ);
+        var start=PhysicalDungeonStart.CreateSnapshot(session,bodyId,shape).Physical!;
+        var cell=VoxelAddress.FromPosition(start.Position,16);
+        Assert.That(start.Position.Local.Z,Is.EqualTo(cell.Z+.4501f).Within(.0002));
+        var world=new WorldVolumeQueries(16,session.CreateVolume);
+        Assert.That(shape.CanOccupy(new TerrainMotionSolver(world),start.Position),Is.True);
+        Assert.That(session.World.Player.Position,Is.EqualTo(original));
     }
 }

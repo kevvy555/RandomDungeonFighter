@@ -24,11 +24,18 @@ public sealed class GroundContactInfo
 
     /// <summary>Right leg state (sideIndex % 2 == 1).</summary>
     public LegPlantState RightLegState { get; }
+    private readonly IReadOnlyDictionary<int,LegPlantState>? _exact;
 
     public GroundContactInfo(LegPlantState leftLegState, LegPlantState rightLegState)
     {
         LeftLegState = leftLegState;
         RightLegState = rightLegState;
+    }
+
+    public GroundContactInfo(IReadOnlyDictionary<int,LegPlantState> states)
+    {
+        _exact=new Dictionary<int,LegPlantState>(states);
+        LeftLegState=GetLegState(0);RightLegState=GetLegState(1);
     }
 
     /// <summary>
@@ -37,6 +44,7 @@ public sealed class GroundContactInfo
     /// foot averaging is controlled separately in GraphicsEngine.
     /// </summary>
     public bool IsFullyGrounded =>
+        _exact is not null?_exact.Count>0&&_exact.Values.All(s=>s==LegPlantState.Planted):
         LeftLegState == LegPlantState.Planted && RightLegState == LegPlantState.Planted;
 
     /// <summary>
@@ -44,9 +52,11 @@ public sealed class GroundContactInfo
     /// No leg pitch drives a body offset when this is true.
     /// </summary>
     public bool IsAirborne =>
+        _exact is not null?_exact.Values.All(s=>s==LegPlantState.Airborne):
         LeftLegState == LegPlantState.Airborne && RightLegState == LegPlantState.Airborne;
 
     /// <summary>Returns the plant state for a given side index (even = left, odd = right).</summary>
     public LegPlantState GetLegState(int sideIndex) =>
+        _exact is not null?_exact.GetValueOrDefault(sideIndex,LegPlantState.Airborne):
         sideIndex % 2 == 0 ? LeftLegState : RightLegState;
 }

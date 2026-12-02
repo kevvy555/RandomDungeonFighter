@@ -75,17 +75,30 @@ public sealed class LegacyWorldTextures
         foreach(var image in images)image.Dispose();
     }
 
-    public int Resolve(VoxelAddress cell,DefinitionId? material,VoxelTileType neighbor,bool floor,int structure)
+    /// <summary>One deterministic style per structure, including valid ID zero.
+    /// Unknown IDs share a seeded fallback instead of varying every voxel.</summary>
+    public static int StructureVariant(int seed,int structure,int count)
+    {
+        if(count<=0)throw new ArgumentOutOfRangeException(nameof(count));
+        unchecked
+        {
+            uint hash=(uint)seed*2654435761u^(uint)Math.Max(-1,structure)*2246822519u;
+            hash^=hash>>16;hash*=0x7feb352du;hash^=hash>>15;
+            hash*=0x846ca68bu;hash^=hash>>16;
+            return (int)(hash%(uint)count);
+        }
+    }
+
+    public int Resolve(VoxelAddress cell,DefinitionId? material,VoxelTileType neighbor,bool floor,int structure,int seed=0)
     {
         if(Array is null)return 0;
         var hash=StableHash(cell);
-        var group=structure==0?hash:unchecked((uint)structure*2654435761u);
-        if(floor&&neighbor==VoxelTileType.Room&&_rooms.Length>0)return _rooms[(int)(group%(uint)_rooms.Length)];
+        if(floor&&neighbor==VoxelTileType.Room&&_rooms.Length>0)return _rooms[StructureVariant(seed,structure,_rooms.Length)];
         if(floor&&_corridors.Count>0&&neighbor is VoxelTileType.Corridor or VoxelTileType.JunctionCross or
             VoxelTileType.JunctionT or VoxelTileType.JunctionRight or VoxelTileType.JunctionLeft or
             VoxelTileType.JunctionDeadEnd or VoxelTileType.JunctionEntrance or VoxelTileType.JunctionStairs or VoxelTileType.JunctionRoomStairs)
         {
-            var set=_corridors[(int)(group%(uint)_corridors.Count)];
+            var set=_corridors[StructureVariant(seed,structure,_corridors.Count)];
             return set[(int)(hash%(uint)set.Length)];
         }
         if(material is { } id&&_materials.TryGetValue(id.Value,out var layer))return layer;

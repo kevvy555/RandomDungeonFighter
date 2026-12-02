@@ -43,7 +43,9 @@ public sealed class PhysicalDungeonPopulation(SpeciesDefinitionStore species, ID
             config.MaxMonstersPerRoom, config.MaxMonstersPerCorridor, config.MonsterBaseBudget,
             config.MonsterMaxPerLevel);
         var world = new WorldVolumeQueries(size, session.CreateVolume);
-        var placement = new PhysicalPopulationPlacement(body,world,level,view.Position);
+        var placement = controller.AnatomyCalibration is null
+            ?new PhysicalPopulationPlacement(body,world,level,view.Position)
+            :new PhysicalPopulationPlacement(body,world,level,view.Position,controller.ResolveMonsterClearance,controller.PhysicalClearance);
         if (populated)
         {
             service.LoadMonsters(body.Monsters.Where(m => m.UsesPhysicalPosition && m.DungeonIndex == key.DungeonIndex &&

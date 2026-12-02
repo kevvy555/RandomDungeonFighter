@@ -3,14 +3,16 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.Godot.Game.Application;
 
 /// <summary>Adapts the existing session and controller lifecycle for the Godot host.</summary>
 public sealed class SessionBinding(CharacterService characters, MultiplayerManager multiplayer,
     InjuryEffectService? defaultInjuryEffects = null,
-    IInjuryEffectDefinitionService? defaultInjuryDefinitions = null)
+    IInjuryEffectDefinitionService? defaultInjuryDefinitions = null,PhysicalAnatomyCalibration? calibration=null)
 {
+    public PhysicalAnatomyCalibration? AnatomyCalibration=>calibration;
     public GameSessionController? Controller { get; private set; }
     public PhysicalWorldBinding? PhysicalWorld { get; private set; }
 
@@ -34,7 +36,7 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
 
         Suspend();
         var controller = new GameSessionController(session, multiplayer, characters,
-            injuryEffects ?? defaultInjuryEffects, injuryDefinitions ?? defaultInjuryDefinitions);
+            injuryEffects ?? defaultInjuryEffects, injuryDefinitions ?? defaultInjuryDefinitions,calibration);
         if (session.LastControllerSnapshot is { } snapshot)
         {
             controller.RestoreSnapshot(snapshot);

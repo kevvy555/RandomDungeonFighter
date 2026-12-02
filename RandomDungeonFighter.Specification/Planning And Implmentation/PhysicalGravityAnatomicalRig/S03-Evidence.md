@@ -1,0 +1,7 @@
+# S03 / #83 first implementation checkpoint
+
+Remove blanket idle gravity exemption for stairs, stair junctions and all other connector annotations. Active successful stair movement gets one consumed frame of traversal permission; horizontal bridge traversal requires real adjacent matching treads and direction. Idle actor falls to actual solid support. No generation or save schema changes, no automatic lateral motion during gravity. Deliberate vertical connector input remains available for exit. A generated stair is still represented by open face-connected voxels; active stair traversal is a bounded climb assist rather than fabricated solid collision. Full physical ramp/tread collision is not claimed.
+
+The previous run's failed reverse route may have been caused by the support probe holding the actor just above the exact navigation waypoint. GroundGravity now settles within the support tolerance through swept contact and a bounded acceleration displacement. This is a hypothesis until CI confirms. Existing generated-route test kept, updated to apply gravity when requested vertical movement is rejected, adds actual coordinate/target/support/speed diagnostics. Add idle-open-bridge and near-floor contact tests. No assertion relaxed. Existing stair traversal regression unchanged.
+
+Architecture: reuse canonical collision, no Godot physics or synthetic terrain. Stair geometry validation stays in PhysicalStairMotion. No persistent climb intent. S03 remains in progress pending test results and generated entrance coverage.

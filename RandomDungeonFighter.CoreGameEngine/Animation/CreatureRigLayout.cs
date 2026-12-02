@@ -7,13 +7,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 /// <summary>Engine-independent rest geometry for the primitive visual rig, in metres.
 /// Coordinates use X right, Y up, Z forward; parent-relative pivots preserve attachment.</summary>
 public sealed record RigPart(BodyPartComponent Part, EntityId? ParentId, Vector3 Pivot,
-    Vector3 MeshCenter, Vector3 Size, int PoseIndex);
+    Vector3 MeshCenter, Vector3 Size, int PoseIndex)
+{
+    public BodyPartAttachment? StableAttachment { get; init; }
+}
 
 public sealed class CreatureRigLayout
 {
     public IReadOnlyList<RigPart> Parts { get; }
     public Vector3 BoundsCenter { get; }
     public float LargestExtent { get; }
+    public Vector3 BoundsSize { get; }
 
     private CreatureRigLayout(List<RigPart> parts)
     {
@@ -31,8 +35,8 @@ public sealed class CreatureRigLayout
         }
         if (parts.Count == 0) return;
         BoundsCenter = (minimum + maximum) / 2;
-        var extent = maximum - minimum;
-        LargestExtent = Math.Max(extent.X, Math.Max(extent.Y, extent.Z));
+        BoundsSize = maximum - minimum;
+        LargestExtent = Math.Max(BoundsSize.X, Math.Max(BoundsSize.Y, BoundsSize.Z));
     }
 
     public static CreatureRigLayout Build(IReadOnlyList<BodyPartComponent> anatomy)
@@ -57,14 +61,15 @@ public sealed class CreatureRigLayout
                 var siblingIndex = Array.IndexOf(siblings, index);
                 var localIndex = hasUniqueSides ? part.SideIndex : siblingIndex;
                 var slotCount = hasUniqueSides ? Math.Max(group.Length, group.Max(p => p.SideIndex) + 1) : siblings.Length;
-                var pivot = parent is null ? new Vector3(index * size.X, 0, 0)
-                    : Attachment(part.PartType, localIndex, slotCount, parent, size,
-                        siblingIndex, siblings.Length);
+                var stable = part.Attachment ?? new BodyPartAttachment(parent?.Part.ComponentId.Value,
+                    hasUniqueSides ? part.SideIndex : index,localIndex,slotCount,siblingIndex,siblings.Length);
+                if(!stable.IsValid)throw new InvalidDataException("Invalid external anatomical attachment.");
+                var pivot = parent is null ? new Vector3(stable.PoseIndex * size.X, 0, 0)
+                    : Attachment(part.PartType, stable.LateralIndex, stable.LateralCount, parent, size,
+                        stable.SiblingIndex, stable.SiblingCount);
                 var mesh = MeshOffset(type, size);
-                // A unique recorded side is authoritative. Repeated/legacy indices receive
-                // a visual ordinal without rewriting the domain or inventing anatomical identity.
-                var poseIndex = hasUniqueSides ? part.SideIndex : index;
-                result.Add(new RigPart(part, parent?.Part.ComponentId, pivot, mesh, size, poseIndex));
+                result.Add(new RigPart(part, parent?.Part.ComponentId, pivot, mesh, size, stable.PoseIndex)
+                    {StableAttachment=stable});
             }
         }
         return new CreatureRigLayout(result);
@@ -76,7 +81,8 @@ public sealed class CreatureRigLayout
     {
         var detached = new HashSet<EntityId>();
         foreach (var part in Parts)
-            if (part.Part.IsSevered || part.ParentId is { } parent && detached.Contains(parent))
+            if (part.Part.IsSevered || part.Part.Attachment?.ParentId is not null&&part.ParentId is null ||
+                part.ParentId is { } parent && detached.Contains(parent))
                 detached.Add(part.Part.ComponentId);
         return detached;
     }
@@ -97,6 +103,8 @@ public sealed class CreatureRigLayout
     {
         if (AnatomicalHierarchy.GetParentType(part.PartType) is not { } type) return null;
         var parents = built.Where(p => p.Part.PartType == type).ToArray();
+        if(part.Attachment is { } explicitAttachment)
+            return parents.FirstOrDefault(p=>p.Part.ComponentId.Value==explicitAttachment.ParentId);
         if (parents.Length == 0) return null;
         // A known missing counterpart must not attach to the opposite limb.
         if (part.PartType is BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.LowerLeg or BodyPartType.Foot &&
@@ -150,23 +158,27 @@ public sealed class CreatureRigLayout
         var lateral = count == 1 ? 0 : (index - (count - 1) / 2f);
         return type switch
         {
-            BodyPartType.Head => new Vector3(lateral * size.X * 1.1f, p.Y / 2, 0),
-            BodyPartType.Shoulder or BodyPartType.UpperArm => new Vector3(sign * (p.X + size.X) / 2,
-                p.Y * .4f, spread * Math.Max(p.Z, size.Z)),
-            BodyPartType.UpperLeg => new Vector3(sign * p.X * .28f, -p.Y / 2, spread * Math.Max(p.Z, size.Z)),
+            BodyPartType.Head => new Vector3(lateral * size.X * 1.1f, p.Y * .44f, 0),
+            BodyPartType.Shoulder or BodyPartType.UpperArm => new Vector3(sign * (p.X * .38f + size.X * .1f),
+                p.Y * .35f, spread * Math.Max(p.Z, size.Z)),
+            BodyPartType.UpperLeg => new Vector3(sign * p.X * .23f, -p.Y * .46f, spread * Math.Max(p.Z, size.Z)),
             BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.LowerLeg or BodyPartType.Foot =>
-                parent.MeshCenter + new Vector3(0, -p.Y / 2, 0),
-            BodyPartType.Finger => parent.MeshCenter + new Vector3(DigitOffset(siblingIndex, siblingCount, p.X), -p.Y / 2, 0),
-            BodyPartType.Toe => parent.MeshCenter + new Vector3(DigitOffset(siblingIndex, siblingCount, p.X), 0, p.Z / 2),
-            BodyPartType.Eye => parent.MeshCenter + new Vector3(sign * p.X * .23f, p.Y * .1f, p.Z / 2),
-            BodyPartType.Ear => parent.MeshCenter + new Vector3(sign * (p.X + size.X) / 2, 0, 0),
-            BodyPartType.Nose or BodyPartType.Mandible => parent.MeshCenter + new Vector3(0, -p.Y * .15f, (p.Z + size.Z) / 2),
+                parent.MeshCenter + new Vector3(0, -p.Y / 2 + JointOverlap(p.Y,size.Y), 0),
+            BodyPartType.Finger => parent.MeshCenter + new Vector3(DigitOffset(siblingIndex, siblingCount, p.X), -p.Y / 2 + JointOverlap(p.Y,size.Y), 0),
+            BodyPartType.Toe => parent.MeshCenter + new Vector3(DigitOffset(siblingIndex, siblingCount, p.X), -p.Y*.12f, p.Z*.38f),
+            BodyPartType.Eye => parent.MeshCenter + new Vector3(sign * p.X * .23f, p.Y * .1f, p.Z * .43f),
+            BodyPartType.Ear => parent.MeshCenter + new Vector3(sign * (p.X*.45f+size.X*.1f), 0, 0),
+            BodyPartType.Nose or BodyPartType.Mandible => parent.MeshCenter + new Vector3(0, -p.Y * .15f, p.Z*.46f+size.Z*.15f),
             BodyPartType.Antenna => parent.MeshCenter + new Vector3(sign * p.X * .3f, p.Y / 2, 0),
             BodyPartType.Wing => new Vector3(sign * (p.X + size.X) / 2, p.Y * .25f, -p.Z / 2),
             BodyPartType.Tail => new Vector3(lateral * size.X, -p.Y * .3f, -p.Z / 2),
             _ => parent.MeshCenter
         };
     }
+
+    // Small fixed overlap at the joint, not animated scaling or translation.
+    private static float JointOverlap(float parentLength,float childLength)
+        =>Math.Min(parentLength,childLength)*.08f;
 
     private static float DigitOffset(int index, int count, float parentWidth)
         => (index - (count - 1) / 2f) * parentWidth / Math.Max(1, count);

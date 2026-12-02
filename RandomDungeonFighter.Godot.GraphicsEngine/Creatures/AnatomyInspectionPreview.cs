@@ -157,7 +157,8 @@ public sealed class AnatomyInspectionPreview
             if(!mesh.IsVisibleInTree())continue;
             var inverse=mesh.GlobalTransform.AffineInverse();
             var o=inverse*origin;var d=inverse.Basis*direction;
-            var hit=AnatomyInspectionRay.IntersectUnit(o,d,_organs||PhysicalRigSnapshot.IsRounded(part.PartType));
+            var hit=_organs?AnatomyInspectionRay.IntersectUnit(o,d,true):
+                AnatomyInspectionRay.IntersectUnit(o,d,part.PartType);
             if(hit is not { } t||t>=distance)continue;
             best=part;distance=t;
         }

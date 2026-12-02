@@ -75,17 +75,10 @@ public sealed class LimbInspectionPreview
         var walking=Playback=="Walk";var jumping=Playback=="Jump";var swinging=Playback=="Swing";
         var grip=swinging?_grips.AssessEquipped(_creature,_items):null;
         int? kick=Playback=="Kick left"?0:Playback=="Kick right"?1:null;
-        var pose=Playback=="Rest"?new AnimationPose():_player.Step(new CreatureMotionFrame(seconds,
+        CreatureMotionFrame? frame=Playback=="Rest"?null:new CreatureMotionFrame(seconds,
             walking?Speed:0,!jumping,jumping?_phase:null,swinging?_phase:null,
-            kick,kick.HasValue?_phase:null,Playback=="Nod"?_phase:null),grip);
-        foreach(var part in Parts)
-        {
-            if(!_offsets.TryGetValue(part.Part.ComponentId,out var d))continue;
-            pose.TryGetPartPose(part.Part.PartType,part.PoseIndex,out var sample);
-            pose.SetPartPose(part.Part.PartType,part.PoseIndex,sample.RotationRadians+d.Rotation,sample.OffsetX,sample.OffsetY,
-                sample.PitchRadians+d.Pitch,sample.YawRadians,sample.RollRadians+d.Roll);
-        }
-        var snapshot=PhysicalRigSnapshot.Create(_creature,_layout,_species,pose);
+            kick,kick.HasValue?_phase:null,Playback=="Nod"?_phase:null);
+        var snapshot=LimbInspectionPose.Sample(_creature,_layout,_species,_player,frame,grip,_offsets);
         _rig.ApplySnapshot(snapshot);
         foreach(var part in Parts)
             _rig.SetInspectionMeshVisible(part.Part.ComponentId,!_hidden.Contains(part.Part.ComponentId)&&

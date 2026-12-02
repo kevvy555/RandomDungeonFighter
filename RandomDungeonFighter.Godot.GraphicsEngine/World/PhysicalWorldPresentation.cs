@@ -32,6 +32,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private bool _surface;
     private Vector3 _surfaceUp=Vector3.Up;
     private readonly FirstPersonEquipmentRenderer _firstPerson;
+    private readonly Func<EntityId,PhysicalRigSnapshot?>? _resolvePose;
     private Vector3 _playerRenderPoint;
     private Vector3 _playerForward;
     private readonly AudioListener3D _listener=new();
@@ -56,6 +57,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         LegacyWorldTextures? worldTextures=null,LegacyCreatureTextures? creatureTextures=null)
     {
         _session=session;
+        _resolvePose=resolvePose;
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         Root.AddChild(_environmentRoot);Root.AddChild(_remoteRoot);
         _diagnostics=new PhysicalDiagnosticsRenderer(Root);
@@ -67,7 +69,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _drops=new PhysicalDropRenderer(Root,palette,resolveItem);
         _blood=new PhysicalBloodRenderer(Root);
         _doors = new DoorPanelRenderer(_environmentRoot,session,palette);
-        _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor,worldTextures);
+        _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor,worldTextures,spatial.MasterSeed);
         _entries = new SurfaceEntryRenderer(_environmentRoot,session,_bodies.Bodies,mapper.SegmentSize);
         _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
         Root.AddChild(_camera);
@@ -158,10 +160,15 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _drops.Refresh(activeState,player.Position,mapper,upperLayer);
         _blood.Refresh(activeState,player.Position,mapper,_queries,RenderState.Blood,RenderState.ShowFloor,upperLayer);
         _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<RandomDungeonFighter.CoreGameEngine.Networking.PlayerState>());
-        var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest,firstPerson,CameraControls.LookPitch));
-        _camera.Fov = CameraControls.FieldOfView;
+        var snapshot=character is null?null:_resolvePose?.Invoke(character.Id);
+        var cinematic=CameraControls.Cinematic&&!firstPerson&&(_underground||_surface);
+        var pose = cinematic
+            ?CameraControls.Orbit(WorldCameraPose.ActorFrame(player,mapper,nearest),mapper.UnitsPerTile)
+            :CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest,firstPerson,CameraControls.LookPitch,snapshot));
+        _camera.Fov = cinematic?75:CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
-        _firstPerson.Refresh(character,firstPerson,mapper.UnitsPerTile);
+        _firstPerson.Refresh(character,firstPerson,mapper.UnitsPerTile,
+            firstPerson?WorldCameraPose.ActorFrame(player,mapper,nearest):null,snapshot);
         _listener.GlobalTransform=new global::Godot.Transform3D(_camera.GlobalTransform.Basis,mapper.ToRender(player.Position));
         _stars.Position = pose.Position;
         _stars.Visible = player.Context != PhysicalMovementContext.Underground;

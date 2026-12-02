@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -61,7 +62,9 @@ public sealed class SpeciesBodyGenerator
         // Determine the actual total height for proportional scaling.
         double targetHeight = Lerp(species.MinTotalHeight, species.MaxTotalHeight, rng.NextDouble());
 
-        GenerateSlots(species.BodyPartSlots, species, targetHeight, rng, densityResolver, parts);
+        var dimensions = new Dictionary<BodyPartSlotTemplate, Dictionary<int, Dimensions>>(ReferenceEqualityComparer.Instance);
+        GenerateSlots(species.BodyPartSlots, species, rng, densityResolver, parts, dimensions);
+        ScaleStandingHeight(parts, targetHeight);
 
         // Generate organs as child body parts linked to their containing external part.
         GenerateOrgans(species, densityResolver, parts);
@@ -71,74 +74,79 @@ public sealed class SpeciesBodyGenerator
 
     // ── Private helpers ──────────────────────────────────────────────────
 
+    private readonly record struct Dimensions(double Width, double Height, double Depth);
+
     private static void GenerateSlots(
         IReadOnlyList<BodyPartSlotTemplate> slots,
         SpeciesDefinition species,
-        double targetHeight,
         Random rng,
         Func<DefinitionId, double>? densityResolver,
         List<BodyPartComponent> output,
-        double? parentScale = null,
+        Dictionary<BodyPartSlotTemplate, Dictionary<int, Dimensions>> shared,
         int? parentSideIndex = null)
     {
-        // Compute the raw sum of mid-heights across all slots (using 1 count per slot) so
-        // we can scale dimensions proportionally to the target body height.
-        // When called for sub-parts, reuse the parent's scale factor to avoid inflating
-        // tiny sub-part dimensions (e.g. eyes, ears) with a disproportionate scale.
-        double scale;
-        if (parentScale.HasValue)
-        {
-            scale = parentScale.Value;
-        }
-        else
-        {
-            double rawMidHeight = ComputeRawMidHeight(slots);
-            scale = rawMidHeight > 0.0 ? targetHeight / rawMidHeight : 1.0;
-        }
-
         foreach (var slot in slots)
         {
             int count = rng.Next(slot.MinCount, slot.MaxCount + 1);
             for (int i = 0; i < count; i++)
             {
-                // Paired sub-parts (e.g. 2 ears under 1 head) must get their own
-                // SideIndex (0 = left, 1 = right) so the layout can distinguish sides.
-                // Only single-instance sub-parts inherit the parent's SideIndex.
-                int sideIndex = (parentSideIndex.HasValue && count > 1) ? i : (parentSideIndex ?? i);
-                var part = CreatePart(slot, species, scale, rng, densityResolver, sideIndex);
+                int sideIndex = parentSideIndex.HasValue && count > 1 ? i : parentSideIndex ?? i;
+                var sample = new Dimensions(
+                    Lerp(slot.MinWidth, slot.MaxWidth, rng.NextDouble()),
+                    Lerp(slot.MinHeight, slot.MaxHeight, rng.NextDouble()),
+                    Lerp(slot.MinDepth, slot.MaxDepth, rng.NextDouble()));
+                // Keep the random stream independent of whether symmetry is enabled.
+                // Adjacent indices are bilateral pairs; separate slots or opt-out
+                // templates can describe deliberately asymmetric anatomy.
+                if (slot.SharePairedDimensions && (count > 1 || parentSideIndex.HasValue))
+                {
+                    if (!shared.TryGetValue(slot, out var pairs))
+                        shared.Add(slot, pairs = new Dictionary<int, Dimensions>());
+                    var pairIndex = i / 2;
+                    if (pairs.TryGetValue(pairIndex, out var paired)) sample = paired;
+                    else pairs.Add(pairIndex, sample);
+                }
+                var part = CreatePart(slot, species, sample, densityResolver, sideIndex);
                 output.Add(part);
-
-                // Recurse into sub-parts using the same scale factor so their
-                // dimensions remain proportional to their defined size ranges.
-                // Sub-parts inherit the parent's SideIndex only when unpaired.
                 if (slot.SubParts is { Count: > 0 })
-                    GenerateSlots(slot.SubParts, species, targetHeight, rng, densityResolver, output, parentScale: scale, parentSideIndex: sideIndex);
+                    GenerateSlots(slot.SubParts, species, rng, densityResolver, output, shared, sideIndex);
             }
+        }
+    }
+
+    private static void ScaleStandingHeight(List<BodyPartComponent> parts, double targetHeight)
+    {
+        if (parts.Count == 0) return;
+        var layout = CreatureRigLayout.Build(parts);
+        foreach(var part in layout.Parts)part.Part.Attachment=part.StableAttachment;
+        var height = layout.BoundsSize.Y;
+        if (!double.IsFinite(targetHeight) || targetHeight <= 0 || height <= 0)
+            throw new InvalidOperationException("Species has invalid standing height.");
+        var scale = targetHeight / height;
+        foreach (var part in parts)
+        {
+            part.Width *= scale;
+            part.Height *= scale;
+            part.Depth *= scale;
         }
     }
 
     private static BodyPartComponent CreatePart(
         BodyPartSlotTemplate slot,
         SpeciesDefinition species,
-        double scale,
-        Random rng,
+        Dimensions dimensions,
         Func<DefinitionId, double>? densityResolver,
         int sideIndex)
     {
-        // Dimensions scaled proportionally so the overall body fits the target height.
-        double width  = Lerp(slot.MinWidth,  slot.MaxWidth,  rng.NextDouble()) * scale;
-        double height = Lerp(slot.MinHeight, slot.MaxHeight, rng.NextDouble()) * scale;
-        double depth  = Lerp(slot.MinDepth,  slot.MaxDepth,  rng.NextDouble()) * scale;
-
         DefinitionId materialId = slot.MaterialOverride ?? species.DefaultBodyMaterialId;
 
         var part = new BodyPartComponent(
             componentId:     EntityId.New(),
             definitionId:    new DefinitionId(slot.PartType.ToString()),
             partType:        slot.PartType,
-            width:           width,
-            height:          height,
-            depth:           depth,
+            width:           dimensions.Width,
+            height:          dimensions.Height,
+            depth:           dimensions.Depth,
             densityResolver: densityResolver)
         {
             BleedRateMultiplier = slot.BleedRateMultiplier,
@@ -210,17 +218,6 @@ public sealed class SpeciesBodyGenerator
                 parts.Add(organ);
             }
         }
-    }
-
-    /// <summary>
-    /// Sums the mid-point heights across one instance of each slot (used to compute a scale factor).
-    /// </summary>
-    private static double ComputeRawMidHeight(IReadOnlyList<BodyPartSlotTemplate> slots)
-    {
-        double total = 0.0;
-        foreach (var slot in slots)
-            total += (slot.MinHeight + slot.MaxHeight) / 2.0;
-        return total;
     }
 
     private static double Lerp(double min, double max, double t) => min + (max - min) * t;

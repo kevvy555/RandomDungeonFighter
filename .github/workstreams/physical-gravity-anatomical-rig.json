@@ -1,0 +1,249 @@
+{
+  "feature": 80,
+  "branch": "feature/physical-gravity-anatomical-rig",
+  "baseBranch": "feature/godot-3d-migration",
+  "baseCommit": "e5b106c3881d69aea5f212b147378303e30df299",
+  "developmentCommit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb",
+  "dependsOn": {
+    "feature": 1,
+    "pullRequest": 62
+  },
+  "status": "implementation-in-progress",
+  "stories": [
+    {
+      "id": "S01",
+      "issue": 81,
+      "title": "Restore gravity in open shafts",
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Open shafts and entrance cells now fall; stair annotations temporarily retain existing traversal behavior pending S03. Existing tests updated for intentional contract change; build/runtime pending.",
+      "validation": {
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
+        "dal": 9,
+        "godot": 119
+      }
+    },
+    {
+      "id": "S02",
+      "issue": 82,
+      "title": "Explicit ground, airborne and climbing state",
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Actual vertical progress controls gravity suppression; explicit Core locomotion state and HUD status; no persisted input. S03 handles stair support and generated-route failure.",
+      "validation": {
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
+        "dal": 9,
+        "godot": 119
+      }
+    },
+    {
+      "id": "S03",
+      "issue": 83,
+      "title": "Validate generated entrances and stair traversal under gravity",
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Removed idle stair exemption; validated active stair traversal, swept floor contact settling, improved generated-route diagnostics. Full generated entrance and stair regression pending; further adjustments may be required.",
+      "validation": {
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
+        "dal": 9,
+        "godot": 119
+      }
+    },
+    {
+      "id": "S04",
+      "issue": 84,
+      "title": "Unify jump and fall velocity integration",
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Signed vertical integration; existing fall tuning retained, physical jump nominal .5 tile height; optional save velocity fields and compatibility conversion; new tests pending.",
+      "validation": {
+        "sha": "156041339a721a32b0e6974e7ad7a65fa2efce90",
+        "run": 46619423592,
+        "core": 717,
+        "dal": 9,
+        "godot": 119
+      }
+    },
+    {
+      "id": "S05",
+      "issue": 85,
+      "title": "Introduce anatomy-aware collision and world scale",
+      "status": "shape-motion-managed-passed-production-migration-pending",
+      "notes": "Shared shape contract now covers staged actor pushes/recovery, corpse escape, doors and traversal; legacy adapters remain until calibrated production scale/spawn/restore integration.",
+      "validation": {
+        "sha": "ee6b144cacf6a80d6b16d851fd9c6848c90278cf",
+        "run": 46661135898,
+        "core": 764,
+        "dal": 9,
+        "godot": 129,
+        "nativeRun": 46661145842
+      }
+    },
+    {
+      "id": "S06",
+      "issue": 86,
+      "title": "Generate symmetrical limbs and accurate assembled proportions",
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Paired samples and standing-height scaling implemented; explicit external parent IDs deferred to S09 due to organ-specific ParentBodyPartId semantics.",
+      "validation": {
+        "sha": "714da8c13280d823b796360a3d6359c69010a315",
+        "run": 46624757299,
+        "core": 720,
+        "dal": 9,
+        "godot": 119
+      }
+    },
+    {
+      "id": "S07",
+      "issue": 87,
+      "title": "Correct character forward axis and face UV mapping",
+      "status": "managed-validation-passed-runtime-pending",
+      "notes": "Directional head sphere atlas, neutral missing faces, shared surface camera tangent. Four-view runtime check pending.",
+      "validation": {
+        "sha": "d74f0985b101452fe57636dc15397ecb6bbdf94e",
+        "run": 46624979853,
+        "core": 720,
+        "dal": 9,
+        "godot": 127
+      }
+    },
+    {
+      "id": "S08",
+      "issue": 88,
+      "title": "Generate anatomical mesh profiles instead of boxes",
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Shared anatomical profiles for torso, arms, hands, legs, feet, digits, antenna and tail; cached directional meshes; exact analytic contact proxy and shared inspection. Species-specific wing geometry, runtime review and joint overlaps pending.",
+      "validation": {
+        "sha": "d0ec959f23424f66238f882ddd560f1adf87bf9d",
+        "run": 46625406538,
+        "core": 731,
+        "dal": 9,
+        "godot": 127
+      }
+    },
+    {
+      "id": "S09",
+      "issue": 89,
+      "title": "Correct rest transforms and anatomical joint attachments",
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Stable persisted external attachments, fixed rest pivots and joint overlap. Legacy inferred layout retained when metadata absent. Native pose/IK and runtime checks still pending.",
+      "validation": {
+        "sha": "c8fc0cf67d0c82149fcea870f87e4f82d32b66c5",
+        "run": 46626513523,
+        "core": 737,
+        "dal": 9,
+        "godot": 129
+      }
+    },
+    {
+      "id": "S10",
+      "issue": 90,
+      "title": "Introduce true 3D joint pose and constraints",
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Native anatomical angle representation, mirrored axes, independent native constraints, physical snapshot consumption and no limb translation. Legacy action path remains until later conversion.",
+      "validation": {
+        "sha": "930168d59574f1def5a49b02c6755bab2cf4dbfe",
+        "run": 46627514038,
+        "core": 741,
+        "dal": 9,
+        "godot": 129
+      }
+    },
+    {
+      "id": "S11",
+      "issue": 91,
+      "title": "POC native Godot Skeleton3D versus joint Node3D hierarchy",
+      "status": "adapter-decision-recorded-runtime-passed",
+      "notes": "Retain current Node3D adapter for modular rigid limbs. Actual attachment and grip-marker transform parity, six species, severance, 32 actor comparison passed. Submission 2.752ms vs 3.542ms, frame wall similar; not full rendering benchmark. Actual gameplay visuals/export remain S17/S18.",
+      "validation": {
+        "sha": "556e0526ab6a0f8baa9248fa62811873178b2191",
+        "run": 46636694269,
+        "managedRun": 46636694347,
+        "core": 750,
+        "dal": 9,
+        "godot": 129
+      }
+    },
+    {
+      "id": "S12",
+      "issue": 92,
+      "title": "Replace walk/run and idle animation with 3D gait",
+      "status": "managed-validation-passed-partial-runtime-pending",
+      "notes": "Native grounded gait integrated via shared snapshots and existing Node3D adapter; blend, per-leg contact, no speed/bob scaling. Native skeleton decision and terrain foot locking, action conversion and runtime gait review pending.",
+      "validation": {
+        "sha": "ee13453e692da6409c49e8c79fabbfb012eb7a3b",
+        "run": 46628279621,
+        "core": 744,
+        "dal": 9,
+        "godot": 129
+      }
+    },
+    {
+      "id": "S13",
+      "issue": 93,
+      "title": "Foot placement and terrain-aware inverse kinematics",
+      "status": "stance-lock-managed-passed-partial-runtime-pending",
+      "notes": "Native limb IK mapping, canonical rig frame, voxel ray targets, planted foot locks and live shared Core snapshot integration using current pose scale. Reach/limit rejection, airborne/missing/segment resets. Root fixed; terrain stairs, uneven and radial runtime, drift/perf and final scale validation pending.",
+      "validation": {
+        "sha": "d30d2302b20a15575429973a2c884ba46056d1b8",
+        "run": 46661797646,
+        "core": 769,
+        "dal": 9,
+        "godot": 129,
+        "nativeRun": 46661797641
+      }
+    },
+    {
+      "id": "S14",
+      "issue": 94,
+      "title": "Native 3D weapon swings and grip IK",
+      "status": "native-support-grip-integration-pending-validation",
+      "notes": "Shared palm anchor, bounded secondary hand grip IK and exact impact phase sampling. Actual weapon contact and all-phase visual alignment/scale remain open.",
+      "validation": {
+        "sha": "e2fe54c8973e957ab16ab1e395b06746ddfcf51f",
+        "run": 46656419626,
+        "core": 759,
+        "dal": 9,
+        "godot": 129,
+        "nativeRun": 46656419650
+      }
+    },
+    {
+      "id": "S15",
+      "issue": 95,
+      "title": "Jump, falling, landing and climbing animation",
+      "status": "native-vertical-pose-managed-passed-partial-runtime-pending",
+      "notes": "Native vertical action pose state, signed accepted travel and gravity velocity, visual landing compression/recovery on actual support transition, no airborne foot planting; managed/runtime tests pending. Actual climb grip targets and game visuals remain pending.",
+      "validation": {
+        "sha": "9aec04d6267986a3b4353342c28ac9f358a4c420",
+        "run": 46661474724,
+        "core": 767,
+        "dal": 9,
+        "godot": 129,
+        "nativeRun": 46661474299
+      }
+    },
+    {
+      "id": "S16",
+      "issue": 96,
+      "title": "Severance, detached limb meshes and lifecycle parity",
+      "status": "detached-branch-geometry-pending-validation",
+      "notes": "Optional persisted branch shapes, shared ground/held mesh and ray selection, one object identity and root mass retained; no initial impact settling or visual acceptance."
+    },
+    {
+      "id": "S17",
+      "issue": 97,
+      "title": "All-species, camera, equipment and inspection parity",
+      "status": "planned"
+    },
+    {
+      "id": "S18",
+      "issue": 98,
+      "title": "Full regression, performance and release validation",
+      "status": "planned"
+    }
+  ],
+  "pullRequest": 99
+}

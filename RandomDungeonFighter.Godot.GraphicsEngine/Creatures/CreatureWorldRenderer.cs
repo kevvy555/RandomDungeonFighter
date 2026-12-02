@@ -30,13 +30,10 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
             var point = mapper.ToRender(player.Position);
             var up = Vector3.Up;
             if (player.Context == PhysicalMovementContext.Surface && body is not null)
-                up = (point - body.RenderCenter(mapper)).Normalized();
-            var east = Vector3.Up.Cross(up);
-            if (east.LengthSquared() < .00001f) east = Vector3.Right;
-            east = east.Normalized();
+                up = WorldCameraPose.SurfaceUp(point,body.RenderCenter(mapper));
             var forward = player.Context == PhysicalMovementContext.Surface
-                ? up.Cross(east) * MathF.Cos(player.FacingAngle) + east * MathF.Sin(player.FacingAngle)
-                : new Vector3(MathF.Sin(player.FacingAngle), 0, MathF.Cos(player.FacingAngle));
+                ? WorldCameraPose.SurfaceLookDirection(up,player.FacingAngle,0)
+                : WorldCameraPose.LookDirection(player.FacingAngle,0);
             Add(character, point, up, forward, mapper.UnitsPerTile, visible, frame);
         }
         // Only the current body's underground creatures can be nearby.
@@ -63,7 +60,9 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
                 var grounded = queries.HasSupport(foot, 0, 0, -1, .025);
                 float? swing = monster.SwingTimer > 0 && monster.SwingDuration > 0
                     ? Math.Clamp(1 - monster.SwingTimer / monster.SwingDuration, 0, 1) : null;
-                var anchor=monster.IsDead?PhysicalCorpseStacks.PosePosition(state,monster,mapper.SegmentSize):monster.Position;
+                var anchor=monster.IsDead?(resolvePose?.Invoke(monster.Id) is {IsDead:true,UsesAnatomicalScale:true} corpse
+                    ?PhysicalCorpseStacks.PosePosition(state,monster,mapper.SegmentSize,corpse.Scale)
+                    :PhysicalCorpseStacks.PosePosition(state,monster,mapper.SegmentSize)):monster.Position;
                 var facing=monster.IsDead?monster.DeathState?.FacingAngleAtDeath??monster.FacingAngle:monster.FacingAngle;
                 Add(monster, mapper.ToRender(anchor), Vector3.Up,
                     new Vector3(MathF.Sin(facing), 0, MathF.Cos(facing)),
@@ -86,10 +85,17 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
         }
         var radius = creature.CollisionRadius > 0 ? Math.Clamp(creature.CollisionRadius, .01f, .49f) : .35f;
         rig.SetRenderModes(creature.IsDead?RenderState.Corpses:RenderState.Creatures,RenderState.Blood);
-        rig.Place(point, up, forward, radius * 2 * unitsPerTile);
         if(resolvePose?.Invoke(creature.Id) is { } snapshot && snapshot.IsDead==creature.IsDead)
+        {
+            if(snapshot.Layout.LargestExtent>0)rig.PlaceAtScale(point,up,forward,snapshot.Scale*unitsPerTile);
+            else rig.Place(point,up,forward,radius*2*unitsPerTile);
             rig.ApplySnapshot(snapshot);
-        else rig.Advance(frame);
+        }
+        else
+        {
+            rig.Place(point,up,forward,radius*2*unitsPerTile);
+            rig.Advance(frame);
+        }
         visible.Add(creature.Id);
     }
 

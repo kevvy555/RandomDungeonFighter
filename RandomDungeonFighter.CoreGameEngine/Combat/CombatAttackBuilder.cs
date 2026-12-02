@@ -38,10 +38,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
             ItemInstance weapon,
             ICreatureStats attacker,
             IDefinitionStore defs,
-            int contactRoll)
+            int contactRoll,EntityId? physicalContactPart=null)
         {
+            if(physicalContactPart is { } explicitPart&&!CombatContactPartSelector.IsPhysicalContactPart(weapon,defs,explicitPart))
+                throw new ArgumentException("Invalid physical contact component.",nameof(physicalContactPart));
             var derived = _derivedStats.ComputeItem(weapon, attacker, defs);
-            var contactPartId = _contactSelector.SelectContactPart(weapon, defs, contactRoll);
+            var contactPartId = physicalContactPart??_contactSelector.SelectContactPart(weapon, defs, contactRoll);
 
             // Resolve per-part profile; fall back to whole-weapon DamagePotential with Blunt/0 hardness.
             double rawDamage;

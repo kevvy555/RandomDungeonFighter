@@ -7,10 +7,12 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 /// Missing artwork falls back to the existing coloured primitives.</summary>
 public sealed class LegacyCreatureTextures(string root)
 {
-    private const int Tile=132;
+    private const int Tile=DirectionalCreatureMesh.Tile;
     private readonly Dictionary<(string,BodyPartType,bool),Texture2D?> _cache=new();
     private ArrayMesh? _box;
-    public ArrayMesh Box=>_box??=BuildBox();
+    private ArrayMesh? _head;
+    public ArrayMesh Box=>_box??=DirectionalCreatureMesh.Build(false);
+    public ArrayMesh Head=>_head??=DirectionalCreatureMesh.Build(true);
 
     public Texture2D? Get(string species,BodyPartType type,bool rounded)
     {
@@ -29,7 +31,7 @@ public sealed class LegacyCreatureTextures(string root)
         var files=suffixes.Select(s=>Path.Combine(dir,type+s+".png")).ToArray();
         var fallback=files.FirstOrDefault(File.Exists);
         if(fallback is null)return _cache[key]=null;
-        if(rounded)
+        if(rounded&&type!=BodyPartType.Head)
         {
             using var image=LoadOpaque(fallback,256);
             if(image is null)return _cache[key]=null;
@@ -37,16 +39,25 @@ public sealed class LegacyCreatureTextures(string root)
             return _cache[key]=ImageTexture.CreateFromImage(image);
         }
         using var atlas=Image.CreateEmpty(Tile*3,Tile*2,false,Image.Format.Rgba8);
-        atlas.Fill(new Color(.55f,.46f,.39f));
+        // Never copy a face sprite to the rear, sides or scalp. Missing
+        // directional head art gets a neutral colour sampled from available art.
+        atlas.Fill(type==BodyPartType.Head?HeadFallbackColor(fallback):new Color(.55f,.46f,.39f));
         bool loaded=false;
         for(var i=0;i<6;i++)
         {
-            using var face=LoadOpaque(File.Exists(files[i])?files[i]:fallback,Tile);
+            string? source=File.Exists(files[i])?files[i]:fallback;
+            if(type==BodyPartType.Head)
+            {
+                source=i<4&&File.Exists(files[i])?files[i]:
+                    i==0&&File.Exists(files[4])?files[4]:null;
+            }
+            if(source is null)continue;
+            using var face=LoadOpaque(source,Tile);
             if(face is null)continue;
             atlas.BlitRect(face,new Rect2I(0,0,Tile,Tile),new Vector2I((i%3)*Tile,(i/3)*Tile));
             loaded=true;
         }
-        if(!loaded)return _cache[key]=null;
+        if(!loaded&&type!=BodyPartType.Head)return _cache[key]=null;
         atlas.GenerateMipmaps();
         return _cache[key]=ImageTexture.CreateFromImage(atlas);
     }
@@ -71,33 +82,16 @@ public sealed class LegacyCreatureTextures(string root)
         return result;
     }
 
-    private static ArrayMesh BuildBox()
+    private static Color HeadFallbackColor(string file)
     {
-        var vertices=new List<Vector3>();var normals=new List<Vector3>();
-        var uv=new List<Vector2>();var indices=new List<int>();
-        var faces=new (Vector3 Normal,Vector3 U,Vector3 V)[]
+        using var image=LoadOpaque(file,32);
+        if(image is null)return new Color(.55f,.46f,.39f);
+        float r=0,g=0,b=0;
+        for(var y=0;y<32;y++)
+        for(var x=0;x<32;x++)
         {
-            (Vector3.Back,Vector3.Right,Vector3.Up),
-            (Vector3.Forward,Vector3.Left,Vector3.Up),
-            (Vector3.Right,Vector3.Forward,Vector3.Up),
-            (Vector3.Left,Vector3.Back,Vector3.Up),
-            (Vector3.Up,Vector3.Right,Vector3.Forward),
-            (Vector3.Down,Vector3.Right,Vector3.Back)
-        };
-        for(var i=0;i<faces.Length;i++)
-        {
-            var (n,u,v)=faces[i];var p=n*.5f;var start=vertices.Count;
-            vertices.AddRange([p+(-u-v)*.5f,p+(u-v)*.5f,p+(u+v)*.5f,p+(-u+v)*.5f]);
-            for(var j=0;j<4;j++)normals.Add(n);
-            var x=(i%3)*Tile;var y=(i/3)*Tile;
-            var l=(x+2f)/(Tile*3);var r=(x+Tile-2f)/(Tile*3);
-            var t=(y+2f)/(Tile*2);var b=(y+Tile-2f)/(Tile*2);
-            uv.AddRange([new(l,b),new(r,b),new(r,t),new(l,t)]);
-            indices.AddRange([start,start+2,start+1,start,start+3,start+2]);
+            var c=image.GetPixel(x,y);r+=c.R;g+=c.G;b+=c.B;
         }
-        var arrays=new global::Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex]=vertices.ToArray();arrays[(int)Mesh.ArrayType.Normal]=normals.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV]=uv.ToArray();arrays[(int)Mesh.ArrayType.Index]=indices.ToArray();
-        var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);return mesh;
+        return new Color(r/1024,g/1024,b/1024);
     }
 }

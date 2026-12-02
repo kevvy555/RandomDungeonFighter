@@ -31,6 +31,10 @@ public sealed class PhysicalSurfaceEntranceMotion(WorldVolumeQueries world,Terra
     // the caller must not fall back to a radial step around a door or actor.
     public bool TryDescend(SpatialCoordinate position,Vector3 outward,float distance,float radius,
         out SpatialCoordinate reached)
+        =>TryDescend(position,outward,distance,new PhysicalClearanceShape(radius),out reached);
+
+    public bool TryDescend(SpatialCoordinate position,Vector3 outward,float distance,PhysicalClearanceShape shape,
+        out SpatialCoordinate reached)
     {
         reached=position;
         if(distance<=0)return false;
@@ -46,7 +50,14 @@ public sealed class PhysicalSurfaceEntranceMotion(WorldVolumeQueries world,Terra
             toward=lateral;
         if(toward.LengthSquared()<=.000001f)return true;
         var length=toward.Length();
-        reached=clearance.Sweep(position,toward*(Math.Min(distance,length)/length),radius,false);
+        reached=shape.Sweep(clearance,position,toward*(Math.Min(distance,length)/length),false);
+        // A candidate anatomical actor entering the carved interior changes
+        // from radial up to canonical underground +Z. Both frames fitting
+        // individually is insufficient: reserve clearance for the turn too.
+        if(shape.Anatomy is { } anatomy&&
+           world.GetKind(VoxelAddress.FromPosition(reached,world.SegmentSize))==SegmentTileKind.Open&&
+           !clearance.TrySweepReoriented(position,reached,anatomy,shape.Up,Vector3.UnitZ,out reached))
+            reached=position;
         return true;
     }
 }
