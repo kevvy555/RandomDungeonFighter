@@ -1,0 +1,61 @@
+{
+  "feature": 124,
+  "branch": "RDFCatalog",
+  "baseBranch": "Development",
+  "baseCommit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb",
+  "sourcePolicy": "Development baseline only; no other branches; no game modifications",
+  "plan": "RandomDungeonFighter.Specification/Planning And Implementation/RDFCatalog/Plan.md",
+  "stories": [
+    {
+      "id": "S01",
+      "issue": 125,
+      "status": "in-progress"
+    },
+    {
+      "id": "S02",
+      "issue": 126,
+      "status": "not-started"
+    },
+    {
+      "id": "S03",
+      "issue": 127,
+      "status": "not-started"
+    },
+    {
+      "id": "S04",
+      "issue": 128,
+      "status": "not-started"
+    },
+    {
+      "id": "S05",
+      "issue": 129,
+      "status": "not-started"
+    },
+    {
+      "id": "S06",
+      "issue": 130,
+      "status": "not-started"
+    },
+    {
+      "id": "S07",
+      "issue": 131,
+      "status": "not-started"
+    },
+    {
+      "id": "S08",
+      "issue": 132,
+      "status": "not-started"
+    },
+    {
+      "id": "S09",
+      "issue": 133,
+      "status": "not-started"
+    },
+    {
+      "id": "S10",
+      "issue": 134,
+      "status": "not-started"
+    }
+  ],
+  "validation": "Not run; planning only"
+}
