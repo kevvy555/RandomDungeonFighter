@@ -29,9 +29,9 @@ public sealed class UpperBodyGenerationControls
     {
         _apply=apply;_pose=pose;
         var view=new CheckBox{Text="Show upper body (off = head close-up)",ButtonPressed=true};
-        General.AddChild(view);view.Toggled+=showBody;
+        General.AddChild(view);view.Toggled+=visible=>showBody(visible);
         var skeleton=new CheckBox{Text="Show body skeleton"};
-        General.AddChild(skeleton);skeleton.Toggled+=showSkeleton;
+        General.AddChild(skeleton);skeleton.Toggled+=visible=>showSkeleton(visible);
         var morphology=new OptionButton();
         foreach(var preset in Enum.GetValues<UpperBodyMorphPreset>())
             morphology.AddItem(preset.ToString(),(int)preset);

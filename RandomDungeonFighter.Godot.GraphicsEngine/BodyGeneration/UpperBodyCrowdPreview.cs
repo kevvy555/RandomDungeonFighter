@@ -164,7 +164,7 @@ public sealed class UpperBodyCrowdPreview
                 var wave=.5f+.5f*MathF.Sin(i*.55f);
                 var arm=new ArmPoseParameters(ShoulderLift:30+wave*35,ElbowBend:25+wave*90,
                     ForearmTwist:wave*30);
-                var pose=UpperBodyPose.Neutral with {Left=arm,Right=arm,SpineTwist:(wave-.5f)*20};
+                var pose=UpperBodyPose.Neutral with {Left=arm,Right=arm,SpineTwist=(wave-.5f)*20};
                 var work=Stopwatch.StartNew();ApplyPose(pose,hair);
                 if(i>=warmup)submit+=work.Elapsed.TotalMilliseconds;
             }
