@@ -9,37 +9,37 @@
     {
       "id": "S01",
       "issue": 125,
-      "status": "in-progress"
+      "status": "partial-source-audit"
     },
     {
       "id": "S02",
       "issue": 126,
-      "status": "not-started"
+      "status": "implemented-pending-browser-validation"
     },
     {
       "id": "S03",
       "issue": 127,
-      "status": "not-started"
+      "status": "partial-data-extraction"
     },
     {
       "id": "S04",
       "issue": 128,
-      "status": "not-started"
+      "status": "partial-data-extraction"
     },
     {
       "id": "S05",
       "issue": 129,
-      "status": "not-started"
+      "status": "partial-data-extraction"
     },
     {
       "id": "S06",
       "issue": 130,
-      "status": "not-started"
+      "status": "partial-asset-audit"
     },
     {
       "id": "S07",
       "issue": 131,
-      "status": "not-started"
+      "status": "implemented-pending-browser-validation"
     },
     {
       "id": "S08",
@@ -57,5 +57,10 @@
       "status": "not-started"
     }
   ],
-  "validation": "Not run; planning only"
+  "validation": {
+    "sourceAndLogic": "9 JavaScript checks passed on data generated for 52c9064015c24065825d289bc12d227f5e40af1f",
+    "browser": "Not run",
+    "nodeTest": "Not run",
+    "scope": "Only standalone catalogue and planning files changed"
+  }
 }

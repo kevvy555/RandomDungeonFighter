@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RDF Catalog manifest",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contentVersion",
+    "repository",
+    "sourceBranch",
+    "sourceCommit",
+    "collections"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "contentVersion": {
+      "type": "string"
+    },
+    "repository": {
+      "const": "kevvy555/RandomDungeonFighter"
+    },
+    "sourceBranch": {
+      "const": "Development"
+    },
+    "sourceCommit": {
+      "const": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+    },
+    "collections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "categories"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z-]+\\.json$"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "group"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

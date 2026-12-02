@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RDF Catalog collection",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "name",
+      "group",
+      "records",
+      "note"
+    ],
+    "properties": {
+      "id": {
+        "pattern": "^(D(0[1-9]|1[0-9]|2[0-4])|A(0[1-9]|1[0-7]))$",
+        "type": "string"
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "group": {
+        "type": "string",
+        "minLength": 1
+      },
+      "note": {
+        "type": "string"
+      },
+      "records": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "status",
+            "source",
+            "properties",
+            "references",
+            "note"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[da][0-9]{2}:.+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "enum": [
+                "seeded",
+                "sample-defined",
+                "source-defined",
+                "source-evidence",
+                "asset-file",
+                "reference-file",
+                "prototype-file"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "path",
+                "commit"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "commit": {
+                  "type": "string",
+                  "const": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+                }
+              }
+            },
+            "properties": {
+              "type": "object"
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "unresolvedReferences": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
