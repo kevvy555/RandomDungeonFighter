@@ -126,8 +126,8 @@ public sealed class HeadGenerationPreview
         var geometry=_bodyModel.Generate(parameters);
         _body.Rebuild(geometry);
         PlaceHead();
-        return $"{geometry.Sections.Sum(s=>s.Mesh.Vertices.Count):N0} body vertices | {geometry.TriangleCount:N0} body triangles\\n"+
-            $"{geometry.Skeleton.Bones.Count} bones | {geometry.Seams.Count} aligned body seams\\n"+
+        return $"{geometry.Sections.Sum(s=>s.Mesh.Vertices.Count):N0} body vertices | {geometry.TriangleCount:N0} body triangles\n"+
+            $"{geometry.Skeleton.Bones.Count} bones | {geometry.Seams.Count} aligned body seams\n"+
             $"Geometry and native submission {timer.Elapsed.TotalMilliseconds:F2} ms (not GPU timing).";
     }
 

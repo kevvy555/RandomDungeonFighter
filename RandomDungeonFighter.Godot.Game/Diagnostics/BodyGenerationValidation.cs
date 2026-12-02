@@ -44,6 +44,10 @@ public partial class BodyGenerationValidation : Node
             if(tabs.GetTabCount()!=expectedTabs.Length||
                 expectedTabs.Where((name,i)=>tabs.GetTabTitle(i)!=name).Any())
                 throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");
+            var skeleton=screen.FindChild("BodySkeleton",true,false) as Skeleton3D
+                ??throw new InvalidOperationException("Upper-body preview did not create its native skeleton.");
+            if(skeleton.GetBoneCount()!=16||skeleton.GetChildren().OfType<MeshInstance3D>().Count()!=8)
+                throw new InvalidOperationException("Upper-body preview geometry is missing.");
             for(var i=0;i<tabs.GetTabCount();i++)tabs.CurrentTab=i;
             RemoveChild(screen);screen.Free();
             await VerifyUpperBodyRig();

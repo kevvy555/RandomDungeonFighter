@@ -32,7 +32,13 @@ public sealed class UpperBodyGenerationControls
         General.AddChild(view);view.Toggled+=showBody;
         var skeleton=new CheckBox{Text="Show body skeleton"};
         General.AddChild(skeleton);skeleton.Toggled+=showSkeleton;
-        General.AddChild(GameControls.ActionButton("Reset upper-body morphology",ResetMorphology));
+        var morphology=new OptionButton();
+        foreach(var preset in Enum.GetValues<UpperBodyMorphPreset>())
+            morphology.AddItem(preset.ToString(),(int)preset);
+        General.AddChild(GameControls.Text("Body preset",16));
+        General.AddChild(morphology);
+        morphology.ItemSelected+=_=>SetMorphology(UpperBodyMorphPresets.Create((UpperBodyMorphPreset)morphology.GetSelectedId()));
+        General.AddChild(GameControls.ActionButton("Reset upper-body morphology",()=>{morphology.Select(0);ResetMorphology();}));
         _torso=new BodySliderGroup(Enum.GetValues<TorsoMorph>().Select(m=>new BodySliderSpec(LabelFor(m.ToString()))));
         _neck=new BodySliderGroup(Specs("Neck length","Neck thickness","Neck muscle"));
         Torso.AddChild(GameControls.Text("Torso morphology",19,GameTheme.Gold));Torso.AddChild(_torso.Root);
@@ -106,34 +112,28 @@ public sealed class UpperBodyGenerationControls
         catch(Exception ex){_status.Text=ex.Message;GD.PushWarning(ex.ToString());}
     }
 
-    public void ResetMorphology()
+    public void ResetMorphology()=>SetMorphology(UpperBodyParameters.Neutral);
+
+    public void GenerateFromSeed(int seed)=>SetMorphology(UpperBodyMorphPresets.FromSeed(seed));
+
+    private void SetMorphology(UpperBodyParameters p)
     {
         _editing=true;
         try
         {
-            _torso.Set(Neutral(_torso.Count));_neck.Set(Neutral(3));
-            _arms.Set(Neutral(10),Neutral(10));_hands.Set(Neutral(6),Neutral(6));
+            _torso.Set(Enum.GetValues<TorsoMorph>().Select(m=>p.Torso.GetValueOrDefault(m,.5f)).ToArray());
+            _neck.Set([p.Neck.Length,p.Neck.Thickness,p.Neck.Muscle]);
+            _arms.Set(ArmValues(p.LeftArm),ArmValues(p.RightArm));
+            _hands.Set(HandValues(p.LeftHand),HandValues(p.RightHand));
         }
         finally{_editing=false;}
         RefreshMorph();
     }
 
-    public void GenerateFromSeed(int seed)
-    {
-        // Reuse the existing deterministic head seed mixer for bounded body
-        // samples, without depending on runtime-specific Random implementations.
-        var index=0;
-        float[] Values(int count)=>Enumerable.Range(0,count)
-            .Select(_=>.15f+.7f*HeadParameters.FromSeed(unchecked(seed+index++)).HeadSize).ToArray();
-        _editing=true;
-        try
-        {
-            _torso.Set(Values(_torso.Count));_neck.Set(Values(3));
-            var a=Values(10);var h=Values(6);_arms.Set(a,a);_hands.Set(h,h);
-        }
-        finally{_editing=false;}
-        RefreshMorph();
-    }
+    private static float[] ArmValues(ArmMorphParameters p)=>[p.UpperLength,p.UpperThickness,p.Deltoid,
+        p.Bicep,p.Tricep,p.ElbowWidth,p.ForearmLength,p.ForearmThickness,p.ForearmMuscle,p.WristWidth];
+    private static float[] HandValues(HandMorphParameters p)=>[p.PalmLength,p.PalmWidth,p.PalmThickness,
+        p.FingerLength,p.FingerThickness,p.ThumbSize];
 
     private void SetPose(UpperBodyPose pose)
     {
