@@ -7,7 +7,7 @@
     "feature": 80,
     "pullRequest": 99
   },
-  "status": "implementation-complete-validation-pending",
+  "status": "lower-body-implementation-in-progress",
   "stories": [
     {
       "id": "S01",
@@ -228,6 +228,126 @@
       "id": "B22",
       "issue": 156,
       "status": "validation-requested"
+    },
+    {
+      "id": "L01",
+      "issue": 157,
+      "status": "inspection-complete"
+    },
+    {
+      "id": "L02",
+      "issue": 158,
+      "status": "implementation-in-progress"
+    },
+    {
+      "id": "L03",
+      "issue": 159,
+      "status": "not-started"
+    },
+    {
+      "id": "L04",
+      "issue": 160,
+      "status": "not-started"
+    },
+    {
+      "id": "L05",
+      "issue": 161,
+      "status": "not-started"
+    },
+    {
+      "id": "L06",
+      "issue": 162,
+      "status": "not-started"
+    },
+    {
+      "id": "L07",
+      "issue": 163,
+      "status": "not-started"
+    },
+    {
+      "id": "L08",
+      "issue": 164,
+      "status": "not-started"
+    },
+    {
+      "id": "L09",
+      "issue": 165,
+      "status": "not-started"
+    },
+    {
+      "id": "L10",
+      "issue": 166,
+      "status": "not-started"
+    },
+    {
+      "id": "L11",
+      "issue": 167,
+      "status": "not-started"
+    },
+    {
+      "id": "L12",
+      "issue": 168,
+      "status": "not-started"
+    },
+    {
+      "id": "L13",
+      "issue": 169,
+      "status": "not-started"
+    },
+    {
+      "id": "L14",
+      "issue": 170,
+      "status": "not-started"
+    },
+    {
+      "id": "L15",
+      "issue": 171,
+      "status": "not-started"
+    },
+    {
+      "id": "L16",
+      "issue": 172,
+      "status": "not-started"
+    },
+    {
+      "id": "L17",
+      "issue": 173,
+      "status": "not-started"
+    },
+    {
+      "id": "L18",
+      "issue": 174,
+      "status": "not-started"
+    },
+    {
+      "id": "L19",
+      "issue": 175,
+      "status": "not-started"
+    },
+    {
+      "id": "L20",
+      "issue": 176,
+      "status": "not-started"
+    },
+    {
+      "id": "L21",
+      "issue": 177,
+      "status": "not-started"
+    },
+    {
+      "id": "L22",
+      "issue": 178,
+      "status": "not-started"
+    },
+    {
+      "id": "L23",
+      "issue": 179,
+      "status": "not-started"
+    },
+    {
+      "id": "L24",
+      "issue": 180,
+      "status": "not-started"
     }
   ],
   "pullRequest": 112,
@@ -245,5 +365,13 @@
       "Imported realistic head fit requires supplied asset",
       "Measure 50/100/200 on representative GPU hardware"
     ]
+  },
+  "lowerBodyPhase": {
+    "approved": "2026-12-02",
+    "baseCommit": "74787515ccf215ee81739ecf55e3f8f6528def0e",
+    "status": "implementation-in-progress",
+    "implementationCheckpoint": "a13323660377784912d3070e5b4ca15daeee1e31",
+    "decisions": "D01-D13 approved; see BodyGeneration/Plan.md",
+    "validation": "deferred until batch complete"
   }
 }
