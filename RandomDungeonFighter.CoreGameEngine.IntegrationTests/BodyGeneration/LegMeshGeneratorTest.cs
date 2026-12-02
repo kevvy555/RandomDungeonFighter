@@ -28,4 +28,25 @@ public sealed class LegMeshGeneratorTest
         Assert.That(b.Lower.Mesh.Indices,Is.EqualTo(a.Lower.Mesh.Indices));
         Assert.Throws<ArgumentOutOfRangeException>(()=>LegMeshGenerator.Create(pelvis,side,p with {Fat=float.NaN}));
     }
+
+    [Test]
+    public void EveryLegMorphChangesGeometryWithoutChangingTopology()
+    {
+        var pelvis=PelvisMeshGenerator.Create(TorsoMeshGenerator.Create(true),PelvisMorphParameters.Neutral);
+        var p=LegMorphParameters.Neutral;
+        Func<float,LegMorphParameters>[] sliders=[
+            v=>p with {UpperLength=v},v=>p with {LowerLength=v},v=>p with {ThighThickness=v},
+            v=>p with {ThighMuscularity=v},v=>p with {KneeSize=v},v=>p with {CalfThickness=v},
+            v=>p with {CalfMuscularity=v},v=>p with {ShinDefinition=v},v=>p with {AnkleThickness=v},
+            v=>p with {Fat=v},v=>p with {Curvature=v}];
+        foreach(var slider in sliders)
+        {
+            var a=LegMeshGenerator.Create(pelvis,1,slider(0));var b=LegMeshGenerator.Create(pelvis,1,slider(1));
+            Assert.That(a.Upper.Mesh.Indices,Is.EqualTo(b.Upper.Mesh.Indices));
+            Assert.That(a.Lower.Mesh.Indices,Is.EqualTo(b.Lower.Mesh.Indices));
+            var delta=a.Upper.Mesh.Vertices.Concat(a.Lower.Mesh.Vertices)
+                .Zip(b.Upper.Mesh.Vertices.Concat(b.Lower.Mesh.Vertices)).Max(v=>Vector3.Distance(v.First,v.Second));
+            Assert.That(delta,Is.GreaterThan(.0001f));
+        }
+    }
 }
