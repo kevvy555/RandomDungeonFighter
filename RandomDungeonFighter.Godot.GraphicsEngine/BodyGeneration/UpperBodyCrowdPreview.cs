@@ -52,7 +52,7 @@ public sealed class UpperBodyCrowdPreview
         var sampler=new HairFollicles(headModel.Source);
         var columns=(int)Math.Ceiling(Math.Sqrt(count*1.5));
         var rows=(int)Math.Ceiling(count/(double)columns);
-        int bodyTriangles=0,hairTriangles=0;
+        int bodyTriangles=0,hairTriangles=0,bodyVertices=0,bones=0;
         var rowSpacing=fullBody?2.85f:1.65f;
         try
         {
@@ -83,6 +83,8 @@ public sealed class UpperBodyCrowdPreview
                 var item=new Actor(rig,head,fit,bodyHair,headHair);PlaceHead(item,UpperBodyPose.Neutral);
                 _actors.Add(item);
                 bodyTriangles+=geometry.TriangleCount+fit.Mesh.TriangleCount;
+                bodyVertices+=geometry.Sections.Sum(section=>section.Mesh.Vertices.Count)+fit.Mesh.Vertices.Count;
+                bones+=geometry.Skeleton.Bones.Count;
                 hairTriangles+=bodyHair.TriangleCount+roots.Length*HairSettings.Budget(detail).Segments*2;
             }
         }
@@ -90,8 +92,8 @@ public sealed class UpperBodyCrowdPreview
         var aspect=Math.Clamp(_viewport.Size.X/(float)Math.Max(1,_viewport.Size.Y),.5f,1.25f);
         var extent=Math.Max(rows*rowSpacing,columns*2.15f/aspect);
         _camera.Position=new Vector3(0,0,Math.Max(3,extent*.5f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f))+1.5f));
-        return $"{count} seeded {(fullBody?"full bodies":"upper bodies")} | {bodyTriangles:N0} skin triangles | {hairTriangles:N0} hair triangles\n"+
-            $"Preparation + upload: {timer.Elapsed.TotalMilliseconds:F1} ms | {(GC.GetTotalAllocatedBytes(false)-allocated)/1048576.0:F2} MiB managed allocations. Full-fur test settings.";
+        return $"{count} seeded {(fullBody?"full bodies":"upper bodies")} | {bodyVertices:N0} skin vertices | {bodyTriangles:N0} skin triangles | {bones:N0} bones | {hairTriangles:N0} hair triangles\n"+
+            $"Preparation + upload: {timer.Elapsed.TotalMilliseconds:F1} ms | {(GC.GetTotalAllocatedBytes(false)-allocated)/1048576.0:F2} MiB managed allocations | {GC.GetTotalMemory(false)/1048576.0:F2} MiB total managed heap. Full-fur test settings.";
     }
 
     private static void PlaceHead(Actor actor,UpperBodyPose pose)
@@ -119,10 +121,12 @@ public sealed class UpperBodyCrowdPreview
         foreach(var a in _actors){a.BodyHair.Visible=visible;a.HeadHair.Visible=visible;}
     }
 
-    private sealed record Metric(double Frame,double Calls,double Primitives,double Submit)
+    private sealed record Metric(double Frame,double Calls,double Primitives,double Submit,double RenderCpu,double RenderGpu)
     {
         public string Report(string name)=>$"{name}: {Frame:F2} ms/frame ({1000/Math.Max(.001,Frame):F1} fps) | "+
-            $"{Calls:F0} draws | {Primitives:F0} primitives | {Submit:F2} ms CPU submit";
+            $"{Calls:F0} draws | {Primitives:F0} primitives | {Submit:F2} ms CPU submit | "+
+            $"viewport render CPU {Time(RenderCpu)} | GPU {Time(RenderGpu)}";
+        private static string Time(double value)=>value>0?$"{value:F2} ms":"unavailable";
     }
 
     public async Task<string> Compare()
@@ -130,6 +134,7 @@ public sealed class UpperBodyCrowdPreview
         if(_running)throw new InvalidOperationException("Benchmark already running.");
         if(_actors.Count==0)throw new InvalidOperationException("Prepare body crowd first.");
         CheckVisible();_running=true;
+        RenderingServer.ViewportSetMeasureRenderTime(_viewport.GetViewportRid(),true);
         try
         {
             var staticBare=await Measure(false,false);
@@ -142,13 +147,14 @@ public sealed class UpperBodyCrowdPreview
                 throw new InvalidOperationException("Expected visible upper-body/hair geometry was not rendered.");
             return string.Join("\n",staticBare.Report("Static hairless"),staticFur.Report("Static fur"),
                 posedBare.Report("Posed hairless"),posedFur.Report("Posed fur"),flowingFur.Report("Static pose, flowing body fur"),
-                "Frame wall time includes pacing/rendering; CPU submit includes corrective mesh updates and posed hair upload. Flowing phase includes capped body guide motion; head hair stays static. Not isolated GPU timing.");
+                "Frame wall time includes pacing/rendering; CPU submit includes corrective mesh updates and posed hair upload. Flowing phase includes capped body guide motion; head hair stays static. Viewport rendering times exclude scripts; unavailable counters are labelled.");
         }
         finally
         {
             _running=false;
             if(GodotObject.IsInstanceValid(Root)&&Root.IsInsideTree())
             {
+                RenderingServer.ViewportSetMeasureRenderTime(_viewport.GetViewportRid(),false);
                 foreach(var actor in _actors)actor.BodyHair.SetMoving(false);
                 SetHairVisible(true);ApplyPose(UpperBodyPose.Neutral,true);
             }
@@ -159,7 +165,7 @@ public sealed class UpperBodyCrowdPreview
     {
         SetHairVisible(hair);ApplyPose(UpperBodyPose.Neutral,hair);
         foreach(var actor in _actors)actor.BodyHair.SetMoving(flowing);
-        double frames=0,calls=0,primitives=0,submit=0;
+        double frames=0,calls=0,primitives=0,submit=0,cpu=0,gpu=0;
         const int warmup=4,samples=12;
         for(var i=0;i<warmup+samples;i++)
         {
@@ -185,8 +191,10 @@ public sealed class UpperBodyCrowdPreview
             frames+=timer.Elapsed.TotalMilliseconds;
             calls+=_viewport.GetRenderInfo(Viewport.RenderInfoType.Visible,Viewport.RenderInfo.DrawCallsInFrame);
             primitives+=_viewport.GetRenderInfo(Viewport.RenderInfoType.Visible,Viewport.RenderInfo.PrimitivesInFrame);
+            cpu+=RenderingServer.ViewportGetMeasuredRenderTimeCpu(_viewport.GetViewportRid());
+            gpu+=RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport.GetViewportRid());
         }
-        return new(frames/samples,calls/samples,primitives/samples,submit/samples);
+        return new(frames/samples,calls/samples,primitives/samples,submit/samples,cpu/samples,gpu/samples);
     }
 
     private void CheckVisible()
