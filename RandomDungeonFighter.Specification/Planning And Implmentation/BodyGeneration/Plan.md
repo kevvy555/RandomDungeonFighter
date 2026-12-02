@@ -87,3 +87,39 @@ B21 checkpoint: actual upper-body crowd harness 1/10/50/100/200 seeded upper bod
 
 ## Upper-body validation gate
 Implementation checkpoint fe92f3c57bb70a1c41b7e06662f81635194a94b6; all B01–B21 implementation paths staged, B22 automated verification requested. Manifest lists all 22 stories. Added independent native software-rendered 50-actor upper-body run, retaining prior managed/native/head-hair/startup/export gates, logs uploaded; one-actor smoke remains in body generation parity scene. This commit intentionally triggers CI after the code batch. No reported pass until actual results. Manual visual quality, realistic imported head fit (requires supplied asset), full surface collision, GPU hardware performance remain limitations; CPU correction/motion costs are measured rather than hidden. No gameplay or persistence edits, no merge or issue closures.
+
+
+## Lower-body POC approved 2026-12-02
+
+D01–D13 approved 2026-12-02: same branch and parent; independent connected meshes; game anatomy mapping; five toes each, rigid with no nails; articulated hips, knees and ankles; existing skeleton and morph engine; Pelvis/Legs/Feet tabs; regional hair; symmetrical/asymmetrical controls; isolated POC only; implementation before validation; measure before optimisation.
+
+- [ ] #157 L01 Inspect lower-body integration contracts
+- [ ] #158 L02 Extend modular body geometry contracts
+- [ ] #159 L03 Generate pelvis and waist connection
+- [ ] #160 L04 Generate hip and buttock profiles
+- [ ] #161 L05 Generate upper-leg meshes
+- [ ] #162 L06 Generate knee geometry and deformation
+- [ ] #163 L07 Generate lower-leg meshes
+- [ ] #164 L08 Generate ankle geometry and deformation
+- [ ] #165 L09 Generate feet, heels and arches
+- [ ] #166 L10 Generate individual toes
+- [ ] #167 L11 Extend shared skeleton
+- [ ] #168 L12 Implement lower-body skin weights and correctives
+- [ ] #169 L13 Implement pelvis and hip morphs
+- [ ] #170 L14 Implement leg morphs
+- [ ] #171 L15 Implement foot and toe morphs
+- [ ] #172 L16 Implement symmetrical and independent lower-body editing
+- [ ] #173 L17 Extend regional body hair
+- [ ] #174 L18 Implement Pelvis UI tab
+- [ ] #175 L19 Implement Legs UI tab
+- [ ] #176 L20 Implement Feet UI tab
+- [ ] #177 L21 Extend poses and animation demonstrations
+- [ ] #178 L22 Extend diagnostics and crowd benchmarks
+- [ ] #179 L23 Author complete lower-body regression coverage
+- [ ] #180 L24 Validate complete lower-body POC
+
+Inspection at upper-body baseline 74787515ccf215ee81739ecf55e3f8f6528def0e. The current human species definition has two UpperLeg (0.38–0.48 m length, ball socket -1.57 to 2 rad), two LowerLeg (0.36–0.44 m length, hinge -2.4 to 0.1 rad), two Foot (0.22–0.28 m depth, ball socket -0.7 to 0.7 rad) and ten Toe slots. Pelvis and buttocks are visual subdivisions of Torso, not new gameplay parts. Toe articulation exists in the domain definition but the approved POC deliberately uses rigid toes, as with fingers. Map thigh/shin/foot/toe to existing roles; keep all definitions, combat, collision, saves and game runtime unchanged. Use human-scale dimensions as initial reference, not hard gameplay restrictions.
+
+The existing engine-independent Core BodyGeneration namespace owns pure MorphMesh, BodyBoundaryLoft, TorsoMorphModel, SkinnedBodySection, BodySeam, BodySkinWeight and rest/pose matrices; Godot GraphicsEngine owns native Skeleton3D and upload/preview, UI owns transient controls, Game owns route composition. Preserve existing enum ordinals and extend parent-before-child rig. Reuse exact shared boundary positions, skin weights and normals, not overlapping primitives. Torso currently has a closed lower cap; expose an opt-in 64-sample waist loop, preserve default capped topology and original neck/shoulder indices. Pelvis should consume the morphed waist samples, then expose two actual hip sockets. Reconcile existing TorsoMorph.PelvisWidth with new pelvis controls; do not duplicate seam authority. Hair reference topology must stay stable across all morphs; extend BodyHairRegion and map reference triangle sections, reuse global follicle budget, pose attachment and one batched body ribbon upload. Existing UpperBodyNativeRig loops dynamically through sections/bones but correctives and poses currently handle arms only. Extend native pose/corrective invalidation, camera framing (currently targets y=.35), crowd bounds/grid, and review hard-coded 16-bone/8-section and tab/region assertions. Retain head-only and upper-body regression coverage. Benchmark 1/10/25/50/100/200, separate hairless/static/posed/motion and record unavailable GPU metrics explicitly. No architectural blocker identified for starting the approved phase; further topology, skinning and visual checks remain required.
+
+L02 initial checkpoint: 50040998984439ddfdd67b82b56277de0a02c95d added TorsoMesh.Waist and opt-in open-waist generation. b9f1fd83a7cb6ce75203f69d4ed63e001771f92a and a13323660377784912d3070e5b4ca15daeee1e31 authored regression cases for boundary manifold, unchanged capped surface and indices, and morph-aware waist samples. Existing default creation and model contracts remain unchanged. No production caller opts into the open waist yet; section/bone additions and actual pelvis stitching are outstanding. Reviewed changed code for ownership, reuse, scope, size, topology and failure paths; no new dependencies or oversized methods. Compilation and test execution intentionally deferred until all approved implementation stories are staged, as with prior phase. No CI pass or visual acceptance claimed.
