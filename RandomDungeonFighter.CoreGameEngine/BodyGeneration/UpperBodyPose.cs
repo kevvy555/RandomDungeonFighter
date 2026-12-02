@@ -28,6 +28,8 @@ public enum UpperBodyPosePreset { Neutral,TPose,Flex,Reach }
 public sealed record UpperBodyPose(float SpineBend,float SpineTwist,float NeckTurn,float NeckTilt,
     ArmPoseParameters Left,ArmPoseParameters Right)
 {
+    public LegPoseParameters LeftLeg {get;init;}
+    public LegPoseParameters RightLeg {get;init;}
     public static UpperBodyPose Neutral=>new(0,0,0,0,default,default);
 
     public static UpperBodyPose Preset(UpperBodyPosePreset preset)=>preset switch
@@ -59,6 +61,11 @@ public sealed record UpperBodyPose(float SpineBend,float SpineTwist,float NeckTu
             BodyBoneId.LeftForearmTwist,BodyBoneId.LeftHand);
         AddArm(Right,-1,BodyBoneId.RightClavicle,BodyBoneId.RightUpperArm,BodyBoneId.RightForearm,
             BodyBoneId.RightForearmTwist,BodyBoneId.RightHand);
+        if(skeleton.Bones.Count>(int)BodyBoneId.Pelvis)
+        {
+            LowerBodyPoses.AddRotations(result,LeftLeg,1,BodyBoneId.LeftFemur,BodyBoneId.LeftTibia,BodyBoneId.LeftFoot);
+            LowerBodyPoses.AddRotations(result,RightLeg,-1,BodyBoneId.RightFemur,BodyBoneId.RightTibia,BodyBoneId.RightFoot);
+        }
         return result;
 
         void AddArm(ArmPoseParameters pose,int side,BodyBoneId clavicle,BodyBoneId upper,
