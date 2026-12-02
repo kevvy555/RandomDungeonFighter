@@ -31,6 +31,9 @@ public static class LegMeshGenerator
         var kr=.043f*LowerBodyMorphRange.Scale(p.KneeSize,.30f);
         var ar=.028f*LowerBodyMorphRange.Scale(p.AnkleThickness,.28f);
         var joint=Ring(knee,kr,kr*.92f);
+        // Local patella contour on the shared knee loop, not a separate joint.
+        for(var j=0;j<joint.Length;j++)
+            joint[j].Z+=.007f*MathF.Pow(Math.Clamp((joint[j].Z-knee.Z)/kr,0,1),4)*LowerBodyMorphRange.Scale(p.KneeSize,.30f);
         var end=Ring(ankle,ar,ar*.88f);
         var upper=new List<Vector3[]>{socket};
         var startRadius=socket.Max(v=>MathF.Abs(v.X-hip.X));
@@ -45,7 +48,7 @@ public static class LegMeshGenerator
             {
                 var front=Math.Clamp((row[j].Z-center.Z)/radius,0,1);
                 row[j].Z+=.016f*front*bulge*LowerBodyMorphRange.Scale(p.ThighMuscularity,.7f);
-                row[j].Z+=.008f*front*MathF.Exp(-MathF.Pow((t-.94f)/.08f,2))*t*(1-t);
+                row[j].Z+=.007f*MathF.Pow(front,4)*MathF.Exp(-MathF.Pow((1-t)/.12f,2))*LowerBodyMorphRange.Scale(p.KneeSize,.30f);
                 row[j]=Vector3.Lerp(socket[j]+(center-hip),row[j],Math.Clamp(t*5,0,1));
             }
             upper.Add(row);
@@ -64,6 +67,7 @@ public static class LegMeshGenerator
                 var front=Math.Clamp((row[j].Z-center.Z)/radius,-1,1);
                 row[j].Z+=front*bulge*(front<0?.020f*LowerBodyMorphRange.Scale(p.CalfMuscularity,.7f):
                     .009f*LowerBodyMorphRange.Scale(p.ShinDefinition,.8f));
+                row[j].Z+=.007f*MathF.Pow(Math.Max(0,front),4)*MathF.Exp(-MathF.Pow(t/.12f,2))*LowerBodyMorphRange.Scale(p.KneeSize,.30f);
             }
             lower.Add(row);
         }
