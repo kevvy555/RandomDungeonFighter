@@ -6,7 +6,7 @@ using System.Diagnostics;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.BodyGeneration;
 
-/// <summary>Actual upper-body crowd rendering harness. Identical seeded actors,
+/// <summary>Actual full-body crowd rendering harness. Identical seeded actors,
 /// fixed camera, static/posed and hair off/on; no campaign objects or saves.</summary>
 public sealed class UpperBodyCrowdPreview
 {
@@ -40,28 +40,30 @@ public sealed class UpperBodyCrowdPreview
         _actors.Clear();
     }
 
-    public string Prepare(int count,int seed,HairDetail detail)
+    public string Prepare(int count,int seed,HairDetail detail,bool fullBody=true)
     {
-        if(count is not(1 or 10 or 50 or 100 or 200))throw new ArgumentOutOfRangeException(nameof(count));
+        if(count is not(1 or 10 or 25 or 50 or 100 or 200))throw new ArgumentOutOfRangeException(nameof(count));
         Clear();
         var timer=Stopwatch.StartNew();
+        var allocated=GC.GetTotalAllocatedBytes(false);
         var model=new UpperBodyModel();
-        var reference=new BodyHairSurface(model.Generate(UpperBodyParameters.Neutral));
+        var reference=new BodyHairSurface(model.Generate(UpperBodyParameters.Neutral with {Lower=fullBody?LowerBodyParameters.Neutral:null}));
         var headModel=new HeadMorphModel(OvalHeadGenerator.Create(),HeadLandmarks.Default);
         var sampler=new HairFollicles(headModel.Source);
         var columns=(int)Math.Ceiling(Math.Sqrt(count*1.5));
         var rows=(int)Math.Ceiling(count/(double)columns);
         int bodyTriangles=0,hairTriangles=0;
+        var rowSpacing=fullBody?2.85f:1.65f;
         try
         {
             for(var i=0;i<count;i++)
             {
                 var id=unchecked(seed+i);
-                var geometry=model.Generate(UpperBodyMorphPresets.FromSeed(id));
+                var geometry=model.Generate(UpperBodyMorphPresets.FromSeed(id) with {Lower=fullBody?LowerBodyMorphPresets.FromSeed(id):null});
                 var hp=HeadParameters.FromSeed(id);
                 var fit=ProceduralHeadAttachment.Create(headModel,hp,geometry);
                 var actor=new Node3D{Position=new Vector3((i%columns-(columns-1)*.5f)*2.15f,
-                    ((rows-1)*.5f-i/columns)*1.65f-.35f,0)};
+                    ((rows-1)*.5f-i/columns)*rowSpacing+(fullBody?.15f:-.35f),0)};
                 _crowd.AddChild(actor);
                 var rig=new UpperBodyNativeRig(_skin);actor.AddChild(rig.Root);rig.Rebuild(geometry);
                 foreach(var mesh in rig.Instances.Values)mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
@@ -86,10 +88,10 @@ public sealed class UpperBodyCrowdPreview
         }
         catch{Clear();throw;}
         var aspect=Math.Clamp(_viewport.Size.X/(float)Math.Max(1,_viewport.Size.Y),.5f,1.25f);
-        var extent=Math.Max(rows*1.65f,columns*2.15f/aspect);
+        var extent=Math.Max(rows*rowSpacing,columns*2.15f/aspect);
         _camera.Position=new Vector3(0,0,Math.Max(3,extent*.5f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f))+1.5f));
-        return $"{count} seeded upper bodies | {bodyTriangles:N0} skin triangles | {hairTriangles:N0} hair triangles\n"+
-            $"Preparation + upload: {timer.Elapsed.TotalMilliseconds:F1} ms. Full-fur test settings.";
+        return $"{count} seeded {(fullBody?"full bodies":"upper bodies")} | {bodyTriangles:N0} skin triangles | {hairTriangles:N0} hair triangles\n"+
+            $"Preparation + upload: {timer.Elapsed.TotalMilliseconds:F1} ms | {(GC.GetTotalAllocatedBytes(false)-allocated)/1048576.0:F2} MiB managed allocations. Full-fur test settings.";
     }
 
     private static void PlaceHead(Actor actor,UpperBodyPose pose)
@@ -126,7 +128,7 @@ public sealed class UpperBodyCrowdPreview
     public async Task<string> Compare()
     {
         if(_running)throw new InvalidOperationException("Benchmark already running.");
-        if(_actors.Count==0)throw new InvalidOperationException("Prepare upper-body crowd first.");
+        if(_actors.Count==0)throw new InvalidOperationException("Prepare body crowd first.");
         CheckVisible();_running=true;
         try
         {
@@ -134,26 +136,29 @@ public sealed class UpperBodyCrowdPreview
             var staticFur=await Measure(true,false);
             var posedBare=await Measure(false,true);
             var posedFur=await Measure(true,true);
+            var flowingFur=await Measure(true,false,true);
             if(staticBare.Calls<=0||staticBare.Primitives<=0||staticFur.Primitives<=staticBare.Primitives||
                 posedBare.Calls<=0||posedBare.Primitives<=0||posedFur.Primitives<=posedBare.Primitives)
                 throw new InvalidOperationException("Expected visible upper-body/hair geometry was not rendered.");
             return string.Join("\n",staticBare.Report("Static hairless"),staticFur.Report("Static fur"),
-                posedBare.Report("Posed hairless"),posedFur.Report("Posed fur"),
-                "Frame wall time includes pacing/rendering; CPU submit includes corrective mesh updates and posed hair upload. No per-guide wind simulation. Not isolated GPU timing.");
+                posedBare.Report("Posed hairless"),posedFur.Report("Posed fur"),flowingFur.Report("Static pose, flowing body fur"),
+                "Frame wall time includes pacing/rendering; CPU submit includes corrective mesh updates and posed hair upload. Flowing phase includes capped body guide motion; head hair stays static. Not isolated GPU timing.");
         }
         finally
         {
             _running=false;
             if(GodotObject.IsInstanceValid(Root)&&Root.IsInsideTree())
             {
+                foreach(var actor in _actors)actor.BodyHair.SetMoving(false);
                 SetHairVisible(true);ApplyPose(UpperBodyPose.Neutral,true);
             }
         }
     }
 
-    private async Task<Metric> Measure(bool hair,bool moving)
+    private async Task<Metric> Measure(bool hair,bool moving,bool flowing=false)
     {
         SetHairVisible(hair);ApplyPose(UpperBodyPose.Neutral,hair);
+        foreach(var actor in _actors)actor.BodyHair.SetMoving(flowing);
         double frames=0,calls=0,primitives=0,submit=0;
         const int warmup=4,samples=12;
         for(var i=0;i<warmup+samples;i++)
@@ -164,8 +169,14 @@ public sealed class UpperBodyCrowdPreview
                 var wave=.5f+.5f*MathF.Sin(i*.55f);
                 var arm=new ArmPoseParameters(ShoulderLift:30+wave*35,ElbowBend:25+wave*90,
                     ForearmTwist:wave*30);
-                var pose=UpperBodyPose.Neutral with {Left=arm,Right=arm,SpineTwist=(wave-.5f)*20};
+                var pose=LowerBodyPoses.Sample(LowerBodyMotion.Walking,i*.08f) with {Left=arm,Right=arm,SpineTwist=(wave-.5f)*20};
                 var work=Stopwatch.StartNew();ApplyPose(pose,hair);
+                if(i>=warmup)submit+=work.Elapsed.TotalMilliseconds;
+            }
+            if(flowing)
+            {
+                var work=Stopwatch.StartNew();
+                foreach(var actor in _actors)actor.BodyHair.Tick();
                 if(i>=warmup)submit+=work.Elapsed.TotalMilliseconds;
             }
             await Root.ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
