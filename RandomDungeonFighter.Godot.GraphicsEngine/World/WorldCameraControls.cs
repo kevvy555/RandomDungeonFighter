@@ -12,7 +12,47 @@ public sealed class WorldCameraControls
     public bool FirstPerson {get;private set;}
     public float LookPitch {get;private set;}
     public const float MouseSensitivity=.003f;
-    public void TogglePerspective()=>FirstPerson=!FirstPerson;
+    public bool Cinematic {get;private set;}
+    private float _orbitYaw;
+    private float _orbitElevation=.3f;
+    public float OrbitDistance {get;private set;}=1.5f;
+    public void TogglePerspective()
+    {
+        Cinematic=false;
+        FirstPerson=!FirstPerson;
+    }
+
+    public void ToggleCinematic()
+    {
+        if(FirstPerson)return;
+        Cinematic=!Cinematic;
+        if(Cinematic)
+        {
+            _orbitYaw=0;
+            _orbitElevation=.3f;
+            OrbitDistance=1.5f;
+        }
+    }
+
+    public void OrbitMouse(float horizontalPixels,float verticalPixels)
+    {
+        if(!float.IsFinite(horizontalPixels)||!float.IsFinite(verticalPixels))
+            throw new ArgumentOutOfRangeException(nameof(horizontalPixels));
+        if(!Cinematic)return;
+        _orbitYaw=MathF.IEEERemainder(_orbitYaw-horizontalPixels*MouseSensitivity,MathF.Tau);
+        _orbitElevation=Math.Clamp(_orbitElevation+verticalPixels*MouseSensitivity,0,1.4f);
+    }
+
+    public WorldCameraPose Orbit(WorldCameraPose actor,float unitsPerTile)
+    {
+        if(!float.IsFinite(unitsPerTile)||unitsPerTile<=0)
+            throw new ArgumentOutOfRangeException(nameof(unitsPerTile));
+        var up=actor.Up.Normalized();
+        var forward=(actor.Target-actor.Position).Normalized();
+        var behind=(-forward).Rotated(up,_orbitYaw);
+        var offset=(behind*MathF.Cos(_orbitElevation)+up*MathF.Sin(_orbitElevation))*OrbitDistance*unitsPerTile;
+        return new(actor.Position+offset,actor.Position,up);
+    }
 
     public void LookVertical(float pixels)
     {
@@ -33,6 +73,11 @@ public sealed class WorldCameraControls
     public void ZoomStep(int direction)
     {
         if(direction is not (1 or -1))throw new ArgumentOutOfRangeException(nameof(direction));
+        if(Cinematic)
+        {
+            OrbitDistance=Math.Clamp(OrbitDistance*(direction==1?.8f:1.25f),.22f,8f);
+            return;
+        }
         FieldOfView=Math.Clamp(FieldOfView-direction*5,30,100);
     }
 
@@ -45,6 +90,7 @@ public sealed class WorldCameraControls
         _yaw=MathF.IEEERemainder(state.Yaw,MathF.Tau);
         _pitch=Math.Clamp(state.Pitch,-1.2f,1.2f);
         FieldOfView=Math.Clamp(state.FieldOfView,30,100);
+        Cinematic=false;
         FirstPerson=state.FirstPerson;LookPitch=Math.Clamp(state.LookPitch,-1.25f,1.25f);
     }
 

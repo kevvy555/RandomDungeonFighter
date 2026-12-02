@@ -161,8 +161,11 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _blood.Refresh(activeState,player.Position,mapper,_queries,RenderState.Blood,RenderState.ShowFloor,upperLayer);
         _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<RandomDungeonFighter.CoreGameEngine.Networking.PlayerState>());
         var snapshot=character is null?null:_resolvePose?.Invoke(character.Id);
-        var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest,firstPerson,CameraControls.LookPitch,snapshot));
-        _camera.Fov = CameraControls.FieldOfView;
+        var cinematic=CameraControls.Cinematic&&!firstPerson&&(_underground||_surface);
+        var pose = cinematic
+            ?CameraControls.Orbit(WorldCameraPose.ActorFrame(player,mapper,nearest),mapper.UnitsPerTile)
+            :CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest,firstPerson,CameraControls.LookPitch,snapshot));
+        _camera.Fov = cinematic?75:CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
         _firstPerson.Refresh(character,firstPerson,mapper.UnitsPerTile,
             firstPerson?WorldCameraPose.ActorFrame(player,mapper,nearest):null,snapshot);

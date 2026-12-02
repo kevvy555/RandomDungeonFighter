@@ -157,7 +157,7 @@ public partial class GameRoot : Node
     {
         var controller=ActiveGroundController();
         var desired=_mouseLookRequested&&controller is not null&&_physicalPresentation is { } presentation&&
-            DungeonMouseLook.SupportsMouseLook(controller.GetPhysicalPlayerView().Context,presentation.CameraControls.FirstPerson)&&
+            (presentation.CameraControls.Cinematic||DungeonMouseLook.SupportsMouseLook(controller.GetPhysicalPlayerView().Context,presentation.CameraControls.FirstPerson))&&
             !WorldInputBlocked&&_worldDiagnostics?.Root.Visible!=true;
         if(desired==MouseCaptured)return;
         if(desired)
@@ -195,6 +195,14 @@ public partial class GameRoot : Node
                 RefreshMouseCapture();
                 return true;
             }
+            if(physical==Key.M&&!presentation.CameraControls.FirstPerson&&_worldDiagnostics?.Root.Visible!=true)
+            {
+                presentation.CameraControls.ToggleCinematic();
+                ResetInput();
+                if(presentation.CameraControls.Cinematic)_mouseLookRequested=true;
+                RefreshMouseCapture();
+                return true;
+            }
             if(physical==Key.C)
             {
                 presentation.CameraControls.TogglePerspective();
@@ -203,8 +211,23 @@ public partial class GameRoot : Node
             }
         }
         var context=controller.GetPhysicalPlayerView().Context;
-        if(!MouseCaptured||_worldDiagnostics?.Root.Visible==true||
-            !DungeonMouseLook.SupportsMouseLook(context,presentation.CameraControls.FirstPerson))return false;
+        if(!MouseCaptured||_worldDiagnostics?.Root.Visible==true)return false;
+        if(presentation.CameraControls.Cinematic)
+        {
+            if(inputEvent is InputEventMouseMotion orbit)
+            {
+                presentation.CameraControls.OrbitMouse(orbit.Relative.X,orbit.Relative.Y);
+                return true;
+            }
+            if(inputEvent is InputEventMouseButton inspectMouse)
+            {
+                if(inspectMouse.Pressed&&(inspectMouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown))
+                    presentation.CameraControls.ZoomStep(inspectMouse.ButtonIndex==MouseButton.WheelUp?1:-1);
+                return true;
+            }
+            return false;
+        }
+        if(!DungeonMouseLook.SupportsMouseLook(context,presentation.CameraControls.FirstPerson))return false;
         if(inputEvent is InputEventMouseMotion motion)
         {
             controller.FacingAngle=DungeonMouseLook.Turn(controller.FacingAngle,motion.Relative.X,context);
@@ -788,6 +811,7 @@ public partial class GameRoot : Node
             GetViewport().SetInputAsHandled();
             return;
         }
+        if(_physicalPresentation?.CameraControls.Cinematic==true&&inputEvent is InputEventMouseButton)return;
         if(_mountedScreen==GameFlowScreen.ArenaFight&&_arena is {Fight.Outcome:null} arena&&
             inputEvent is InputEventMouseButton{Pressed:true} arenaMouse)
         {
@@ -1008,7 +1032,7 @@ public partial class GameRoot : Node
     {
         if(WorldInputBlocked||_physicalPresentation is null||!controller.IsPlaying)return;
         var view=controller.GetPhysicalPlayerView();
-        if(_attackHeld&&view.Context is PhysicalMovementContext.Underground or PhysicalMovementContext.Surface)
+        if(!_physicalPresentation.CameraControls.Cinematic&&_attackHeld&&view.Context is (PhysicalMovementContext.Underground or PhysicalMovementContext.Surface))
             frame.RequestPlayerAttack(_physicalPresentation.AimDirection(GetViewport().GetMousePosition(),MouseCaptured?controller.FacingAngle:null));
         if(DungeonInput.WasPressed(InputAction.DungeonHeadNod))frame.RequestPlayerNod();
         if(DungeonInput.WasPressed(InputAction.LegKickLeft))frame.RequestPlayerKick(0);
