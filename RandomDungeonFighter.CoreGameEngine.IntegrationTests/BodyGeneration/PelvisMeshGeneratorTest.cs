@@ -45,4 +45,22 @@ public sealed class PelvisMeshGeneratorTest
         Assert.That(b.RightPivot.X,Is.LessThan(a.RightPivot.X));
         Assert.Throws<ArgumentException>(()=>PelvisMeshGenerator.Create(TorsoMeshGenerator.Create(),PelvisMorphParameters.Neutral));
     }
+
+    [Test]
+    public void EveryPelvisMorphChangesGeometryWithoutChangingTopology()
+    {
+        var torso=TorsoMeshGenerator.Create(true);
+        var p=PelvisMorphParameters.Neutral;
+        Func<float,PelvisMorphParameters>[] sliders=[
+            v=>p with {Width=v},v=>p with {Depth=v},v=>p with {HipWidth=v},
+            v=>p with {ButtockSize=v},v=>p with {ButtockDefinition=v},v=>p with {WaistTaper=v},v=>p with {LegSpacing=v}];
+        foreach(var slider in sliders)
+        {
+            var a=PelvisMeshGenerator.Create(torso,slider(0));var b=PelvisMeshGenerator.Create(torso,slider(1));
+            Assert.That(a.Mesh.Indices,Is.EqualTo(b.Mesh.Indices));
+            Assert.That(a.Mesh.Vertices.Zip(b.Mesh.Vertices).Max(v=>Vector3.Distance(v.First,v.Second)),Is.GreaterThan(.0001f));
+            Assert.That(a.LeftHip.Select(i=>a.Mesh.Vertices[i].X).Min(),Is.GreaterThan(a.RightHip.Select(i=>a.Mesh.Vertices[i].X).Max()));
+            Assert.That(b.LeftHip.Select(i=>b.Mesh.Vertices[i].X).Min(),Is.GreaterThan(b.RightHip.Select(i=>b.Mesh.Vertices[i].X).Max()));
+        }
+    }
 }
