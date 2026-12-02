@@ -2,12 +2,13 @@ using System.Numerics;
 
 namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 
-public enum BodySectionId { Torso,Neck,LeftUpperArm,LeftForearm,LeftHand,RightUpperArm,RightForearm,RightHand }
+public enum BodySectionId { Torso,Neck,LeftUpperArm,LeftForearm,LeftHand,RightUpperArm,RightForearm,RightHand, Pelvis,LeftThigh,LeftShin,LeftFoot,RightThigh,RightShin,RightFoot }
 
 public sealed record UpperBodyParameters(IReadOnlyDictionary<TorsoMorph,float> Torso,
     NeckMorphParameters Neck,ArmMorphParameters LeftArm,ArmMorphParameters RightArm,
     HandMorphParameters LeftHand,HandMorphParameters RightHand)
 {
+    public LowerBodyParameters? Lower {get;init;}
     public static UpperBodyParameters Neutral=>new(new Dictionary<TorsoMorph,float>(),NeckMorphParameters.Neutral,
         ArmMorphParameters.Neutral,ArmMorphParameters.Neutral,HandMorphParameters.Neutral,HandMorphParameters.Neutral);
 }
@@ -30,15 +31,17 @@ public sealed record UpperBodyGeometry(UpperBodySkeleton Skeleton,IReadOnlyList<
 public sealed class UpperBodyModel
 {
     private readonly TorsoMorphModel _torso=new();
+    private readonly TorsoMorphModel _openTorso=new(TorsoMeshGenerator.Create(true));
 
     public UpperBodyGeometry Generate(UpperBodyParameters p)
     {
         ArgumentNullException.ThrowIfNull(p);
-        var torso=_torso.Generate(p.Torso);
+        var torso=(p.Lower is null?_torso:_openTorso).Generate(p.Torso);
         var neck=NeckMeshGenerator.Create(torso,p.Neck);
         var left=ArmMeshGenerator.Create(torso,1,p.LeftArm);
         var right=ArmMeshGenerator.Create(torso,-1,p.RightArm);
-        var skeleton=UpperBodySkeleton.Create(neck,left,right);
+        var lowerBody=p.Lower is null?null:LowerBodyParts.Create(torso,p.Lower);
+        var skeleton=UpperBodySkeleton.Create(neck,left,right,lowerBody?.Bones());
         var sections=new List<SkinnedBodySection>();
         var seams=new List<BodySeam>();
         var torsoWeights=UpperBodyWeights.Torso(torso,neck,left,right);
@@ -48,6 +51,7 @@ public sealed class UpperBodyModel
         seams.Add(new(BodySectionId.Torso,torso.Neck,BodySectionId.Neck,neck.Section.Start));
         AddArm(left,p.LeftHand,torso.LeftShoulder,BodySectionId.LeftUpperArm,BodySectionId.LeftForearm,BodySectionId.LeftHand);
         AddArm(right,p.RightHand,torso.RightShoulder,BodySectionId.RightUpperArm,BodySectionId.RightForearm,BodySectionId.RightHand);
+        lowerBody?.Append(torso,torsoWeights,sections,seams);
         var aligned=AlignNormals(sections,seams);
         return new UpperBodyGeometry(skeleton,Array.AsReadOnly(aligned),seams.AsReadOnly(),neck);
 
