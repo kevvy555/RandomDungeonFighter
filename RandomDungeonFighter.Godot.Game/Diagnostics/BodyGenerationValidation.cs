@@ -9,7 +9,7 @@ namespace RandomDungeonFighter.Godot.Game.Diagnostics;
 /// geometry round-trip and screen lifecycle; isolated from saved game state.</summary>
 public partial class BodyGenerationValidation : Node
 {
-    public override void _Ready()
+    public override async void _Ready()
     {
         string? path=null;
         try
@@ -46,6 +46,7 @@ public partial class BodyGenerationValidation : Node
                 throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");
             for(var i=0;i<tabs.GetTabCount();i++)tabs.CurrentTab=i;
             RemoveChild(screen);screen.Free();
+            await VerifyUpperBodyRig();
             var metric=model.Benchmark(200,42);
             GD.Print($"BODY_GENERATION_METRIC count=200 cpu_ms={metric.Milliseconds:F3} allocated_bytes={metric.Bytes} checksum={metric.Checksum:F5}");
             GD.Print("BODY_GENERATION_PASS");GetTree().Quit(0);
@@ -53,4 +54,38 @@ public partial class BodyGenerationValidation : Node
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}
         finally{if(path is not null&&System.IO.File.Exists(path))System.IO.File.Delete(path);}
     }
+    private async Task VerifyUpperBodyRig()
+    {
+        var geometry=new UpperBodyModel().Generate(UpperBodyParameters.Neutral);
+        var rig=new UpperBodyNativeRig(new StandardMaterial3D());
+        AddChild(rig.Root);
+        try
+        {
+            rig.Rebuild(geometry);
+            foreach(var preset in new[]{UpperBodyPosePreset.Neutral,UpperBodyPosePreset.Flex,UpperBodyPosePreset.Reach})
+            {
+                var pose=UpperBodyPose.Preset(preset);
+                rig.SetPose(pose);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                var expected=geometry.Skeleton.SkinMatrices(pose.Rotations(geometry.Skeleton));
+                foreach(var section in geometry.Sections)
+                {
+                    var baked=rig.Instances[section.Id].BakeMeshFromCurrentSkeletonPose()
+                        ??throw new InvalidOperationException("Native body skin bake failed.");
+                    var actual=baked.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    if(actual.Length!=section.Mesh.Vertices.Count)
+                        throw new InvalidOperationException("Native body skin count differs.");
+                    for(var i=0;i<actual.Length;i++)
+                    {
+                        var p=section.Weights[i].Position(section.Mesh.Vertices[i],expected);
+                        if(actual[i].DistanceTo(new Vector3(p.X,p.Y,p.Z))>.002f)
+                            throw new InvalidOperationException($"Native body skin parity failed: {section.Id} {i}.");
+                    }
+                }
+            }
+        }
+        finally{RemoveChild(rig.Root);rig.Root.Free();}
+    }
+
 }

@@ -63,6 +63,13 @@ internal static class UpperBodyWeights
             if(t<.75f)return BodySkinWeight.Blend(lower,twist,Smooth((t-.25f)/.50f));
             return BodySkinWeight.Blend(twist,wrist,Smooth((t-.75f)/.25f));
         }).ToArray();
+        for(var j=0;j<n;j++)
+        {
+            upperWeights[arm.Upper.Start[j]]=socket[j];
+            upperWeights[arm.Upper.End[j]]=elbow;
+            lowerWeights[arm.Forearm.Start[j]]=elbow;
+            lowerWeights[arm.Forearm.End[j]]=wrist;
+        }
         var handWeights=hand.Mesh.Vertices.Select(p=>
             BodySkinWeight.Blend(wrist,palm,Smooth(Vector3.Dot(p-arm.Wrist,arm.Axis)/.035f))).ToArray();
         foreach(var i in hand.Wrist)handWeights[i]=wrist;
