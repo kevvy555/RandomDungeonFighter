@@ -37,7 +37,15 @@ public partial class BodyGenerationValidation : Node
             var importedModel=new HeadMorphModel(imported,HeadLandmarks.Default,true);
             if(imported.TriangleCount!=model.Source.TriangleCount||importedModel.Blend(HeadParameters.Neutral).Zip(imported.Vertices).Any(v=>System.Numerics.Vector3.Distance(v.First,v.Second)>.00001f))
                 throw new InvalidOperationException("GLB geometry roundtrip failed.");
-            var screen=BodyGenerationRoute.Create(()=>{});AddChild(screen);RemoveChild(screen);screen.Free();
+            var screen=BodyGenerationRoute.Create(()=>{});AddChild(screen);
+            var tabs=screen.FindChild("BodyGenerationTabs",true,false) as TabContainer
+                ??throw new InvalidOperationException("Body Generation tabs missing.");
+            var expectedTabs=new[]{"General","Head","Hair","Diagnostics"};
+            if(tabs.GetTabCount()!=expectedTabs.Length||
+                expectedTabs.Where((name,i)=>tabs.GetTabTitle(i)!=name).Any())
+                throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");
+            for(var i=0;i<tabs.GetTabCount();i++)tabs.CurrentTab=i;
+            RemoveChild(screen);screen.Free();
             var metric=model.Benchmark(200,42);
             GD.Print($"BODY_GENERATION_METRIC count=200 cpu_ms={metric.Milliseconds:F3} allocated_bytes={metric.Bytes} checksum={metric.Checksum:F5}");
             GD.Print("BODY_GENERATION_PASS");GetTree().Quit(0);

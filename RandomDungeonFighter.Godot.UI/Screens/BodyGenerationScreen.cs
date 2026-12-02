@@ -35,16 +35,20 @@ public sealed class BodyGenerationScreen
         foreach(var side in new[]{"left","right","top","bottom"})margin.AddThemeConstantOverride("margin_"+side,16);
         var layout=GameControls.Stack(10);margin.AddChild(layout);
         var bar=new HBoxContainer();layout.AddChild(bar);
-        var title=GameControls.Text("Body Generation - Head POC",28);
+        var title=GameControls.Text("Body Generation POC",28);
         title.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;bar.AddChild(title);
         bar.AddChild(GameControls.ActionButton("Back to main menu",back));
         var columns=new HBoxContainer{SizeFlagsVertical=Control.SizeFlags.ExpandFill};layout.AddChild(columns);
         columns.AddChild(preview);
-        var controls=GameControls.Stack(6);
-        var scroll=GameControls.Scroll(controls);scroll.CustomMinimumSize=new Vector2(365,0);
-        scroll.HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled;
-        columns.AddChild(scroll);
-        controls.AddChild(_source);controls.AddChild(GameControls.Text("Drag left mouse to orbit | Wheel to zoom",14,GameTheme.Muted));
+        var tabs=new TabContainer{Name="BodyGenerationTabs",CustomMinimumSize=new Vector2(365,0),
+            SizeFlagsVertical=Control.SizeFlags.ExpandFill};
+        columns.AddChild(tabs);
+        var general=AddTab(tabs,"General");
+        var controls=AddTab(tabs,"Head");
+        var hair=hairControls is not null?AddTab(tabs,"Hair"):null;
+        var diagnostics=AddTab(tabs,"Diagnostics");
+        general.AddChild(GameControls.Text("Drag left mouse to orbit | Wheel to zoom",14,GameTheme.Muted));
+        controls.AddChild(_source);
         controls.AddChild(GameControls.Text("Morphology",19,GameTheme.Gold));
         _morph[0]=Slider(controls,"Head size",0,1,.5);
         _morph[1]=Slider(controls,"Nose size",0,1,.5);
@@ -52,16 +56,15 @@ public sealed class BodyGenerationScreen
         _morph[3]=Slider(controls,"Mouth size",0,1,.5);
         _morph[4]=Slider(controls,"Ear size",0,1,.5);
         _morph[5]=Slider(controls,"Chin size",0,1,.5);
-        foreach(var box in new[]{_native,_wire,_eyes})
-        {
-            controls.AddChild(box);box.Toggled+=_=>Refresh();
-        }
-        controls.AddChild(GameControls.Text("Seed",16));controls.AddChild(_seed);
-        controls.AddChild(GameControls.ActionButton("Generate from seed",()=>SetMorph(HeadParameters.FromSeed((int)_seed.Value))));
-        controls.AddChild(GameControls.ActionButton("Randomise",()=>{
+        general.AddChild(_wire);
+        controls.AddChild(_native);controls.AddChild(_eyes);
+        foreach(var box in new[]{_native,_wire,_eyes})box.Toggled+=_=>Refresh();
+        general.AddChild(GameControls.Text("Seed",16));general.AddChild(_seed);
+        general.AddChild(GameControls.ActionButton("Generate from seed",()=>SetMorph(HeadParameters.FromSeed((int)_seed.Value))));
+        general.AddChild(GameControls.ActionButton("Randomise",()=>{
             _seed.Value=Random.Shared.Next();SetMorph(HeadParameters.FromSeed((int)_seed.Value));}));
-        controls.AddChild(GameControls.ActionButton("Reset morphology",()=>SetMorph(HeadParameters.Neutral)));
-        if(hairControls is not null)controls.AddChild(hairControls);
+        controls.AddChild(GameControls.ActionButton("Reset head morphology",()=>SetMorph(HeadParameters.Neutral)));
+        if(hair is not null&&hairControls is not null)hair.AddChild(hairControls);
         controls.AddChild(GameControls.Text("Import and landmark calibration",19,GameTheme.Gold));
         controls.AddChild(GameControls.Text("GLB must face +Z after rotation. Static head; clay preview.",13,GameTheme.Muted));
         foreach(var angle in new[]{0,90,180,270})_yaw.AddItem($"Import yaw {angle} degrees",angle);
@@ -83,12 +86,24 @@ public sealed class BodyGenerationScreen
         _landmarks[7]=Slider(controls,"Ear height",-.55,.55,l.EarHeight);
         _landmarks[8]=Slider(controls,"Chin height",-.95,-.35,l.ChinHeight);
         controls.AddChild(GameControls.ActionButton("Reset landmarks",()=>{ResetLandmarks();Refresh();}));
-        controls.AddChild(_status);controls.AddChild(_metrics);
-        controls.AddChild(GameControls.ActionButton("Benchmark 200 heads",RunBenchmark));
-        controls.AddChild(_benchmarkText);
+        layout.AddChild(_status);
+        diagnostics.AddChild(_metrics);
+        diagnostics.AddChild(GameControls.ActionButton("Benchmark 200 heads",RunBenchmark));
+        diagnostics.AddChild(_benchmarkText);
         foreach(var label in new[]{_source,_status,_metrics,_benchmarkText})
             label.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        tabs.CurrentTab=1;
         Refresh();
+    }
+
+    private static VBoxContainer AddTab(TabContainer tabs,string name)
+    {
+        var content=GameControls.Stack(6);
+        var scroll=GameControls.Scroll(content);
+        scroll.Name=name;
+        scroll.HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled;
+        tabs.AddChild(scroll);
+        return content;
     }
 
     private HSlider Slider(VBoxContainer parent,string name,double min,double max,double initial)

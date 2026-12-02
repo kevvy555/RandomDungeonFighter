@@ -26,3 +26,33 @@ Six morphology sliders (including head scale). Three additional independently we
 
 ## S13-S22 Hair and fur POC (#114-#123)
 Deterministic triangle-area sampling, eleven independent growth masks, per-region density and length, common tint, curl, direction, thickness, stiffness, clumping and colour variation. Barycentric attachment recalculated from morphed mesh. Shared generated strand alpha-scissor texture, per-card vertex tint, one tapered ribbon per guide, one batched mesh per head, no shadows. Hard card/triangle limits 500/8000, 200/2400, 60/480, 15/60; sparse regions may produce fewer. Hairless has no geometry. Hair is a prototype with stylized thin ribbons, not a production groom; masks are approximate, no true eye openings or face/torso mesh collision. Guide position constraints and approximate ellipsoid exclusion; only first 20 guides of at most 5 closest crowd heads animate; mesh rebuilt/uploaded for moving heads, no production physics or distance auto-LOD. Crowd tool generates 1/10/50/100/200 unique lower-resolution heads (2,480 triangles each), fixed camera and same heads with hair toggled; records frame wall time, visible draws/primitives and CPU motion+upload, not isolated GPU timing. Local hardware measurement and visual acceptance required. Previous managed/native CI passed at 87f69ba. Native validation scene exercises actual generated hair mesh and 50-head baseline, retains all prior tests. No gameplay integration. All implementation staged before CI.
+
+## Upper-body POC phase (approved 2026-12-02)
+Existing feature #100, branch feature/body-generation-poc, draft PR #112, baseline 5f835ab82ffda181c6cb8e73ef2e3df3c6e730aa. Extend the stacked POC in place rather than branch from Development, which lacks the prerequisite head/hair work. User approved all proposed upper-body decisions except digit articulation: fingers and thumbs as visible anatomical geometry, adjustable proportions, rigidly follow the hand; no nails, no separately modelled knuckles, no finger-joint rigging or finger pose controls. Wrist motion remains. No legs, equipment, combat, saves or gameplay changes.
+
+- #135 B01 Code/anatomy review
+- #136 B02 Modular mesh definitions
+- #137 B03 Tabbed controls
+- #138 B04 Torso base mesh
+- #139 B05 Torso morph targets
+- #140 B06 Neck/head attachment
+- #141 B07 Upper arm/shoulder
+- #142 B08 Forearm/elbow/wrist
+- #143 B09 Hand/finger/thumb
+- #144 B10 Arm/hand morphs
+- #145 B11 Skeleton
+- #146 B12 Weights/deformation
+- #147 B13 Seams
+- #148 B14 Morph-adjusted skeleton
+- #149 B15 Body hair regions
+- #150 B16 Posed hair attachment
+- #151 B17 Pose controls
+- #152 B18 Independent limbs
+- #153 B19 Presets/seed
+- #154 B20 Diagnostics/overlays
+- #155 B21 Crowd benchmark
+- #156 B22 Validation
+
+Design: individual torso, neck, arms and hands with shared boundary positions, normals and weights; native skeleton and deterministic morph parameters; existing mesh/delta and hair systems remain canonical. Match game anatomical roles without adding a Thumb type or changing gameplay. BodyPartType.Finger represents digits; existing CreatureRigLayout uses parent attachments and side indices, anatomical profiles provide useful baseline contours but are shared with collision and must not be modified for this visual experiment. Native rendering remains in GraphicsEngine, pure data/algorithms in existing Core BodyGeneration namespace, transient controls in UI, composition in Game. Keep independently generated sections aligned in rest and posed states. No duplicated domain state.
+
+B03 partial checkpoint: reorganize working controls into General, Head, Hair and Diagnostics tabs without rebuilding the preview or changing callbacks; Torso, Arms, Hands and Pose tabs will be added with real controls, not placeholders. Existing head benchmark remains in Diagnostics and crowd controls remain in Hair. Native lifecycle validation extended to check working tabs and switch between them. No test execution yet; use [skip ci] on intermediate commits to honor the approved implementation-first gate. Final batch must restore normal validation on the exact final SHA. Existing parent PR and prior test gates unchanged.
