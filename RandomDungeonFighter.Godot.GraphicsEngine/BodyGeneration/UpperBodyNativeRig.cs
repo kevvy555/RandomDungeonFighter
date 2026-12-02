@@ -22,6 +22,7 @@ public sealed class UpperBodyNativeRig
     private bool _showSkeleton,_showWire;
     private UpperBodyPose _pose=UpperBodyPose.Neutral;
     private float _correctedLeft=-1,_correctedRight=-1;
+    private LegPoseParameters _correctedLeftLeg,_correctedRightLeg;
 
     public UpperBodyNativeRig(Material material)
     {
@@ -67,6 +68,7 @@ public sealed class UpperBodyNativeRig
         if(Skeleton is not null){Root.RemoveChild(Skeleton);Skeleton.Free();}
         Skeleton=next;Geometry=geometry;CurrentGeometry=geometry;_instances.Clear();
         _correctedLeft=_correctedRight=0;
+        _correctedLeftLeg=_correctedRightLeg=default;
         foreach(var pair in instances)_instances.Add(pair.Key,pair.Value);
         Root.AddChild(Skeleton);
         SetPose(_pose);
@@ -77,7 +79,8 @@ public sealed class UpperBodyNativeRig
         ArgumentNullException.ThrowIfNull(pose);
         if(Skeleton is null){_pose=pose;return;}
         var rotations=pose.Rotations(Geometry.Skeleton);
-        if(_correctedLeft!=pose.Left.ElbowBend||_correctedRight!=pose.Right.ElbowBend)
+        if(_correctedLeft!=pose.Left.ElbowBend||_correctedRight!=pose.Right.ElbowBend||
+            _correctedLeftLeg!=pose.LeftLeg||_correctedRightLeg!=pose.RightLeg)
         {
             var corrected=UpperBodyCorrectives.Apply(Geometry,pose);
             foreach(var section in corrected.Sections)
@@ -88,6 +91,7 @@ public sealed class UpperBodyNativeRig
             }
             CurrentGeometry=corrected;
             _correctedLeft=pose.Left.ElbowBend;_correctedRight=pose.Right.ElbowBend;
+            _correctedLeftLeg=pose.LeftLeg;_correctedRightLeg=pose.RightLeg;
         }
         foreach(var b in Geometry.Skeleton.Bones)
             Skeleton.SetBonePoseRotation((int)b.Id,G(rotations.GetValueOrDefault(b.Id,Q.Identity)));
