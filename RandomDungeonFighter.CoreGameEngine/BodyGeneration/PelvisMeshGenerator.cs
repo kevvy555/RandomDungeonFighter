@@ -75,7 +75,10 @@ public static class PelvisMeshGenerator
         {
             var socket=loop.Select(i=>vertices[i]).ToArray();
             var radius=Math.Min(spacing*.86f,width*.43f);
-            var end=BodyBoundaryLoft.Ellipse(socket,pivot,-Vector3.UnitY,-Vector3.UnitY,radius,depth*.80f);
+            // Keep the lateral radius bounded by leg spacing even when the
+            // original socket phase is diagonal and depth is extreme.
+            var end=BodyBoundaryLoft.Ellipse(socket,Vector3.Zero,-Vector3.UnitY,-Vector3.UnitY,1,1)
+                .Select(v=>pivot+new Vector3(v.X*radius,0,v.Z*depth*.80f)).ToArray();
             var joint=BodyBoundaryLoft.Build(new[]{socket,
                 socket.Zip(end,(a,b)=>Vector3.Lerp(a,b,.55f)).ToArray(),end});
             var offset=vertices.Count;
