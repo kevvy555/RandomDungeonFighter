@@ -31,12 +31,14 @@ public sealed class HairCrowdPreview
     }
     public void Clear()
     {
+        if(_running)throw new InvalidOperationException("Finish the current benchmark first.");
         foreach(var child in _crowd.GetChildren()){_crowd.RemoveChild(child);child.QueueFree();}
         _hair.Clear();
     }
     public string Prepare(int count,int seed,HairDetail detail,HairSettings template)
     {
         if(count is not(1 or 10 or 50 or 100 or 200))throw new ArgumentOutOfRangeException(nameof(count));
+        if(_running)throw new InvalidOperationException("Finish the current benchmark first.");
         Clear();
         var timer=System.Diagnostics.Stopwatch.StartNew();
         var model=new HeadMorphModel(OvalHeadGenerator.Create(32,40),HeadLandmarks.Default);
@@ -106,6 +108,8 @@ public sealed class HairCrowdPreview
                 if(i>=6)submit+=work.Elapsed.TotalMilliseconds;
             }
             await Root.ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            if(!GodotObject.IsInstanceValid(Root)||!Root.IsInsideTree()||!Root.IsVisibleInTree())
+                throw new InvalidOperationException("Crowd preview was closed.");
             if(i<6)continue;
             frames+=timer.Elapsed.TotalMilliseconds;
             draws+=_viewport.GetRenderInfo(Viewport.RenderInfoType.Visible,Viewport.RenderInfo.DrawCallsInFrame);

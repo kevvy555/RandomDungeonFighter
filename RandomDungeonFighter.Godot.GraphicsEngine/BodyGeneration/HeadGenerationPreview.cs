@@ -1,4 +1,5 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration.Hair;
 using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 using N=System.Numerics.Vector3;
 
@@ -18,6 +19,8 @@ public sealed class HeadGenerationPreview
     private readonly MeshInstance3D[] _pupils=new MeshInstance3D[2];
     private HeadMorphModel _model=new(OvalHeadGenerator.Create(),HeadLandmarks.Default);
     private ArrayMesh? _native;
+    private readonly HairPreviewLayer _hair;
+    private HeadParameters _lastParameters=HeadParameters.Neutral;
     private float _yaw,_pitch,_distance=4.4f;
     private readonly StandardMaterial3D _skin=new(){AlbedoColor=new Color(.65f,.69f,.73f),Roughness=.85f};
     public HeadGenerationPreview()
@@ -26,6 +29,8 @@ public sealed class HeadGenerationPreview
         Root.AddChild(viewport);
         var world=new Node3D();viewport.AddChild(world);world.AddChild(_camera);world.AddChild(_head);
         _head.AddChild(_surface);_surface.MaterialOverride=_skin;
+        _hair=new HairPreviewLayer(_head);
+        var motionTimer=new Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree())_hair.Tick();};
         _head.AddChild(_wire);_wire.MaterialOverride=new StandardMaterial3D{
             AlbedoColor=new Color(.12f,.24f,.32f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             NoDepthTest=false};
@@ -88,12 +93,20 @@ public sealed class HeadGenerationPreview
         }
         _wire.Visible=wire;
         if(wire)_wire.Mesh=HeadMeshAdapter.Wire(_model.Basis,_model.Blend(p));else _wire.Mesh=null;
+        _lastParameters=p;
+        var hairMetrics=_hair.Refresh(_model,p);
         var elapsed=timer.Elapsed.TotalMilliseconds;
         var parity=_model.Direct(p).Zip(_model.Blend(p)).Max(v=>N.Distance(v.First,v.Second));
         return $"{_model.Basis.Vertices.Count:N0} vertices | {_model.Basis.TriangleCount:N0} triangles\n"+
             $"Update {elapsed:F2} ms (CPU submission)\nCPU direct/target max delta {parity:E2}\n"+
-            (native?"Native independent blend shapes; normals interpolated.":"CPU deformation; normals recomputed.");
+            (native?"Native independent blend shapes; normals interpolated.":"CPU deformation; normals recomputed.")+"\n"+hairMetrics;
     }
+    public string ConfigureHair(HairSettings settings,HairDetail detail,bool moving)
+    {
+        _hair.Configure(settings,detail,moving);
+        return _hair.Refresh(_model,_lastParameters);
+    }
+
     public string Benchmark(int seed)
     {
         var (ms,bytes,checksum)=_model.Benchmark(200,seed);

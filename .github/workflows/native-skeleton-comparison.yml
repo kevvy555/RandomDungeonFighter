@@ -129,9 +129,17 @@ jobs:
           timeout 120s xvfb-run -a "$GODOT_EXE" --rendering-method gl_compatibility --audio-driver Dummy --path RandomDungeonFighter.Godot.Game res://Diagnostics/BodyGenerationValidation.tscn 2>&1 | tee "$RUNNER_TEMP/body-generation.log"
           grep -q BODY_GENERATION_PASS "$RUNNER_TEMP/body-generation.log"
           if grep -q 'ERROR:' "$RUNNER_TEMP/body-generation.log"; then exit 1; fi
+      - name: Validate hair rendering and 50-head crowd
+        run: |
+          set -o pipefail
+          timeout 120s xvfb-run -a "$GODOT_EXE" --rendering-method gl_compatibility --audio-driver Dummy --path RandomDungeonFighter.Godot.Game res://Diagnostics/HairGenerationValidation.tscn 2>&1 | tee "$RUNNER_TEMP/hair-generation.log"
+          grep -q HAIR_GENERATION_PASS "$RUNNER_TEMP/hair-generation.log"
+          if grep -q 'ERROR:' "$RUNNER_TEMP/hair-generation.log"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: body-generation-renderer-evidence
-          path: ${{ runner.temp }}/body-generation.log
+          path: |
+            ${{ runner.temp }}/body-generation.log
+            ${{ runner.temp }}/hair-generation.log
           if-no-files-found: ignore

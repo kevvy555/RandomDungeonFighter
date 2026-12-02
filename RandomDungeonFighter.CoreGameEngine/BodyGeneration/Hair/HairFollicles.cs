@@ -19,7 +19,7 @@ public readonly record struct HairRoot(int Triangle,Vector3 Barycentric,float Le
 }
 
 /// <summary>Reusable area CDF on reference topology. Deterministic rejection sampling
-/// preserves regional density; high detail is a prefix of the same candidate stream.</summary>
+/// preserves regional density; LOD thins the same candidate stream.</summary>
 public sealed class HairFollicles
 {
     private readonly MorphMesh _source;
@@ -47,7 +47,7 @@ public sealed class HairFollicles
         var (budget,_)=HairSettings.Budget(detail);
         var rng=new HairRandom(unchecked((uint)settings.Seed));
         var roots=new List<HairRoot>(budget);
-        // Fixed 500-candidate reference budget scaled to support sparse coverage.
+        // Fixed reference candidate stream scaled to support sparse coverage.
         // The acceptance count is proportional to covered area and density;
         // never refill until full, which would erase density differences.
         const int candidates=1400;

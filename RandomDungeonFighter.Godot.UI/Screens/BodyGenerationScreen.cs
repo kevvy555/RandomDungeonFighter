@@ -26,7 +26,7 @@ public sealed class BodyGenerationScreen
     private bool _editing;
 
     public BodyGenerationScreen(Control preview,Func<HeadParameters,HeadLandmarks,bool,bool,bool,string> update,
-        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back)
+        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back,Control? hairControls=null)
     {
         _update=update;_load=load;_resetSource=resetSource;_benchmark=benchmark;
         Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -61,6 +61,7 @@ public sealed class BodyGenerationScreen
         controls.AddChild(GameControls.ActionButton("Randomise",()=>{
             _seed.Value=Random.Shared.Next();SetMorph(HeadParameters.FromSeed((int)_seed.Value));}));
         controls.AddChild(GameControls.ActionButton("Reset morphology",()=>SetMorph(HeadParameters.Neutral)));
+        if(hairControls is not null)controls.AddChild(hairControls);
         controls.AddChild(GameControls.Text("Import and landmark calibration",19,GameTheme.Gold));
         controls.AddChild(GameControls.Text("GLB must face +Z after rotation. Static head; clay preview.",13,GameTheme.Muted));
         foreach(var angle in new[]{0,90,180,270})_yaw.AddItem($"Import yaw {angle} degrees",angle);

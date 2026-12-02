@@ -10,6 +10,13 @@ public static class BodyGenerationRoute
     public static Control Create(Action back)
     {
         var preview=new HeadGenerationPreview();
-        return new BodyGenerationScreen(preview.Root,preview.Refresh,preview.Load,preview.ResetSource,preview.Benchmark,back).Root;
+        var crowd=new HairCrowdPreview();
+        var views=new VBoxContainer{SizeFlagsHorizontal=Control.SizeFlags.ExpandFill,SizeFlagsVertical=Control.SizeFlags.ExpandFill};
+        views.AddChild(preview.Root);views.AddChild(crowd.Root);crowd.Root.Hide();
+        var hair=new HairGenerationControls(preview.ConfigureHair,(count,seed,detail,settings)=>{
+            var result=crowd.Prepare(count,seed,detail,settings);
+            preview.Root.Hide();crowd.Root.Show();return result;
+        },crowd.Compare,()=>{crowd.Clear();crowd.Root.Hide();preview.Root.Show();},crowd.SetHairVisible);
+        return new BodyGenerationScreen(views,preview.Refresh,preview.Load,preview.ResetSource,preview.Benchmark,back,hair.Root).Root;
     }
 }
