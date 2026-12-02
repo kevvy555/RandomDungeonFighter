@@ -44,8 +44,16 @@ public sealed class HairFollicles
     {
         landmarks.Validate();
         if(settings.Regions.All(g=>g.Density==0||g.Length==0))return [];
+        return GenerateSurface(settings.Seed,detail,(_,p)=>HairMasks.Sample(p,landmarks,settings),1);
+    }
+
+    public HairRoot[] GenerateSurface(int seed,HairDetail detail,
+        Func<int,Vector3,(float Density,float Length,HairRegion Region)> sampleSurface,float lengthScale)
+    {
+        ArgumentNullException.ThrowIfNull(sampleSurface);
+        if(!float.IsFinite(lengthScale)||lengthScale<=0)throw new ArgumentOutOfRangeException(nameof(lengthScale));
         var (budget,_)=HairSettings.Budget(detail);
-        var rng=new HairRandom(unchecked((uint)settings.Seed));
+        var rng=new HairRandom(unchecked((uint)seed));
         var roots=new List<HairRoot>(budget);
         // Fixed reference candidate stream scaled to support sparse coverage.
         // The acceptance count is proportional to covered area and density;
@@ -60,12 +68,13 @@ public sealed class HairFollicles
             var u=MathF.Sqrt(rng.Next());var v=rng.Next();
             var b=new Vector3(1-u,u*(1-v),u*v);
             var root=new HairRoot(t,b,0,HairRegion.FullHead,rng.Next()*MathF.Tau,rng.Next(),rng.Next());
-            var sample=HairMasks.Sample(root.Position(_source,_source.Vertices),landmarks,settings);
+            var sample=sampleSurface(t,root.Position(_source,_source.Vertices));
             var accept=rng.Next();
             // Uniform deterministic thinning by LOD, so narrow regions survive.
             var lod=rng.Next();
             if(accept>=sample.Density||lod>=budget/500f)continue;
-            var length=(.025f+sample.Length*1.20f)*(.78f+.44f*root.Width);
+            if(sample.Length<=0)continue;
+            var length=(.025f+sample.Length*1.20f)*(.78f+.44f*root.Width)*lengthScale;
             roots.Add(root with {Length=length,Region=sample.Region});
         }
         return roots.ToArray();

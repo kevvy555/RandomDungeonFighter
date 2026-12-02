@@ -36,10 +36,10 @@ public sealed class HairGuide
 
     // Fixed bounded dt, pinned root, distance constraints and conservative
     // ellipsoid exclusion. This is a preview approximation, not mesh collision.
-    public void Step(float dt,float stiffness,Vector3 acceleration,Vector3 radii)
+    public void Step(float dt,float stiffness,Vector3 acceleration,Vector3? radii)
     {
         if(!float.IsFinite(dt)||dt<0||dt>.05f||!MorphMesh.Finite(acceleration)||
-           !MorphMesh.Finite(radii)||radii.X<=0||radii.Y<=0||radii.Z<=0||
+           (radii is { } r&&(!MorphMesh.Finite(r)||r.X<=0||r.Y<=0||r.Z<=0))||
            !float.IsFinite(stiffness)||stiffness<0||stiffness>1)
             throw new ArgumentOutOfRangeException(nameof(dt));
         Points[0]=Rest[0];_previous[0]=Rest[0];
@@ -57,8 +57,11 @@ public sealed class HairGuide
                 var length=Vector3.Distance(Rest[i-1],Rest[i]);
                 var delta=Points[i]-Points[i-1];
                 Points[i]=Points[i-1]+Unit(delta,Unit(Rest[i]-Rest[i-1],Vector3.UnitY))*length;
-                var local=Points[i]/radii;
-                if(local.LengthSquared()<1)Points[i]=Unit(local,Vector3.UnitY)*radii;
+                if(radii is { } radius)
+                {
+                    var local=Points[i]/radius;
+                    if(local.LengthSquared()<1)Points[i]=Unit(local,Vector3.UnitY)*radius;
+                }
             }
         }
     }

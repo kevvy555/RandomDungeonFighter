@@ -13,12 +13,18 @@ public sealed class HairCards
     public IReadOnlyList<HairGuide> Guides {get;}
     public HairSettings Settings {get;}
     private readonly int _segments;
-    public HairCards(MorphMesh mesh,IReadOnlyList<Vector3> vertices,IEnumerable<HairRoot> roots,HairSettings settings,HairDetail detail)
+    private readonly float _widthScale;
+    private readonly bool _headCollision;
+    public HairCards(MorphMesh mesh,IReadOnlyList<Vector3> vertices,IEnumerable<HairRoot> roots,HairSettings settings,HairDetail detail,
+        float widthScale=1,IReadOnlyList<Vector3>? surfaceNormals=null,bool headCollision=true)
     {
+        if(!float.IsFinite(widthScale)||widthScale<=0)throw new ArgumentOutOfRangeException(nameof(widthScale));
+        _widthScale=widthScale;_headCollision=headCollision;
         Settings=settings;
         var budget=HairSettings.Budget(detail);
         _segments=budget.Segments;
-        var normals=mesh.Normals(vertices);
+        var normals=surfaceNormals??mesh.Normals(vertices);
+        if(normals.Count!=vertices.Count)throw new ArgumentException("Hair surface normals differ.");
         Guides=Array.AsReadOnly(roots.Take(budget.Cards).Select(root=>new HairGuide(root,root.Position(mesh,vertices),
             root.Normal(mesh,normals),settings,_segments)).ToArray());
     }
@@ -26,7 +32,7 @@ public sealed class HairCards
     public void Step(float dt,Vector3 acceleration,int limit=20)
     {
         if(limit<0)throw new ArgumentOutOfRangeException(nameof(limit));
-        foreach(var guide in Guides.Take(limit))guide.Step(dt,Settings.Stiffness,acceleration,new(.69f,.96f,.65f));
+        foreach(var guide in Guides.Take(limit))guide.Step(dt,Settings.Stiffness,acceleration,_headCollision?new Vector3(.69f,.96f,.65f):null);
     }
 
     public HairCardMesh Build()
@@ -38,7 +44,7 @@ public sealed class HairCards
         foreach(var guide in Guides)
         {
             var start=vi;
-            var width=(.025f+.075f*Settings.Thickness)*(.7f+guide.Root.Width*.6f);
+            var width=(.025f+.075f*Settings.Thickness)*(.7f+guide.Root.Width*.6f)*_widthScale;
             if(guide.Root.Region==HairRegion.Brows)width*=.55f;
             var shade=1+(guide.Root.Shade-.5f)*Settings.Variation*.9f;
             var colour=Vector3.Clamp(Settings.Colour*shade,Vector3.Zero,Vector3.One);
