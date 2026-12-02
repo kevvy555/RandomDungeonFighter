@@ -118,7 +118,132 @@
       "id": "S22",
       "issue": 123,
       "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "B01",
+      "issue": 135,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B02",
+      "issue": 136,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B03",
+      "issue": 137,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B04",
+      "issue": 138,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B05",
+      "issue": 139,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B06",
+      "issue": 140,
+      "status": "procedural-attachment-implemented-imported-asset-required"
+    },
+    {
+      "id": "B07",
+      "issue": 141,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B08",
+      "issue": 142,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B09",
+      "issue": 143,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B10",
+      "issue": 144,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B11",
+      "issue": 145,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B12",
+      "issue": 146,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B13",
+      "issue": 147,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B14",
+      "issue": 148,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B15",
+      "issue": 149,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B16",
+      "issue": 150,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B17",
+      "issue": 151,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B18",
+      "issue": 152,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B19",
+      "issue": 153,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B20",
+      "issue": 154,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B21",
+      "issue": 155,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B22",
+      "issue": 156,
+      "status": "validation-requested"
     }
   ],
-  "pullRequest": 112
+  "pullRequest": 112,
+  "upperBodyPhase": {
+    "approved": "2026-12-02",
+    "baseCommit": "5f835ab82ffda181c6cb8e73ef2e3df3c6e730aa",
+    "status": "implementation-staged-validation-pending",
+    "implementationCheckpoint": "fe92f3c57bb70a1c41b7e06662f81635194a94b6",
+    "decisions": {
+      "digits": "four fingers and opposed thumb per hand; no articulation, nails or separate knuckles",
+      "isolation": "no gameplay or save changes"
+    },
+    "manualAcceptance": [
+      "Inspect all body presets and extreme joint poses",
+      "Imported realistic head fit requires supplied asset",
+      "Measure 50/100/200 on representative GPU hardware"
+    ]
+  }
 }

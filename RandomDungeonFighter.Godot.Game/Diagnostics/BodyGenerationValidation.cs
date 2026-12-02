@@ -98,9 +98,10 @@ public partial class BodyGenerationValidation : Node
     {
         var crowd=new UpperBodyCrowdPreview();
         AddChild(crowd.Root);
-        crowd.Root.Size=new Vector2(960,540);
+        crowd.Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         try
         {
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             GD.Print("BODY_CROWD_PREPARE "+crowd.Prepare(1,42,HairDetail.Combat));
             var report=await crowd.Compare();
             GD.Print("BODY_CROWD_METRIC "+report);
