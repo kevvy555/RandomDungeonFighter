@@ -26,6 +26,7 @@ public sealed class BodyHairPreviewLayer
     }
 
     public bool Visible {get=>_mesh.Visible;set=>_mesh.Visible=value;}
+    public void SetMoving(bool moving)=>_moving=moving;
     public int RootCount=>_roots.Length;
     public int TriangleCount=>_roots.Length*HairSettings.Budget(_detail).Segments*2;
 
