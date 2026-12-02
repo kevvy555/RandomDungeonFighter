@@ -50,6 +50,9 @@ public sealed class BodyGenerationScreen
             AddTab(tabs,"Torso").AddChild(upper.Torso);
             AddTab(tabs,"Arms").AddChild(upper.Arms);
             AddTab(tabs,"Hands").AddChild(upper.Hands);
+            AddTab(tabs,"Pelvis").AddChild(upper.Pelvis);
+            AddTab(tabs,"Legs").AddChild(upper.Legs);
+            AddTab(tabs,"Feet").AddChild(upper.Feet);
             general.AddChild(upper.General);
         }
         var hair=hairControls is not null?AddTab(tabs,"Hair"):null;
