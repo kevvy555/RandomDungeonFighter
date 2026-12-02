@@ -41,18 +41,29 @@ public partial class BodyGenerationValidation : Node
             var screen=BodyGenerationRoute.Create(()=>{});AddChild(screen);
             var tabs=screen.FindChild("BodyGenerationTabs",true,false) as TabContainer
                 ??throw new InvalidOperationException("Body Generation tabs missing.");
-            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Hair","Pose","Diagnostics"};
+            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Pelvis","Legs","Feet","Hair","Pose","Diagnostics"};
             if(tabs.GetTabCount()!=expectedTabs.Length||
                 expectedTabs.Where((name,i)=>tabs.GetTabTitle(i)!=name).Any())
                 throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");
             var skeleton=screen.FindChild("BodySkeleton",true,false) as Skeleton3D
                 ??throw new InvalidOperationException("Upper-body preview did not create its native skeleton.");
-            if(skeleton.GetBoneCount()!=16||skeleton.GetChildren().OfType<MeshInstance3D>().Count()!=8)
-                throw new InvalidOperationException("Upper-body preview geometry is missing.");
+            if(skeleton.GetBoneCount()!=25||skeleton.GetChildren().OfType<MeshInstance3D>().Count()!=15)
+                throw new InvalidOperationException("Full-body preview geometry is missing.");
+            tabs.CurrentTab=6;
+            var legSlider=Descendants<HSlider>(tabs.GetChild(6)).FirstOrDefault()
+                ??throw new InvalidOperationException("Leg morph controls missing.");
+            var originalKnee=skeleton.GetBoneRest((int)BodyBoneId.LeftTibia).Origin.Y;
+            legSlider.Value=.85;
+            var changed=screen.FindChild("BodySkeleton",true,false) as Skeleton3D
+                ??throw new InvalidOperationException("Leg morph did not rebuild native rig.");
+            if(changed.GetBoneRest((int)BodyBoneId.LeftTibia).Origin.Y>=originalKnee-.01f)
+                throw new InvalidOperationException("Leg length slider did not change native rest pivot.");
             for(var i=0;i<tabs.GetTabCount();i++)tabs.CurrentTab=i;
             RemoveChild(screen);screen.Free();
-            await VerifyUpperBodyRig();
-            await VerifyUpperBodyCrowd();
+            await VerifyUpperBodyRig(false);
+            await VerifyUpperBodyRig(true);
+            await VerifyUpperBodyCrowd(false);
+            await VerifyUpperBodyCrowd(true);
             var metric=model.Benchmark(200,42);
             GD.Print($"BODY_GENERATION_METRIC count=200 cpu_ms={metric.Milliseconds:F3} allocated_bytes={metric.Bytes} checksum={metric.Checksum:F5}");
             GD.Print("BODY_GENERATION_PASS");GetTree().Quit(0);
@@ -60,17 +71,29 @@ public partial class BodyGenerationValidation : Node
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}
         finally{if(path is not null&&System.IO.File.Exists(path))System.IO.File.Delete(path);}
     }
-    private async Task VerifyUpperBodyRig()
+    private static IEnumerable<T> Descendants<T>(Node node) where T:Node
     {
-        var geometry=new UpperBodyModel().Generate(UpperBodyParameters.Neutral);
+        foreach(var child in node.GetChildren())
+        {
+            if(child is T match)yield return match;
+            foreach(var descendant in Descendants<T>(child))yield return descendant;
+        }
+    }
+
+    private async Task VerifyUpperBodyRig(bool fullBody)
+    {
+        var geometry=new UpperBodyModel().Generate(UpperBodyParameters.Neutral with
+            {Lower=fullBody?LowerBodyParameters.Neutral:null});
         var rig=new UpperBodyNativeRig(new StandardMaterial3D());
         AddChild(rig.Root);
         try
         {
             rig.Rebuild(geometry);
-            foreach(var preset in new[]{UpperBodyPosePreset.Neutral,UpperBodyPosePreset.Flex,UpperBodyPosePreset.Reach})
+            var poses=new[]{UpperBodyPosePreset.Neutral,UpperBodyPosePreset.Flex,UpperBodyPosePreset.Reach}
+                .Select(UpperBodyPose.Preset).ToList();
+            if(fullBody)poses.AddRange(Enum.GetValues<LowerBodyMotion>().Select(m=>LowerBodyPoses.Sample(m,.37f)));
+            foreach(var pose in poses)
             {
-                var pose=UpperBodyPose.Preset(preset);
                 rig.SetPose(pose);
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
@@ -94,7 +117,7 @@ public partial class BodyGenerationValidation : Node
         finally{RemoveChild(rig.Root);rig.Root.Free();}
     }
 
-    private async Task VerifyUpperBodyCrowd()
+    private async Task VerifyUpperBodyCrowd(bool fullBody)
     {
         var crowd=new UpperBodyCrowdPreview();
         AddChild(crowd.Root);
@@ -102,7 +125,7 @@ public partial class BodyGenerationValidation : Node
         try
         {
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-            GD.Print("BODY_CROWD_PREPARE "+crowd.Prepare(1,42,HairDetail.Combat));
+            GD.Print("BODY_CROWD_PREPARE "+crowd.Prepare(1,42,HairDetail.Combat,fullBody));
             var report=await crowd.Compare();
             GD.Print("BODY_CROWD_METRIC "+report);
         }
