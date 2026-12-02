@@ -40,7 +40,7 @@ public partial class BodyGenerationValidation : Node
             var screen=BodyGenerationRoute.Create(()=>{});AddChild(screen);
             var tabs=screen.FindChild("BodyGenerationTabs",true,false) as TabContainer
                 ??throw new InvalidOperationException("Body Generation tabs missing.");
-            var expectedTabs=new[]{"General","Head","Hair","Diagnostics"};
+            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Hair","Pose","Diagnostics"};
             if(tabs.GetTabCount()!=expectedTabs.Length||
                 expectedTabs.Where((name,i)=>tabs.GetTabTitle(i)!=name).Any())
                 throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");

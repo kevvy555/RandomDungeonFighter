@@ -26,7 +26,7 @@ public sealed class BodyGenerationScreen
     private bool _editing;
 
     public BodyGenerationScreen(Control preview,Func<HeadParameters,HeadLandmarks,bool,bool,bool,string> update,
-        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back,Control? hairControls=null)
+        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back,Control? hairControls=null,UpperBodyGenerationControls? upper=null)
     {
         _update=update;_load=load;_resetSource=resetSource;_benchmark=benchmark;
         Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -45,8 +45,17 @@ public sealed class BodyGenerationScreen
         columns.AddChild(tabs);
         var general=AddTab(tabs,"General");
         var controls=AddTab(tabs,"Head");
+        if(upper is not null)
+        {
+            AddTab(tabs,"Torso").AddChild(upper.Torso);
+            AddTab(tabs,"Arms").AddChild(upper.Arms);
+            AddTab(tabs,"Hands").AddChild(upper.Hands);
+            general.AddChild(upper.General);
+        }
         var hair=hairControls is not null?AddTab(tabs,"Hair"):null;
+        if(upper is not null)AddTab(tabs,"Pose").AddChild(upper.Pose);
         var diagnostics=AddTab(tabs,"Diagnostics");
+        if(upper is not null)diagnostics.AddChild(upper.Diagnostics);
         general.AddChild(GameControls.Text("Drag left mouse to orbit | Wheel to zoom",14,GameTheme.Muted));
         controls.AddChild(_source);
         controls.AddChild(GameControls.Text("Morphology",19,GameTheme.Gold));
@@ -60,9 +69,11 @@ public sealed class BodyGenerationScreen
         controls.AddChild(_native);controls.AddChild(_eyes);
         foreach(var box in new[]{_native,_wire,_eyes})box.Toggled+=_=>Refresh();
         general.AddChild(GameControls.Text("Seed",16));general.AddChild(_seed);
-        general.AddChild(GameControls.ActionButton("Generate from seed",()=>SetMorph(HeadParameters.FromSeed((int)_seed.Value))));
+        general.AddChild(GameControls.ActionButton("Generate from seed",()=>{
+            var seed=(int)_seed.Value;SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}));
         general.AddChild(GameControls.ActionButton("Randomise",()=>{
-            _seed.Value=Random.Shared.Next();SetMorph(HeadParameters.FromSeed((int)_seed.Value));}));
+            _seed.Value=Random.Shared.Next();var seed=(int)_seed.Value;
+            SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}));
         controls.AddChild(GameControls.ActionButton("Reset head morphology",()=>SetMorph(HeadParameters.Neutral)));
         if(hair is not null&&hairControls is not null)hair.AddChild(hairControls);
         controls.AddChild(GameControls.Text("Import and landmark calibration",19,GameTheme.Gold));
@@ -92,7 +103,7 @@ public sealed class BodyGenerationScreen
         diagnostics.AddChild(_benchmarkText);
         foreach(var label in new[]{_source,_status,_metrics,_benchmarkText})
             label.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        tabs.CurrentTab=1;
+        tabs.CurrentTab=upper is null?1:0;
         Refresh();
     }
 

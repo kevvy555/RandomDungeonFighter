@@ -20,6 +20,11 @@ public sealed class HeadGenerationPreview
     private HeadMorphModel _model=new(OvalHeadGenerator.Create(),HeadLandmarks.Default);
     private ArrayMesh? _native;
     private readonly HairPreviewLayer _hair;
+    private readonly UpperBodyModel _bodyModel=new();
+    private readonly UpperBodyNativeRig _body;
+    private UpperBodyPose _pose=UpperBodyPose.Neutral;
+    private bool _showBody,_showSkeleton,_showWire;
+    private Vector3 _cameraTarget=Vector3.Zero;
     private HeadParameters _lastParameters=HeadParameters.Neutral;
     private float _yaw,_pitch,_distance=4.4f;
     private readonly StandardMaterial3D _skin=new(){AlbedoColor=new Color(.65f,.69f,.73f),Roughness=.85f};
@@ -28,6 +33,7 @@ public sealed class HeadGenerationPreview
         var viewport=new SubViewport{Size=new Vector2I(640,480),OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.WhenVisible};
         Root.AddChild(viewport);
         var world=new Node3D();viewport.AddChild(world);world.AddChild(_camera);world.AddChild(_head);
+        _body=new UpperBodyNativeRig(_skin);world.AddChild(_body.Root);_body.Root.Hide();
         _head.AddChild(_surface);_surface.MaterialOverride=_skin;
         _hair=new HairPreviewLayer(_head);
         var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree())_hair.Tick();};
@@ -81,7 +87,8 @@ public sealed class HeadGenerationPreview
             HeadMeshAdapter.ApplyNative(_surface,p);
         }
         else _surface.Mesh=HeadMeshAdapter.Direct(_model,p);
-        _head.Scale=Vector3.One*p.Scale;
+        _lastParameters=p;
+        PlaceHead();
         for(var i=0;i<2;i++)
         {
             var eye=_model.Eye(p,i==0?-1:1);
@@ -93,7 +100,7 @@ public sealed class HeadGenerationPreview
         }
         _wire.Visible=wire;
         if(wire)_wire.Mesh=HeadMeshAdapter.Wire(_model.Basis,_model.Blend(p));else _wire.Mesh=null;
-        _lastParameters=p;
+        _showWire=wire;_body.Inspect(_showSkeleton,wire);
         var hairMetrics=_hair.Refresh(_model,p);
         var elapsed=timer.Elapsed.TotalMilliseconds;
         var parity=_model.Direct(p).Zip(_model.Blend(p)).Max(v=>N.Distance(v.First,v.Second));
@@ -113,6 +120,61 @@ public sealed class HeadGenerationPreview
         return $"200 CPU mesh preparations: {ms:F1} ms\n{ms/200:F3} ms/head | {bytes/1048576.0:F2} MiB allocated\nChecksum {checksum:F4}\nExcludes GLB I/O, GPU upload and rendering.";
     }
 
+    public string ConfigureBody(UpperBodyParameters parameters)
+    {
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        var geometry=_bodyModel.Generate(parameters);
+        _body.Rebuild(geometry);
+        PlaceHead();
+        return $"{geometry.Sections.Sum(s=>s.Mesh.Vertices.Count):N0} body vertices | {geometry.TriangleCount:N0} body triangles\\n"+
+            $"{geometry.Skeleton.Bones.Count} bones | {geometry.Seams.Count} aligned body seams\\n"+
+            $"Geometry and native submission {timer.Elapsed.TotalMilliseconds:F2} ms (not GPU timing).";
+    }
+
+    public void ConfigurePose(UpperBodyPose pose)
+    {
+        _body.SetPose(pose);_pose=pose;PlaceHead();
+    }
+
+    public void ShowSkeleton(bool visible)
+    {
+        _showSkeleton=visible;_body.Inspect(visible,_showWire);
+    }
+
+    public void SetBodyView(bool visible)
+    {
+        if(_showBody==visible)return;
+        _showBody=visible;_body.Root.Visible=visible;
+        _cameraTarget=visible?new Vector3(0,.35f,0):Vector3.Zero;
+        _distance=visible?1.75f:4.4f;
+        PlaceHead();UpdateCamera();
+    }
+
+    private void PlaceHead()
+    {
+        var p=_lastParameters;
+        if(!_showBody||_body.Geometry is null)
+        {
+            _head.Position=Vector3.Zero;_head.Quaternion=Quaternion.Identity;
+            _head.Scale=Vector3.One*p.Scale;return;
+        }
+        var geometry=_body.Geometry;
+        var skin=geometry.Skeleton.SkinMatrices(_pose.Rotations(geometry.Skeleton))[(int)BodyBoneId.Head];
+        // The existing closed head is temporarily fitted over the neck.
+        // Exact cut-ring head seam is a separate remaining implementation.
+        var centre=N.Transform(geometry.Neck.Top+N.UnitY*(.102f*p.Scale),skin);
+        var q=System.Numerics.Quaternion.CreateFromRotationMatrix(skin);
+        _head.Position=new Vector3(centre.X,centre.Y,centre.Z);
+        _head.Quaternion=new Quaternion(q.X,q.Y,q.Z,q.W);
+        _head.Scale=Vector3.One*(.12f*p.Scale);
+    }
+
+    private void UpdateCamera()
+    {
+        var offset=new Vector3(MathF.Sin(_yaw)*MathF.Cos(_pitch),MathF.Sin(_pitch),MathF.Cos(_yaw)*MathF.Cos(_pitch))*_distance;
+        _camera.LookAtFromPosition(_cameraTarget+offset,_cameraTarget,Vector3.Up);
+    }
+
     private void Orbit(InputEvent input)
     {
         if(input is InputEventMouseMotion motion&&(motion.ButtonMask&MouseButtonMask.Left)!=0)
@@ -121,10 +183,9 @@ public sealed class HeadGenerationPreview
             _pitch=Math.Clamp(_pitch+motion.Relative.Y*.01f,-1.4f,1.4f);
         }
         else if(input is InputEventMouseButton {Pressed:true} mouse&&mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-            _distance=Math.Clamp(_distance*(mouse.ButtonIndex==MouseButton.WheelUp?.84f:1.19f),1.25f,10);
+            _distance=Math.Clamp(_distance*(mouse.ButtonIndex==MouseButton.WheelUp?.84f:1.19f),_showBody?.35f:1.25f,10);
         else return;
-        var offset=new Vector3(MathF.Sin(_yaw)*MathF.Cos(_pitch),MathF.Sin(_pitch),MathF.Cos(_yaw)*MathF.Cos(_pitch))*_distance;
-        _camera.LookAtFromPosition(offset,Vector3.Zero,Vector3.Up);
+        UpdateCamera();
         Root.AcceptEvent();
     }
 }
