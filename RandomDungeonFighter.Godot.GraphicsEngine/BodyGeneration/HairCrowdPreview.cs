@@ -62,7 +62,7 @@ public sealed class HairCrowdPreview
             var hair=new MeshInstance3D{Mesh=_adapter.Upload(data),MaterialOverride=_adapter.Material,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
             head.AddChild(hair);_hair.Add((hair,cards));
         }
-        var aspect=Math.Max(.5f,_viewport.Size.X/(float)Math.Max(1,_viewport.Size.Y));
+        var aspect=Math.Clamp(_viewport.Size.X/(float)Math.Max(1,_viewport.Size.Y),.5f,1.25f);
         var extent=Math.Max(rows*2.8f,columns*2.8f/aspect);
         _camera.Position=new Vector3(0,0,Math.Max(5,extent*.5f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f))+3));
         return $"{count} unique heads | {_hair.Count} hair meshes | {triangles:N0} hair triangles\nPreparation + upload: {timer.Elapsed.TotalMilliseconds:F1} ms";
@@ -78,6 +78,8 @@ public sealed class HairCrowdPreview
         {
             var baseline=await Measure(false,false);
             var hairy=await Measure(true,motion);
+            if(baseline.Calls<=0||baseline.Primitives<=0||(_hair.Count>0&&hairy.Primitives<=baseline.Primitives))
+                throw new InvalidOperationException("Crowd benchmark did not render the expected visible geometry.");
             return $"No hair: {baseline.Frame:F2} ms/frame | {baseline.Calls:F0} draws | {baseline.Primitives:F0} primitives\n"+
                 $"Hair: {hairy.Frame:F2} ms/frame | {hairy.Calls:F0} draws | {hairy.Primitives:F0} primitives\n"+
                 $"Frame delta: {hairy.Frame-baseline.Frame:+0.00;-0.00;0.00} ms | motion + mesh upload: {hairy.Submit:F2} ms/frame\n"+

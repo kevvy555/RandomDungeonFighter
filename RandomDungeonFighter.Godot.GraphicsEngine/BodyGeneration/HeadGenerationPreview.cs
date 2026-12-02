@@ -30,7 +30,7 @@ public sealed class HeadGenerationPreview
         var world=new Node3D();viewport.AddChild(world);world.AddChild(_camera);world.AddChild(_head);
         _head.AddChild(_surface);_surface.MaterialOverride=_skin;
         _hair=new HairPreviewLayer(_head);
-        var motionTimer=new Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree())_hair.Tick();};
+        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree())_hair.Tick();};
         _head.AddChild(_wire);_wire.MaterialOverride=new StandardMaterial3D{
             AlbedoColor=new Color(.12f,.24f,.32f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             NoDepthTest=false};

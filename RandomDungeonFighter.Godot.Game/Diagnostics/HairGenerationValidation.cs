@@ -21,6 +21,7 @@ public partial class HairGenerationValidation : Node
             var crowd=new HairCrowdPreview();
             AddChild(crowd.Root);
             crowd.Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             GD.Print("HAIR_CROWD_PREP "+crowd.Prepare(50,42,HairDetail.Combat,settings));
             GD.Print("HAIR_CROWD_STATIC "+await crowd.Compare(false));
             GD.Print("HAIR_CROWD_MOTION "+await crowd.Compare(true));
