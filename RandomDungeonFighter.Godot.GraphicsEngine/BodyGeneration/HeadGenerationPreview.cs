@@ -124,7 +124,7 @@ public sealed class HeadGenerationPreview
         var geometry=_bodyModel.Generate(parameters);
         if(_body.Geometry is null)_bodyHair.SetReference(_bodyModel.Generate(UpperBodyParameters.Neutral));
         _body.Rebuild(geometry);
-        _bodyHair.Refresh(geometry,_pose);
+        _bodyHair.Refresh(_body.CurrentGeometry,_pose);
         if(_showBody){RefreshHeadSurface();RefreshHeadHair();}
         PlaceHead();
         return $"{geometry.Sections.Sum(s=>s.Mesh.Vertices.Count):N0} body vertices | {geometry.TriangleCount:N0} body triangles\n"+
@@ -134,13 +134,13 @@ public sealed class HeadGenerationPreview
 
     public void ConfigurePose(UpperBodyPose pose)
     {
-        _body.SetPose(pose);_pose=pose;_bodyHair.Refresh(_body.Geometry,pose);PlaceHead();
+        _body.SetPose(pose);_pose=pose;_bodyHair.Refresh(_body.CurrentGeometry,pose);PlaceHead();
     }
 
     public string ConfigureBodyHair(BodyHairSettings settings,HairDetail detail,bool moving)
     {
         _bodyHair.Configure(settings,detail,moving);
-        return _bodyHair.Refresh(_body.Geometry,_pose);
+        return _bodyHair.Refresh(_body.CurrentGeometry,_pose);
     }
 
     public void ShowSkeleton(bool visible)

@@ -68,7 +68,7 @@ public sealed class UpperBodyModel
         }
     }
 
-    private static SkinnedBodySection[] AlignNormals(List<SkinnedBodySection> sections,List<BodySeam> seams)
+    internal static SkinnedBodySection[] AlignNormals(IReadOnlyList<SkinnedBodySection> sections,IReadOnlyList<BodySeam> seams)
     {
         var normals=sections.ToDictionary(s=>s.Id,s=>s.Normals.ToArray());
         foreach(var seam in seams)

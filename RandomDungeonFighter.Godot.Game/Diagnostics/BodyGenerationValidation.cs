@@ -73,7 +73,7 @@ public partial class BodyGenerationValidation : Node
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
                 var expected=geometry.Skeleton.SkinMatrices(pose.Rotations(geometry.Skeleton));
-                foreach(var section in geometry.Sections)
+                foreach(var section in rig.CurrentGeometry.Sections)
                 {
                     var baked=rig.Instances[section.Id].BakeMeshFromCurrentSkeletonPose()
                         ??throw new InvalidOperationException("Native body skin bake failed.");

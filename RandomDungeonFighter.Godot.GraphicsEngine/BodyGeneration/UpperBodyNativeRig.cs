@@ -13,6 +13,7 @@ public sealed class UpperBodyNativeRig
     public Node3D Root {get;}=new(){Name="UpperBodyRig"};
     public Skeleton3D Skeleton {get;private set;}=null!;
     public UpperBodyGeometry Geometry {get;private set;}=null!;
+    public UpperBodyGeometry CurrentGeometry {get;private set;}=null!;
     public IReadOnlyDictionary<BodySectionId,MeshInstance3D> Instances=>_instances;
     private readonly Dictionary<BodySectionId,MeshInstance3D> _instances=new();
     private readonly Material _material;
@@ -20,6 +21,7 @@ public sealed class UpperBodyNativeRig
     private readonly MeshInstance3D _wire=new(){Visible=false};
     private bool _showSkeleton,_showWire;
     private UpperBodyPose _pose=UpperBodyPose.Neutral;
+    private float _correctedLeft=-1,_correctedRight=-1;
 
     public UpperBodyNativeRig(Material material)
     {
@@ -63,7 +65,8 @@ public sealed class UpperBodyNativeRig
         }
         catch{next.Free();throw;}
         if(Skeleton is not null){Root.RemoveChild(Skeleton);Skeleton.Free();}
-        Skeleton=next;Geometry=geometry;_instances.Clear();
+        Skeleton=next;Geometry=geometry;CurrentGeometry=geometry;_instances.Clear();
+        _correctedLeft=_correctedRight=0;
         foreach(var pair in instances)_instances.Add(pair.Key,pair.Value);
         Root.AddChild(Skeleton);
         SetPose(_pose);
@@ -74,6 +77,18 @@ public sealed class UpperBodyNativeRig
         ArgumentNullException.ThrowIfNull(pose);
         if(Skeleton is null){_pose=pose;return;}
         var rotations=pose.Rotations(Geometry.Skeleton);
+        if(_correctedLeft!=pose.Left.ElbowBend||_correctedRight!=pose.Right.ElbowBend)
+        {
+            var corrected=UpperBodyCorrectives.Apply(Geometry,pose);
+            foreach(var section in corrected.Sections)
+            {
+                var previous=CurrentGeometry.Section(section.Id);
+                if(!ReferenceEquals(previous.Mesh,section.Mesh)||!ReferenceEquals(previous.Normals,section.Normals))
+                    _instances[section.Id].Mesh=Upload(section);
+            }
+            CurrentGeometry=corrected;
+            _correctedLeft=pose.Left.ElbowBend;_correctedRight=pose.Right.ElbowBend;
+        }
         foreach(var b in Geometry.Skeleton.Bones)
             Skeleton.SetBonePoseRotation((int)b.Id,G(rotations.GetValueOrDefault(b.Id,Q.Identity)));
         _pose=pose;
@@ -108,7 +123,7 @@ public sealed class UpperBodyNativeRig
         if(_showWire)
         {
             var lines=new List<Vector3>();
-            foreach(var section in Geometry.Sections)
+            foreach(var section in CurrentGeometry.Sections)
             {
                 var points=section.Mesh.Vertices.Select((p,i)=>section.Weights[i].Position(p,skin)).ToArray();
                 var edges=new HashSet<(int,int)>();
