@@ -28,10 +28,15 @@ public static class PhysicalArenaBuilder
         spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
         var body=new CelestialBodyState();
         var side=config.RoomSize;
+        var roomId=body.NextStructureId();
+        body.RegisterStructure(roomId,new StructureDisplayInfo("Arena room",[("Width",$"{side-2}"),("Length",$"{side-2}")]));
         for(var y=1;y<side-1;y++)
         for(var x=1;x<side-1;x++)
         for(var z=0;z<3;z++)
+        {
             body.SetRoom(x,y,z);
+            body.SetStructureId(x,y,z,roomId);
+        }
         var center=side/2;
         var world=new WorldVolumeQueries(size,address=>new CelestialSegmentVolume(address,size,shape,body));
         var terrain=new TerrainMotionSolver(world);

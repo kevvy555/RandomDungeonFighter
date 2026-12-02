@@ -26,6 +26,14 @@ public sealed class PhysicalArenaBuilderTest
         var start=session.LastControllerSnapshot!.Physical!;
         var cell=VoxelAddress.FromPosition(start.Position,size);
         Assert.That(world.GetKind(cell),Is.EqualTo(SegmentTileKind.Open));
+        var body=session.SphereDigStates.Values.Single();
+        var room=body.GetStructureId(1,1,0);
+        Assert.That(room,Is.GreaterThanOrEqualTo(0));
+        Assert.That(body.GetStructureInfo(room),Is.Not.Null);
+        for(var y=1;y<config.RoomSize-1;y++)
+        for(var x=1;x<config.RoomSize-1;x++)
+        for(var z=0;z<3;z++)
+            Assert.That(body.GetStructureId(x,y,z),Is.EqualTo(room));
         Assert.That(world.IsSolid(cell.Offset(0,0,-1,size)),Is.True);
         Assert.That(world.IsSolid(cell.Offset(0,0,3,size)),Is.True);
         Assert.That(world.IsSolid(VoxelAddress.FromAbsolute(0,10,0,size)),Is.True);

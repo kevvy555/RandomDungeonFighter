@@ -69,7 +69,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _drops=new PhysicalDropRenderer(Root,palette,resolveItem);
         _blood=new PhysicalBloodRenderer(Root);
         _doors = new DoorPanelRenderer(_environmentRoot,session,palette);
-        _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor,worldTextures);
+        _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor,worldTextures,spatial.MasterSeed);
         _entries = new SurfaceEntryRenderer(_environmentRoot,session,_bodies.Bodies,mapper.SegmentSize);
         _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
         Root.AddChild(_camera);

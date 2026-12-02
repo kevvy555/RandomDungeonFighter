@@ -12,6 +12,7 @@ public sealed class VoxelPatchRenderer
     private readonly Func<SegmentAddress, ISegmentVolume> _getVolume;
     private readonly Func<DefinitionId?, Color> _getColor;
     private readonly LegacyWorldTextures? _textures;
+    private readonly int _worldSeed;
     private readonly ShaderMaterial? _texturedMaterial;
     private bool _debug;
     private readonly StandardMaterial3D _material = new() { VertexColorUseAsAlbedo = true, Roughness = 1 };
@@ -27,12 +28,13 @@ public sealed class VoxelPatchRenderer
     private int _radius = -1;
 
     public VoxelPatchRenderer(Node3D root, Func<SegmentAddress, ISegmentVolume> getVolume,
-        Func<DefinitionId?, Color> getColor,LegacyWorldTextures? textures=null)
+        Func<DefinitionId?, Color> getColor,LegacyWorldTextures? textures=null,int worldSeed=0)
     {
         _root = root;
         _getVolume = getVolume;
         _getColor = getColor;
         _textures=textures;
+        _worldSeed=worldSeed;
         if(textures?.Array is { } array)
         {
             _texturedMaterial=new ShaderMaterial{Shader=new Shader{Code="""
@@ -130,7 +132,7 @@ public sealed class VoxelPatchRenderer
 
     private void Rebuild(VoxelPatch patch, RenderCoordinateMapper mapper)
     {
-        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor,_visibility,_upperLayer,_textures is null?null:_textures.Resolve);
+        var geometry = VoxelPatchMesher.Build(patch, mapper.SegmentSize, _getVolume, _getColor,_visibility,_upperLayer,_textures is null?null:(cell,material,neighbor,floor,structure)=>_textures.Resolve(cell,material,neighbor,floor,structure,_worldSeed));
         Remove(patch);
         if (geometry.FaceCount == 0)
         {
