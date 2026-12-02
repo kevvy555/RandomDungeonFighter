@@ -89,6 +89,7 @@ public sealed class UpperBodyModel
                 normals[a.Id][x]=shared;normals[b.Id][y]=shared;
             }
         }
-        return sections.Select(s=>s with {Normals=Array.AsReadOnly(normals[s.Id])}).ToArray();
+        return sections.Select(s=>s.Normals.SequenceEqual(normals[s.Id])?s:
+            s with {Normals=Array.AsReadOnly(normals[s.Id])}).ToArray();
     }
 }
