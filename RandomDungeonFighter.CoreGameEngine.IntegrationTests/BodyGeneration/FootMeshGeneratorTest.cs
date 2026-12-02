@@ -37,4 +37,22 @@ public sealed class FootMeshGeneratorTest
         Assert.That(large.Mesh.Normals(large.Mesh.Vertices).All(MorphMesh.Finite),Is.True);
         Assert.Throws<ArgumentOutOfRangeException>(()=>FootMeshGenerator.Create(leg,p with {ToeSpacing=-1}));
     }
+
+    [Test]
+    public void EveryFootMorphChangesGeometryWithoutChangingTopology()
+    {
+        var pelvis=PelvisMeshGenerator.Create(TorsoMeshGenerator.Create(true),PelvisMorphParameters.Neutral);
+        var leg=LegMeshGenerator.Create(pelvis,1,LegMorphParameters.Neutral);
+        var p=FootMorphParameters.Neutral;
+        Func<float,FootMorphParameters>[] sliders=[
+            v=>p with {Length=v},v=>p with {Width=v},v=>p with {Height=v},v=>p with {HeelSize=v},
+            v=>p with {Arch=v},v=>p with {ToeLength=v},v=>p with {ToeThickness=v},
+            v=>p with {BigToeSize=v},v=>p with {ToeSpacing=v},v=>p with {ToeTaper=v}];
+        foreach(var slider in sliders)
+        {
+            var a=FootMeshGenerator.Create(leg,slider(0));var b=FootMeshGenerator.Create(leg,slider(1));
+            Assert.That(a.Mesh.Indices,Is.EqualTo(b.Mesh.Indices));
+            Assert.That(a.Mesh.Vertices.Zip(b.Mesh.Vertices).Max(v=>Vector3.Distance(v.First,v.Second)),Is.GreaterThan(.0001f));
+        }
+    }
 }
