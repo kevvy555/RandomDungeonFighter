@@ -6,7 +6,8 @@ public enum BodyBoneId
 {
     Root,Lumbar,Thoracic,Chest,Neck,Head,
     LeftClavicle,LeftUpperArm,LeftForearm,LeftForearmTwist,LeftHand,
-    RightClavicle,RightUpperArm,RightForearm,RightForearmTwist,RightHand
+    RightClavicle,RightUpperArm,RightForearm,RightForearmTwist,RightHand,
+    Pelvis,LeftFemur,LeftTibia,LeftFibula,LeftFoot,RightFemur,RightTibia,RightFibula,RightFoot
 }
 
 public sealed record BodyBone(BodyBoneId Id,BodyBoneId? Parent,Vector3 Pivot);
@@ -27,7 +28,7 @@ public sealed class UpperBodySkeleton
         Bones=Array.AsReadOnly(bones);
     }
 
-    public static UpperBodySkeleton Create(NeckMesh neck,ArmMesh left,ArmMesh right)
+    public static UpperBodySkeleton Create(NeckMesh neck,ArmMesh left,ArmMesh right,IEnumerable<BodyBone>? additional=null)
     {
         var height=neck.Base.Y;
         var bones=new List<BodyBone>
@@ -41,6 +42,7 @@ public sealed class UpperBodySkeleton
         };
         AddArm(left,BodyBoneId.LeftClavicle,BodyBoneId.LeftUpperArm,BodyBoneId.LeftForearm,BodyBoneId.LeftForearmTwist,BodyBoneId.LeftHand);
         AddArm(right,BodyBoneId.RightClavicle,BodyBoneId.RightUpperArm,BodyBoneId.RightForearm,BodyBoneId.RightForearmTwist,BodyBoneId.RightHand);
+        if(additional is not null)bones.AddRange(additional);
         return new UpperBodySkeleton(bones.ToArray());
 
         void AddArm(ArmMesh arm,BodyBoneId clavicle,BodyBoneId upper,BodyBoneId lower,BodyBoneId twist,BodyBoneId hand)
