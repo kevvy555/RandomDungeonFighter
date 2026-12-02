@@ -36,7 +36,7 @@ public sealed record UpperBodyPose(float SpineBend,float SpineTwist,float NeckTu
         UpperBodyPosePreset.TPose=>Neutral with {Left=new(ShoulderLift:62.6f),Right=new(ShoulderLift:62.6f)},
         UpperBodyPosePreset.Flex=>Neutral with {Left=new(ShoulderLift:62,ElbowBend:120,ForearmTwist:35),
             Right=new(ShoulderLift:62,ElbowBend:120,ForearmTwist:35)},
-        UpperBodyPosePreset.Reach=>Neutral with {SpineBend:8,Left=new(ShoulderLift:130,ElbowBend:15),
+        UpperBodyPosePreset.Reach=>Neutral with {SpineBend=8,Left=new(ShoulderLift:130,ElbowBend:15),
             Right=new(ShoulderLift:130,ElbowBend:15)},
         _=>throw new ArgumentOutOfRangeException(nameof(preset))
     };
