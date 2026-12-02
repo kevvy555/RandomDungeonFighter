@@ -22,5 +22,6 @@ public enum GameFlowScreen
     ControlTesting,
     BodyDamage,
     Inventory,
-    DungeonBrowser
+    DungeonBrowser,
+    BodyGeneration
 }

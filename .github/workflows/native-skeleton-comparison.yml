@@ -2,13 +2,13 @@ name: Native skeleton comparison
 on:
   workflow_dispatch:
   pull_request:
-    branches: [feature/godot-3d-migration]
+    branches: [feature/godot-3d-migration, feature/physical-gravity-anatomical-rig]
     types: [opened, synchronize, reopened]
 permissions:
   contents: read
 jobs:
   skeleton-runtime:
-    if: github.head_ref == 'feature/physical-gravity-anatomical-rig' || github.ref == 'refs/heads/feature/physical-gravity-anatomical-rig'
+    if: github.head_ref == 'feature/physical-gravity-anatomical-rig' || github.ref == 'refs/heads/feature/physical-gravity-anatomical-rig' || github.head_ref == 'feature/body-generation-poc' || github.ref == 'refs/heads/feature/body-generation-poc'
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -41,6 +41,13 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP 'skeleton-comparison.log'
           & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game res://Diagnostics/SkeletonComparison.tscn 2>&1 | Tee-Object $log
           if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'SKELETON_COMPARISON_PASS' -Quiet)) { throw 'Native skeleton comparison failed' }
+      - name: Run isolated body generation validation
+        if: github.head_ref == 'feature/body-generation-poc' || github.ref == 'refs/heads/feature/body-generation-poc'
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'body-generation.log'
+          & $env:GODOT_EXE --headless --path RandomDungeonFighter.Godot.Game res://Diagnostics/BodyGenerationValidation.tscn 2>&1 | Tee-Object $log
+          if ($LASTEXITCODE -ne 0 -or !(Select-String -Path $log -Pattern 'BODY_GENERATION_PASS' -Quiet)) { throw 'Body generation validation failed' }
       - name: Smoke actual Godot game startup
         shell: pwsh
         run: |
@@ -88,6 +95,7 @@ jobs:
           name: skeleton-runtime-evidence
           path: |
             ${{ runner.temp }}/skeleton-comparison.log
+            ${{ runner.temp }}/body-generation.log
             ${{ runner.temp }}/godot-startup.log
             ${{ runner.temp }}/godot-export.log
             ${{ runner.temp }}/godot-export-startup.log

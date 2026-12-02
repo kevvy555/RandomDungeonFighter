@@ -36,7 +36,7 @@ public static class HeadMeshAdapter
     // aside); interpolated native normals can differ from CPU recomputed normals.
     public static ArrayMesh Native(HeadMorphModel model)
     {
-        var mesh=new ArrayMesh{BlendShapeMode=Mesh.BlendShapeModeEnum.Normalized};
+        var mesh=new ArrayMesh{BlendShapeMode=Mesh.BlendShapeMode.Normalized};
         mesh.AddBlendShape("Nose");
         mesh.AddBlendShape("Eyes");
         mesh.AddBlendShape("NoseAndEyes");

@@ -1,0 +1,68 @@
+{
+  "feature": 100,
+  "branch": "feature/body-generation-poc",
+  "baseBranch": "feature/physical-gravity-anatomical-rig",
+  "baseCommit": "dfcb4d44d182b3a805d28ded1b57d6dab49cad33",
+  "dependsOn": {
+    "feature": 80,
+    "pullRequest": 99
+  },
+  "status": "implementation-staged-validation-pending",
+  "stories": [
+    {
+      "id": "S01",
+      "issue": 101,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S02",
+      "issue": 102,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S03",
+      "issue": 103,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S04",
+      "issue": 104,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S05",
+      "issue": 105,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S06",
+      "issue": 106,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S07",
+      "issue": 107,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S08",
+      "issue": 108,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S09",
+      "issue": 109,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S10",
+      "issue": 110,
+      "status": "import-path-implemented-real-head-required"
+    },
+    {
+      "id": "S11",
+      "issue": 111,
+      "status": "implementation-staged-validation-pending"
+    }
+  ]
+}

@@ -26,7 +26,7 @@ public static class HeadGlbImporter
             Collect(root,Transform3D.Identity,candidates);
             if(candidates.Count==0)throw new InvalidDataException("No static triangle mesh found in GLB.");
             var chosen=candidates.OrderByDescending(x=>x.Count).First();
-            var mesh=chosen.Node.Mesh!;
+            var mesh=(ArrayMesh)chosen.Node.Mesh!;
             if(chosen.Count>150000)throw new InvalidDataException("Head exceeds the POC limit of 150,000 vertices.");
             var vertices=new List<N>();var indices=new List<int>();var uvs=new List<N2>();var allUv=true;
             var transform=new Transform3D(new Basis(Vector3.Up,Mathf.DegToRad(yawDegrees)),Vector3.Zero)*chosen.Transform;
@@ -39,14 +39,14 @@ public static class HeadGlbImporter
                 var points=a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                 var offset=vertices.Count;
                 vertices.AddRange(points.Select(p=>transform*p).Select(p=>new N(p.X,p.Y,p.Z)));
-                var ix=a[(int)Mesh.ArrayType.Index].AsInt32Array();
+                var ix=a[(int)Mesh.ArrayType.Index].VariantType==Variant.Type.Nil?Array.Empty<int>():a[(int)Mesh.ArrayType.Index].AsInt32Array();
                 if(ix.Length==0)ix=Enumerable.Range(0,points.Length).ToArray();
                 if(ix.Length%3!=0||ix.Any(i=>i<0||i>=points.Length))throw new InvalidDataException("Invalid GLB triangle indices.");
                 for(var i=0;i<ix.Length;i+=3)
                 {
                     indices.Add(offset+ix[i]);indices.Add(offset+ix[i+(mirrored?2:1)]);indices.Add(offset+ix[i+(mirrored?1:2)]);
                 }
-                var uv=a[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                var uv=a[(int)Mesh.ArrayType.TexUV].VariantType==Variant.Type.Nil?Array.Empty<Vector2>():a[(int)Mesh.ArrayType.TexUV].AsVector2Array();
                 allUv&=uv.Length==points.Length;
                 uvs.AddRange(uv.Select(p=>new N2(p.X,p.Y)));
             }

@@ -1,0 +1,142 @@
+using Godot;
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
+using RandomDungeonFighter.Godot.UI.Controls;
+
+namespace RandomDungeonFighter.Godot.UI.Screens;
+
+/// <summary>Transient tool controls only. The host injects rendering and file operations.</summary>
+public sealed class BodyGenerationScreen
+{
+    public Control Root {get;}=new();
+    private readonly Func<HeadParameters,HeadLandmarks,bool,bool,bool,string> _update;
+    private readonly Func<string,int,string> _load;
+    private readonly Func<string> _resetSource;
+    private readonly Func<int,string> _benchmark;
+    private readonly Label _source=GameControls.Text("Procedural oval head",14,GameTheme.Muted);
+    private readonly Label _status=GameControls.Text("",14,GameTheme.Muted);
+    private readonly Label _metrics=GameControls.Text("",14);
+    private readonly Label _benchmarkText=GameControls.Text("",14);
+    private readonly CheckBox _native=new(){Text="Native blend shapes (off = CPU)"};
+    private readonly CheckBox _wire=new(){Text="Show wireframe"};
+    private readonly CheckBox _eyes=new(){Text="Show modular eyeballs",ButtonPressed=true};
+    private readonly SpinBox _seed=new(){MinValue=0,MaxValue=int.MaxValue,Step=1,Value=42};
+    private readonly OptionButton _yaw=new();
+    private readonly HSlider[] _morph=new HSlider[3];
+    private readonly HSlider[] _landmarks=new HSlider[6];
+    private bool _editing;
+
+    public BodyGenerationScreen(Control preview,Func<HeadParameters,HeadLandmarks,bool,bool,bool,string> update,
+        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back)
+    {
+        _update=update;_load=load;_resetSource=resetSource;_benchmark=benchmark;
+        Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var margin=new MarginContainer();
+        Root.AddChild(margin);margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        foreach(var side in new[]{"left","right","top","bottom"})margin.AddThemeConstantOverride("margin_"+side,16);
+        var layout=GameControls.Stack(10);margin.AddChild(layout);
+        var bar=new HBoxContainer();layout.AddChild(bar);
+        var title=GameControls.Text("Body Generation - Head POC",28);
+        title.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;bar.AddChild(title);
+        bar.AddChild(GameControls.ActionButton("Back to main menu",back));
+        var columns=new HBoxContainer{SizeFlagsVertical=Control.SizeFlags.ExpandFill};layout.AddChild(columns);
+        columns.AddChild(preview);
+        var controls=GameControls.Stack(6);
+        var scroll=GameControls.Scroll(controls);scroll.CustomMinimumSize=new Vector2(365,0);
+        scroll.HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled;
+        columns.AddChild(scroll);
+        controls.AddChild(_source);controls.AddChild(GameControls.Text("Drag left mouse to orbit | Wheel to zoom",14,GameTheme.Muted));
+        controls.AddChild(GameControls.Text("Morphology",19,GameTheme.Gold));
+        _morph[0]=Slider(controls,"Head size",0,1,.5);
+        _morph[1]=Slider(controls,"Nose size",0,1,.5);
+        _morph[2]=Slider(controls,"Eye size",0,1,.5);
+        foreach(var box in new[]{_native,_wire,_eyes})
+        {
+            controls.AddChild(box);box.Toggled+=_=>Refresh();
+        }
+        controls.AddChild(GameControls.Text("Seed",16));controls.AddChild(_seed);
+        controls.AddChild(GameControls.ActionButton("Generate from seed",()=>SetMorph(HeadParameters.FromSeed((int)_seed.Value))));
+        controls.AddChild(GameControls.ActionButton("Randomise",()=>{
+            _seed.Value=Random.Shared.Next();SetMorph(HeadParameters.FromSeed((int)_seed.Value));}));
+        controls.AddChild(GameControls.ActionButton("Reset morphology",()=>SetMorph(HeadParameters.Neutral)));
+        controls.AddChild(GameControls.Text("Import and landmark calibration",19,GameTheme.Gold));
+        controls.AddChild(GameControls.Text("GLB must face +Z after rotation. Static head; clay preview.",13,GameTheme.Muted));
+        foreach(var angle in new[]{0,90,180,270})_yaw.AddItem($"Import yaw {angle} degrees",angle);
+        controls.AddChild(_yaw);
+        var picker=new FileDialog{FileMode=FileDialog.FileModeEnum.OpenFile,Access=FileDialog.AccessEnum.Filesystem,
+            Filters=["*.glb ; GLB head"],Title="Select a static head GLB"};
+        Root.AddChild(picker);
+        picker.FileSelected+=path=>ChangeSource(()=>_load(path,_yaw.GetSelectedId()));
+        controls.AddChild(GameControls.ActionButton("Import head GLB",()=>picker.PopupCenteredRatio(.8f)));
+        controls.AddChild(GameControls.ActionButton("Use procedural head",()=>ChangeSource(_resetSource)));
+        var l=HeadLandmarks.Default;
+        _landmarks[0]=Slider(controls,"Eye half-spacing",.15,.65,l.EyeSpacing);
+        _landmarks[1]=Slider(controls,"Eye height",-.6,.6,l.EyeHeight);
+        _landmarks[2]=Slider(controls,"Eye surface depth",.05,1.5,l.EyeSurfaceDepth);
+        _landmarks[3]=Slider(controls,"Nose height",-.65,.65,l.NoseHeight);
+        _landmarks[4]=Slider(controls,"Nose region width",.08,.4,l.NoseRegionWidth);
+        _landmarks[5]=Slider(controls,"Nose region height",.12,.55,l.NoseRegionHeight);
+        controls.AddChild(GameControls.ActionButton("Reset landmarks",()=>{ResetLandmarks();Refresh();}));
+        controls.AddChild(_status);controls.AddChild(_metrics);
+        controls.AddChild(GameControls.ActionButton("Benchmark 200 heads",RunBenchmark));
+        controls.AddChild(_benchmarkText);
+        foreach(var label in new[]{_source,_status,_metrics,_benchmarkText})
+            label.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        Refresh();
+    }
+
+    private HSlider Slider(VBoxContainer parent,string name,double min,double max,double initial)
+    {
+        var label=GameControls.Text($"{name}: {initial:F2}",14);
+        var slider=new HSlider{MinValue=min,MaxValue=max,Step=.01,Value=initial,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
+        parent.AddChild(label);parent.AddChild(slider);
+        slider.ValueChanged+=value=>{label.Text=$"{name}: {value:F2}";Refresh();};
+        return slider;
+    }
+
+    private void SetMorph(HeadParameters p)
+    {
+        _editing=true;
+        try{_morph[0].Value=p.HeadSize;_morph[1].Value=p.NoseSize;_morph[2].Value=p.EyeSize;}
+        finally{_editing=false;}
+        Refresh();
+    }
+
+    private void ResetLandmarks()
+    {
+        var p=HeadLandmarks.Default;
+        var values=new[]{p.EyeSpacing,p.EyeHeight,p.EyeSurfaceDepth,p.NoseHeight,p.NoseRegionWidth,p.NoseRegionHeight};
+        _editing=true;
+        try{for(var i=0;i<values.Length;i++)_landmarks[i].Value=values[i];}
+        finally{_editing=false;}
+    }
+
+    private void ChangeSource(Func<string> change)
+    {
+        try
+        {
+            _source.Text=change();ResetLandmarks();SetMorph(HeadParameters.Neutral);
+            _benchmarkText.Text="";
+        }
+        catch(Exception error){_status.Text=error.Message;GD.PushWarning(error.ToString());}
+    }
+
+    private void Refresh()
+    {
+        if(_editing||_morph.Any(x=>x is null)||_landmarks.Any(x=>x is null))return;
+        try
+        {
+            var p=new HeadParameters((float)_morph[0].Value,(float)_morph[1].Value,(float)_morph[2].Value);
+            var l=new HeadLandmarks((float)_landmarks[0].Value,(float)_landmarks[1].Value,(float)_landmarks[2].Value,
+                (float)_landmarks[3].Value,(float)_landmarks[4].Value,(float)_landmarks[5].Value);
+            _metrics.Text=_update(p,l,_native.ButtonPressed,_wire.ButtonPressed,_eyes.ButtonPressed);
+            _status.Text="";
+        }
+        catch(Exception error){_status.Text=error.Message;GD.PushWarning(error.ToString());}
+    }
+
+    private void RunBenchmark()
+    {
+        try{_benchmarkText.Text=_benchmark((int)_seed.Value);}
+        catch(Exception error){_status.Text=error.Message;GD.PushWarning(error.ToString());}
+    }
+}
