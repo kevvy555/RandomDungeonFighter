@@ -80,13 +80,13 @@ public sealed class UpperBodyNativeRig
         if(Skeleton is null){_pose=pose;return;}
         var rotations=pose.Rotations(Geometry.Skeleton);
         if(_correctedLeft!=pose.Left.ElbowBend||_correctedRight!=pose.Right.ElbowBend||
-            _correctedLeftLeg!=pose.LeftLeg||_correctedRightLeg!=pose.RightLeg)
+            CorrectiveAnglesChanged(_correctedLeftLeg,pose.LeftLeg)||CorrectiveAnglesChanged(_correctedRightLeg,pose.RightLeg))
         {
             var corrected=UpperBodyCorrectives.Apply(Geometry,pose);
             foreach(var section in corrected.Sections)
             {
                 var previous=CurrentGeometry.Section(section.Id);
-                if(!ReferenceEquals(previous.Mesh,section.Mesh)||!ReferenceEquals(previous.Normals,section.Normals))
+                if(!ReferenceEquals(previous.Mesh,section.Mesh)||!previous.Normals.SequenceEqual(section.Normals))
                     _instances[section.Id].Mesh=Upload(section);
             }
             CurrentGeometry=corrected;
@@ -98,6 +98,9 @@ public sealed class UpperBodyNativeRig
         _pose=pose;
         RefreshOverlays();
     }
+
+    private static bool CorrectiveAnglesChanged(LegPoseParameters a,LegPoseParameters b)
+        =>a.KneeFlexion!=b.KneeFlexion||a.AnkleFlexion!=b.AnkleFlexion||a.AnkleRoll!=b.AnkleRoll;
 
     public void Inspect(bool skeleton,bool wire)
     {
