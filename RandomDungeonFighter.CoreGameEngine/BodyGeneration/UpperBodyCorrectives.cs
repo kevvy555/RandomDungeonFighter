@@ -11,8 +11,9 @@ public static class UpperBodyCorrectives
     {
         ArgumentNullException.ThrowIfNull(geometry);ArgumentNullException.ThrowIfNull(pose);
         pose.Left.Validate();pose.Right.Validate();
-        if(pose.Left.ElbowBend==0&&pose.Right.ElbowBend==0)return geometry;
-        var sections=geometry.Sections.Select(s=>Correct(geometry,s,pose)).ToList();
+        pose.LeftLeg.Validate();pose.RightLeg.Validate();
+        if(pose.Left.ElbowBend==0&&pose.Right.ElbowBend==0&&!LowerBodyCorrectives.Active(pose))return geometry;
+        var sections=geometry.Sections.Select(s=>LowerBodyCorrectives.Apply(geometry,Correct(geometry,s,pose),pose)).ToList();
         return geometry with {Sections=Array.AsReadOnly(UpperBodyModel.AlignNormals(sections,geometry.Seams))};
     }
 
