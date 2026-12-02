@@ -29,9 +29,11 @@ public sealed class BodyHairPreviewLayer
     public int RootCount=>_roots.Length;
     public int TriangleCount=>_roots.Length*HairSettings.Budget(_detail).Segments*2;
 
-    public void SetReference(UpperBodyGeometry reference)
+    public void SetReference(UpperBodyGeometry reference)=>SetReference(new BodyHairSurface(reference));
+
+    public void SetReference(BodyHairSurface surface)
     {
-        _surface=new BodyHairSurface(reference);
+        _surface=surface??throw new ArgumentNullException(nameof(surface));
         _roots=_surface.Roots(_settings,_detail);
     }
 

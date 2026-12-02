@@ -1,5 +1,6 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration.Hair;
 using RandomDungeonFighter.Godot.GraphicsEngine.BodyGeneration;
 using RandomDungeonFighter.Godot.Game.Application;
 
@@ -51,6 +52,7 @@ public partial class BodyGenerationValidation : Node
             for(var i=0;i<tabs.GetTabCount();i++)tabs.CurrentTab=i;
             RemoveChild(screen);screen.Free();
             await VerifyUpperBodyRig();
+            await VerifyUpperBodyCrowd();
             var metric=model.Benchmark(200,42);
             GD.Print($"BODY_GENERATION_METRIC count=200 cpu_ms={metric.Milliseconds:F3} allocated_bytes={metric.Bytes} checksum={metric.Checksum:F5}");
             GD.Print("BODY_GENERATION_PASS");GetTree().Quit(0);
@@ -90,6 +92,20 @@ public partial class BodyGenerationValidation : Node
             }
         }
         finally{RemoveChild(rig.Root);rig.Root.Free();}
+    }
+
+    private async Task VerifyUpperBodyCrowd()
+    {
+        var crowd=new UpperBodyCrowdPreview();
+        AddChild(crowd.Root);
+        crowd.Root.Size=new Vector2(960,540);
+        try
+        {
+            GD.Print("BODY_CROWD_PREPARE "+crowd.Prepare(1,42,HairDetail.Combat));
+            var report=await crowd.Compare();
+            GD.Print("BODY_CROWD_METRIC "+report);
+        }
+        finally{RemoveChild(crowd.Root);crowd.Root.Free();}
     }
 
 }
