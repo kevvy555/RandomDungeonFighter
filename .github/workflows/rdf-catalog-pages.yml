@@ -1,0 +1,54 @@
+name: Deploy RDF Catalog
+on:
+  push:
+    branches: [RDFCatalog]
+    paths:
+      - 'RDFCatalog/**'
+      - '.github/workflows/rdf-catalog-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdf-catalog-pages
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/RDFCatalog'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check catalogue JavaScript
+        run: |
+          node --check RDFCatalog/app.mjs
+          node --check RDFCatalog/catalog.mjs
+          node RDFCatalog/tests/catalogTest.mjs
+      - name: Stage public website only
+        run: |
+          mkdir _site
+          cp RDFCatalog/index.html RDFCatalog/styles.css RDFCatalog/app.mjs RDFCatalog/catalog.mjs _site/
+          cp -R RDFCatalog/data _site/data
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
