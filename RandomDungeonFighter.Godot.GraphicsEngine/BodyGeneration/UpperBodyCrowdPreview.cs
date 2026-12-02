@@ -63,7 +63,7 @@ public sealed class UpperBodyCrowdPreview
                 var hp=HeadParameters.FromSeed(id);
                 var fit=ProceduralHeadAttachment.Create(headModel,hp,geometry);
                 var actor=new Node3D{Position=new Vector3((i%columns-(columns-1)*.5f)*2.15f,
-                    ((rows-1)*.5f-i/columns)*rowSpacing+(fullBody?.15f:-.35f),0)};
+                    ((rows-1)*.5f-i/columns)*rowSpacing+(fullBody ? .15f : -.35f),0)};
                 _crowd.AddChild(actor);
                 var rig=new UpperBodyNativeRig(_skin);actor.AddChild(rig.Root);rig.Rebuild(geometry);
                 foreach(var mesh in rig.Instances.Values)mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
