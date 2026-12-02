@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "0.1.0",
+  "repository": "kevvy555/RandomDungeonFighter",
+  "sourceBranch": "Development",
+  "sourceCommit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb",
+  "collections": [
+    {
+      "file": "items.json",
+      "categories": [
+        {
+          "id": "D01",
+          "name": "Materials",
+          "group": "Materials and items"
+        },
+        {
+          "id": "D02",
+          "name": "Item components",
+          "group": "Materials and items"
+        },
+        {
+          "id": "D03",
+          "name": "Weapons",
+          "group": "Materials and items"
+        },
+        {
+          "id": "D04",
+          "name": "Armour",
+          "group": "Materials and items"
+        },
+        {
+          "id": "D05",
+          "name": "Tools",
+          "group": "Materials and items"
+        },
+        {
+          "id": "D06",
+          "name": "Containers",
+          "group": "Materials and items"
+        },
+        {
+          "id": "D07",
+          "name": "Processing recipes",
+          "group": "Materials and items"
+        },
+        {
+          "id": "D08",
+          "name": "Crafting stations",
+          "group": "Materials and items"
+        }
+      ]
+    },
+    {
+      "file": "creatures-combat.json",
+      "categories": [
+        {
+          "id": "D09",
+          "name": "Species",
+          "group": "Creatures and anatomy"
+        },
+        {
+          "id": "D10",
+          "name": "Anatomy",
+          "group": "Creatures and anatomy"
+        },
+        {
+          "id": "D11",
+          "name": "Creature profiles",
+          "group": "Creatures and anatomy"
+        },
+        {
+          "id": "D12",
+          "name": "Character appearance",
+          "group": "Creatures and anatomy"
+        },
+        {
+          "id": "D13",
+          "name": "Skills",
+          "group": "Crafting and combat"
+        },
+        {
+          "id": "D14",
+          "name": "Magic and effects",
+          "group": "Crafting and combat"
+        },
+        {
+          "id": "D15",
+          "name": "Injuries",
+          "group": "Crafting and combat"
+        },
+        {
+          "id": "D16",
+          "name": "Combat actions",
+          "group": "Crafting and combat"
+        }
+      ]
+    },
+    {
+      "file": "world-balance.json",
+      "categories": [
+        {
+          "id": "D17",
+          "name": "Terrain",
+          "group": "World and dungeons"
+        },
+        {
+          "id": "D18",
+          "name": "Resource deposits",
+          "group": "World and dungeons"
+        },
+        {
+          "id": "D19",
+          "name": "Dungeon generation",
+          "group": "World and dungeons"
+        },
+        {
+          "id": "D20",
+          "name": "Dungeon objects",
+          "group": "World and dungeons"
+        },
+        {
+          "id": "D21",
+          "name": "Dungeon objectives",
+          "group": "World and dungeons"
+        },
+        {
+          "id": "D22",
+          "name": "Loot tables",
+          "group": "World and dungeons"
+        },
+        {
+          "id": "D23",
+          "name": "World generation",
+          "group": "World and dungeons"
+        },
+        {
+          "id": "D24",
+          "name": "Game balance",
+          "group": "Crafting and combat"
+        }
+      ]
+    },
+    {
+      "file": "assets.json",
+      "categories": [
+        {
+          "id": "A01",
+          "name": "3D models",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A02",
+          "name": "Textures",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A03",
+          "name": "Surface materials",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A04",
+          "name": "Icons and images",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A05",
+          "name": "Base body meshes",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A06",
+          "name": "Morph targets",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A07",
+          "name": "Hair and fur",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A08",
+          "name": "Skeletons and rigs",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A09",
+          "name": "Animations",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A10",
+          "name": "Sound effects",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A11",
+          "name": "Music and ambience",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A12",
+          "name": "Visual effects",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A13",
+          "name": "Fonts",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A14",
+          "name": "Shaders",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A15",
+          "name": "Procedural geometry",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A16",
+          "name": "Collision geometry",
+          "group": "Digital assets"
+        },
+        {
+          "id": "A17",
+          "name": "Legacy assets",
+          "group": "Digital assets"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,359 @@
+{
+  "sourceCommit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb",
+  "sourceTreeCount": 3199,
+  "sourceFilesInspected": [
+    "RandomDungeonFighter.CoreGameEngine/Items/Definitions/GameDataSeeder.cs",
+    "RandomDungeonFighter.CoreGameEngine/Items/Definitions/StubPartDefinitionService.cs",
+    "RandomDungeonFighter.CoreGameEngine/Items/DefaultWeaponCatalog.cs",
+    "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+    "RandomDungeonFighter.CoreGameEngine/Items/Definitions/DefaultHardLimits.cs",
+    "RandomDungeonFighter.CoreGameEngine/Gameplay/DungeonGenerationPreset.cs",
+    "RandomDungeonFighter.DAL/Data/species/human.json",
+    "RandomDungeonFighter.DAL/Data/species/orc.json",
+    "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+    "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+    "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+    "RandomDungeonFighter.CoreGameEngine/Dungeon/ObjectiveType.cs",
+    "RandomDungeonFighter.CoreGameEngine/Doors/DoorMaterialConfig.cs",
+    "RandomDungeonFighter.CoreGameEngine/Combat/WeaponType.cs"
+  ],
+  "unresolvedReferences": [
+    {
+      "id": "d07:recipe_extract_wood_ash",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_basalt",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_blacksteel",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_bronze",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_clay",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_coal",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_coke",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_copper_ingot",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_copper_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_basalt",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_copper_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_gold_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_granite",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_iron_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_limestone",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_obsidian_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crushed_sandstone",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_crystal_essence",
+      "missing": [
+        "d01:mat_essence_energy",
+        "d01:mat_crystal_drained"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_dirt",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_dragonbone",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_wood_ebony",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_gold_ingot",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_gold_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_granite",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_gravel",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_ground_bone",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_iron",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_iron_impurities",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_iron_ingot",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_iron_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_iron_ore_powder",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_leather",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_limestone",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_mithril",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_molten_copper",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_molten_gold",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_molten_iron",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_wood_oak",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_obsidian",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_obsidian_ore",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_ogre_bone",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_orichalcum",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_platinum",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_pure_iron",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_refined_iron_ingot",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_sand",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_sandstone",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_silver",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_slag",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_steel",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_tin",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_extract_wood_yew",
+      "missing": [
+        "d01:mat_essence_energy"
+      ]
+    },
+    {
+      "id": "d07:recipe_forge_starsteel",
+      "missing": [
+        "d01:mat_starsteel_forged"
+      ]
+    },
+    {
+      "id": "d07:recipe_purify_mithril",
+      "missing": [
+        "d01:mat_mithril_pure",
+        "d01:mat_impurities"
+      ]
+    },
+    {
+      "id": "d07:recipe_stabilize_dragonbone",
+      "missing": [
+        "d01:mat_dragonbone_stabilized"
+      ]
+    }
+  ],
+  "limitations": [
+    "Path-level asset inventory; binary contents and licences not checked.",
+    "Seed arguments preserved, not executed C#; authored local overrides excluded.",
+    "Empty categories and evidence-only entries are not completed definition catalogues."
+  ]
+}

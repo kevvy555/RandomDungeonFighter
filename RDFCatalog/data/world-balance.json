@@ -1,0 +1,1296 @@
+[
+  {
+    "id": "D17",
+    "name": "Terrain",
+    "group": "World and dungeons",
+    "records": [
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-brokenrock-png",
+        "name": "BrokenRock.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/BrokenRock.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-brokenrock-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-compact-earthy-dirt-png",
+        "name": "Compact earthy dirt.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Compact earthy dirt.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-compact-earthy-dirt-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-corrupted-desert-png",
+        "name": "Corrupted desert.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Corrupted desert.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-corrupted-desert-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-corrupted-grass-png",
+        "name": "Corrupted grass.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Corrupted grass.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-corrupted-grass-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-corrupted-rock-png",
+        "name": "Corrupted Rock.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Corrupted Rock.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-corrupted-rock-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-cracked-dry-desert-png",
+        "name": "Cracked dry desert.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Cracked dry desert.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-cracked-dry-desert-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-cracked-plateau-rock-png",
+        "name": "Cracked Plateau Rock.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Cracked Plateau Rock.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-cracked-plateau-rock-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-dark-basalt-rock-png",
+        "name": "Dark basalt rock.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Dark basalt rock.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-dark-basalt-rock-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-desert-png",
+        "name": "Desert.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Desert.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-desert-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-doortop-png",
+        "name": "DoorTop.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/DoorTop.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-doortop-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-doortopright-png",
+        "name": "DoorTopRight.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/DoorTopRight.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-doortopright-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-dry-grass-variant-png",
+        "name": "Dry grass variant.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Dry grass variant.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-dry-grass-variant-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-dungeon-edge-grass-png",
+        "name": "dungeon-edge grass.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/dungeon-edge grass.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-dungeon-edge-grass-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-forest-floor-png",
+        "name": "Forest Floor.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Forest Floor.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-forest-floor-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-frosted-rough-ice-png",
+        "name": "Frosted rough ice.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Frosted rough ice.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-frosted-rough-ice-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-grass-png",
+        "name": "Grass.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/Grass.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-grass-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-gravel-field-variation-png",
+        "name": "Gravel field variation.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Gravel field variation.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-gravel-field-variation-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-harsh-barren-mountain-png",
+        "name": "Harsh barren mountain.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Harsh barren mountain.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-harsh-barren-mountain-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-lava-png",
+        "name": "Lava.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Lava.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-lava-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-light-stone-rock-png",
+        "name": "Light stone rock.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Light stone rock.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-light-stone-rock-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-lush-grass-variant-png",
+        "name": "Lush grass variant.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Lush grass variant.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-lush-grass-variant-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-marbletile-old-png",
+        "name": "MarbleTile_Old.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/MarbleTile_Old.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-marbletile-old-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-marsh-png",
+        "name": "Marsh.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Marsh.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-marsh-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-mossy-rock-png",
+        "name": "Mossy rock.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Mossy rock.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-mossy-rock-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-overgrown-grass-png",
+        "name": "Overgrown grass.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Overgrown grass.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-overgrown-grass-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-plains-variant-png",
+        "name": "Plains variant.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Plains variant.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-plains-variant-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-red-sand-desert-png",
+        "name": "Red sand desert.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Red sand desert.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-red-sand-desert-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-rock-png",
+        "name": "Rock.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/Rock.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-rock-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-rocky-desert-png",
+        "name": "Rocky desert.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Rocky desert.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-rocky-desert-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-rocky-ground-png",
+        "name": "Rocky ground.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Rocky ground.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-rocky-ground-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-salt-flat-desert-png",
+        "name": "Salt flat desert.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Salt flat desert.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-salt-flat-desert-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-sea-png",
+        "name": "Sea.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Sea.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-sea-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-snow-png",
+        "name": "Snow.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Snow.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-snow-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-sparse-shrub-desert-png",
+        "name": "Sparse shrub desert.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Sparse shrub desert.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-sparse-shrub-desert-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-stairs-png",
+        "name": "Stairs.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/Stairs.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-stairs-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-stairsentrance-png",
+        "name": "StairsEntrance.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/StairsEntrance.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-stairsentrance-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-swamp-png",
+        "name": "Swamp.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Swamp.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-swamp-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-basalt-png",
+        "name": "tile_basalt.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_basalt.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-basalt-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-clay-png",
+        "name": "tile_clay.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_clay.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-clay-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-dirt-png",
+        "name": "tile_dirt.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_dirt.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-dirt-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-granite-png",
+        "name": "tile_granite.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_granite.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-granite-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-gravel-png",
+        "name": "tile_gravel.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_gravel.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-gravel-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-limestone-png",
+        "name": "tile_limestone.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_limestone.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-limestone-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-obsidian-png",
+        "name": "tile_obsidian.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_obsidian.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-obsidian-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-coal-png",
+        "name": "tile_ore_coal.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_ore_coal.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-coal-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-copper-png",
+        "name": "tile_ore_copper.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_ore_copper.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-copper-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-gold-png",
+        "name": "tile_ore_gold.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_ore_gold.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-gold-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-iron-png",
+        "name": "tile_ore_iron.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_ore_iron.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-iron-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-obsidian-png",
+        "name": "tile_ore_obsidian.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_ore_obsidian.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-ore-obsidian-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-sand-png",
+        "name": "tile_sand.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_sand.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-sand-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-sandstone-png",
+        "name": "tile_sandstone.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Dungeon/WorldMaterials/tile_sandstone.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-dungeon-worldmaterials-tile-sandstone-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-tile-snow-png",
+        "name": "tile_snow.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/tile_snow.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-tile-snow-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-tiles-png",
+        "name": "Tiles.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/Tiles.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-tiles-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-trampled-grass-variant-png",
+        "name": "Trampled grass variant.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Trampled grass variant.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-trampled-grass-variant-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-wall-png",
+        "name": "Wall.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/Wall.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-wall-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      },
+      {
+        "id": "d17:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-wildflower-grass-variant-png",
+        "name": "Wildflower grass variant.png",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.GraphicsEngine/Content/Images/Tiles/SurfaceTerrain/Wildflower grass variant.png",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "kind": "terrain art reference"
+        },
+        "references": [
+          "a02:randomdungeonfighter-graphicsengine-content-images-tiles-surfaceterrain-wildflower-grass-variant-png"
+        ],
+        "note": "Visual resource, not a physical terrain definition."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D18",
+    "name": "Resource deposits",
+    "group": "World and dungeons",
+    "records": [
+      {
+        "id": "d18:mat_coal",
+        "name": "Coal occurrence",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/GameDataSeeder.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceArguments": "Id: new DefinitionId(\"mat_coal\"),\n                    DisplayName: \"Coal\",\n                    BaseProps: new MaterialProps(\n                        Density: 1.3, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.05,\n                        MagicalAffinity: 0.02, MagicalConductivity: 0.01, Stability: 25.0, InherentEssence: 1.0),\n                    MapColor: 0xFF231E1E,\n                    MiningPurityRange: new MiningStatRange(Min: 0.40, Max: 0.70), \n                    MiningYieldRange:  new MiningStatRange(Min: 0.40, Max: 0.90),\n                    WorldRarity: 1.0f",
+          "worldRarity": 1
+        },
+        "references": [
+          "d01:mat_coal"
+        ],
+        "note": "Only explicit mining/rarity seed settings; generation rules not inferred."
+      },
+      {
+        "id": "d18:mat_copper_ore",
+        "name": "Copper Ore occurrence",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/GameDataSeeder.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceArguments": "Id: new DefinitionId(\"mat_copper_ore\"),\n                    DisplayName: \"Copper Ore\",\n                    BaseProps: new MaterialProps(\n                        Density: 4.2, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.15,\n                        MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 38.0, InherentEssence: 8.0),\n                    MapColor: 0xFF468C78,\n                    MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.65), \n                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75),\n                    WorldRarity: 2.0f",
+          "worldRarity": 2
+        },
+        "references": [
+          "d01:mat_copper_ore"
+        ],
+        "note": "Only explicit mining/rarity seed settings; generation rules not inferred."
+      },
+      {
+        "id": "d18:mat_gold_ore",
+        "name": "Gold Ore occurrence",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/GameDataSeeder.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceArguments": "Id: new DefinitionId(\"mat_gold_ore\"),\n                    DisplayName: \"Gold Ore\",\n                    BaseProps: new MaterialProps(\n                        Density: 6.0, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.2,\n                        MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 42.0, InherentEssence: 20.0),\n                    MapColor: 0xFFC8B43C,\n                    MiningPurityRange: new MiningStatRange(Min: 0.15, Max: 0.70), \n                    MiningYieldRange:  new MiningStatRange(Min: 0.05, Max: 0.35),\n                    WorldRarity: 5.0f",
+          "worldRarity": 5
+        },
+        "references": [
+          "d01:mat_gold_ore"
+        ],
+        "note": "Only explicit mining/rarity seed settings; generation rules not inferred."
+      },
+      {
+        "id": "d18:mat_iron_ore",
+        "name": "Iron Ore occurrence",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/GameDataSeeder.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceArguments": "Id: new DefinitionId(\"mat_iron_ore\"),\n                    DisplayName: \"Iron Ore\",\n                    BaseProps: new MaterialProps(\n                        Density: 5.2, StructuralStrength: 0.3, Durability: 0.4, Flexibility: 0.1,\n                        MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 35.0, InherentEssence: 12.0),\n                    IconPath: \"01_Raw_Iron_Ore\",\n                    MapColor: 0xFFAA4422,\n                    MiningPurityRange: new MiningStatRange(Min: 0.25, Max: 0.75), \n                    MiningYieldRange:  new MiningStatRange(Min: 0.30, Max: 0.80),\n                    WorldRarity: 1.5f",
+          "worldRarity": 1.5
+        },
+        "references": [
+          "d01:mat_iron_ore"
+        ],
+        "note": "Only explicit mining/rarity seed settings; generation rules not inferred."
+      },
+      {
+        "id": "d18:mat_obsidian_ore",
+        "name": "Obsidian Ore occurrence",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/GameDataSeeder.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceArguments": "Id: new DefinitionId(\"mat_obsidian_ore\"),\n                    DisplayName: \"Obsidian Ore\",\n                    BaseProps: new MaterialProps(\n                        Density: 2.4, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.02,\n                        MagicalAffinity: 0.35, MagicalConductivity: 0.3, Stability: 50.0, InherentEssence: 15.0),\n                    MapColor: 0xFF321446,\n                    MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.70),\n                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75),\n                    WorldRarity: 4.0f",
+          "worldRarity": 4
+        },
+        "references": [
+          "d01:mat_obsidian_ore"
+        ],
+        "note": "Only explicit mining/rarity seed settings; generation rules not inferred."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D19",
+    "name": "Dungeon generation",
+    "group": "World and dungeons",
+    "records": [
+      {
+        "id": "d19:preset-defaults",
+        "name": "Dungeon generation preset defaults",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Gameplay/DungeonGenerationPreset.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "Name": "New Preset",
+          "MinLevelSpacing": 1,
+          "MaxLevelSpacing": 3,
+          "GalaxyName": "Default Galaxy",
+          "SolarSystemName": "Default System",
+          "CelestialBodyName": "Dungeon Planet",
+          "DungeonName": "The Dungeon",
+          "MinCorridorLength": 5,
+          "MaxCorridorLength": 50,
+          "MinCorridorWidth": 2,
+          "MaxCorridorWidth": 6,
+          "JunctionRoomChancePercent": 50,
+          "CrossJunctionPercent": 20,
+          "TJunctionPercent": 20,
+          "RightTurnPercent": 15,
+          "LeftTurnPercent": 15,
+          "DeadEndPercent": 15,
+          "MaxDoorsPerCorridor": 3,
+          "MinDoorsPerRoom": 1,
+          "MaxDoorsPerRoom": 4,
+          "MinDoorWidth": 1,
+          "MaxDoorWidth": 3,
+          "MinimumDoorSpacing": 3,
+          "LockedDoorPercent": 15,
+          "DoorSwingMode": 2,
+          "MinPolygonVertices": 5,
+          "MaxPolygonVertices": 12,
+          "MinimumStructureSpacing": 2,
+          "MaxPlacementAttempts": 20,
+          "StairChancePercent": 15,
+          "MonsterBaseBudget": 500,
+          "MaxMonstersPerRoom": 20,
+          "MaxMonstersPerCorridor": 5,
+          "MonsterMaxPerLevel": 2000
+        },
+        "references": [],
+        "note": "Explicit property initializers only; not a saved preset."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D20",
+    "name": "Dungeon objects",
+    "group": "World and dungeons",
+    "records": [
+      {
+        "id": "d20:door-material-config",
+        "name": "Door material configuration",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Doors/DoorMaterialConfig.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceType": "DoorMaterialConfig"
+        },
+        "references": [],
+        "note": "Configuration type; individual material values not extracted."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D21",
+    "name": "Dungeon objectives",
+    "group": "World and dungeons",
+    "records": [
+      {
+        "id": "d21:killboss",
+        "name": "KillBoss",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Dungeon/ObjectiveType.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "explicitValue": null
+        },
+        "references": [],
+        "note": ""
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D22",
+    "name": "Loot tables",
+    "group": "World and dungeons",
+    "records": [
+      {
+        "id": "d22:dwarf",
+        "name": "Dwarf loot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "material": "mat_meat",
+          "count": 1
+        },
+        "references": [
+          "d09:dwarf",
+          "d01:mat_meat"
+        ],
+        "note": "Species combat loot field; not a general loot table."
+      },
+      {
+        "id": "d22:elf",
+        "name": "Elf loot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "material": "mat_meat",
+          "count": 1
+        },
+        "references": [
+          "d09:elf",
+          "d01:mat_meat"
+        ],
+        "note": "Species combat loot field; not a general loot table."
+      },
+      {
+        "id": "d22:human",
+        "name": "Human loot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "material": "mat_meat",
+          "count": 1
+        },
+        "references": [
+          "d09:human",
+          "d01:mat_meat"
+        ],
+        "note": "Species combat loot field; not a general loot table."
+      },
+      {
+        "id": "d22:orc_boss",
+        "name": "Orc Boss loot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "material": "mat_meat",
+          "count": 4
+        },
+        "references": [
+          "d09:orc_boss",
+          "d01:mat_meat"
+        ],
+        "note": "Species combat loot field; not a general loot table."
+      },
+      {
+        "id": "d22:orc",
+        "name": "Orc loot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "material": "mat_meat",
+          "count": 2
+        },
+        "references": [
+          "d09:orc",
+          "d01:mat_meat"
+        ],
+        "note": "Species combat loot field; not a general loot table."
+      },
+      {
+        "id": "d22:orc_spider",
+        "name": "Orc Spider loot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "material": "mat_meat",
+          "count": 3
+        },
+        "references": [
+          "d09:orc_spider",
+          "d01:mat_meat"
+        ],
+        "note": "Species combat loot field; not a general loot table."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D23",
+    "name": "World generation",
+    "group": "World and dungeons",
+    "records": [
+      {
+        "id": "d23:celestial-body-state-contract",
+        "name": "Celestial body state contract",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Spatial/CelestialBodyState.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceType": "CelestialBodyState.cs"
+        },
+        "references": [],
+        "note": "Static source reference only; runtime instances excluded."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D24",
+    "name": "Game balance",
+    "group": "Crafting and combat",
+    "records": [
+      {
+        "id": "d24:default-hard-limits",
+        "name": "Default hard limits",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/DefaultHardLimits.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "MaxTotalParts": 128,
+          "MaxStructuralParts": 64,
+          "MaxFinishingParts": 64,
+          "MaxAugmentParts": 256,
+          "MaxMajorLinks": 128,
+          "MaxMajorDepth": 32,
+          "MaxCycles": 16,
+          "MaxMultiFinishingPerMajorAnchor": 8,
+          "MaxAugmentsPerHostPart": 16,
+          "MaxAugmentNestingDepth": 8,
+          "MaxTotalAugments": 256,
+          "MaxActiveAmplifiers": 16,
+          "MaxReinforcementMultiplierPerJoint": 5,
+          "MaxPassiveDrainFractionPerMinute": 0.25,
+          "InstabilityMax": 1000,
+          "InstabilityCriticalThreshold": 700,
+          "InstabilityCollapseThreshold": 900,
+          "MaxPartScaleMultiplier": 20,
+          "MaxItemExtentTiles": 64,
+          "MaxItemMass": 5000,
+          "MQMin": 1,
+          "MQMax": 1000,
+          "AQMin": 1,
+          "AQMax": 1000,
+          "MaxStrengthMultiplierFromMQ": 2,
+          "MaxDurabilityMultiplierFromMQ": 2,
+          "MaxConductivityMultiplierFromMQ": 2,
+          "MaxDensityReductionFromMQ": 0.25,
+          "MaxAnchorToleranceMultiplierFromAQ": 2,
+          "MaxHandlingDemandReductionFromAQ": 0.35,
+          "MaxReinforcementDrainReductionFromAQ": 0.35,
+          "MaxEdgePrecisionBonusFromAQ": 0.35,
+          "MaxSimultaneousStatusEffectsFromItem": 8,
+          "MaxStacksPerEffectType": 8,
+          "MaxTotalDamageMultiplierFromEffects": 2,
+          "MaxOnHitLifeforceRestoreFraction": 0.05,
+          "MinHandlingRatioToInitiateAttack": 0.05,
+          "ReinforcementLifeforceCostPerStress": 0.0025,
+          "MaxDetachCascadeIterations": 32
+        },
+        "references": [],
+        "note": ""
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  }
+]

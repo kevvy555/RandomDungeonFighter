@@ -1,0 +1,2494 @@
+[
+  {
+    "id": "D09",
+    "name": "Species",
+    "group": "Creatures and anatomy",
+    "records": [
+      {
+        "id": "d09:dwarf",
+        "name": "Dwarf",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "DisplayName": "Dwarf",
+          "MinTotalHeight": 0.9,
+          "MaxTotalHeight": 1.3,
+          "sourceArguments": "SpeciesId:             Id,\n            DisplayName:           \"Dwarf\",\n            BodyPartSlots:         BuildDwarfSlots(),\n            DefaultBodyMaterialId: Flesh,\n            MinTotalHeight:        0.9,\n            MaxTotalHeight:        1.3"
+        },
+        "references": [],
+        "note": "C# seed; packaged JSON may override anatomy."
+      },
+      {
+        "id": "d09:elf",
+        "name": "Elf",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "DisplayName": "Elf",
+          "MinTotalHeight": 1.7,
+          "MaxTotalHeight": 2.1,
+          "sourceArguments": "SpeciesId:             Id,\n            DisplayName:           \"Elf\",\n            BodyPartSlots:         BuildElfSlots(),\n            DefaultBodyMaterialId: Flesh,\n            MinTotalHeight:        1.7,\n            MaxTotalHeight:        2.1"
+        },
+        "references": [],
+        "note": "C# seed; packaged JSON may override anatomy."
+      },
+      {
+        "id": "d09:human",
+        "name": "Human",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "DisplayName": "Human",
+          "MinTotalHeight": 1.6,
+          "MaxTotalHeight": 1.9,
+          "sourceArguments": "SpeciesId:            Id,\n            DisplayName:          \"Human\",\n            BodyPartSlots:        BuildHumanSlots(),\n            DefaultBodyMaterialId: Flesh,\n            MinTotalHeight:       1.6,\n            MaxTotalHeight:       1.9"
+        },
+        "references": [],
+        "note": "C# seed; packaged JSON may override anatomy."
+      },
+      {
+        "id": "d09:orc",
+        "name": "Orc",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "DisplayName": "Orc",
+          "MinTotalHeight": 1.7,
+          "MaxTotalHeight": 2.2,
+          "sourceArguments": "SpeciesId:             Id,\n            DisplayName:           \"Orc\",\n            BodyPartSlots:         BuildOrcSlots(),\n            DefaultBodyMaterialId: Flesh,\n            MinTotalHeight:        1.7,\n            MaxTotalHeight:        2.2"
+        },
+        "references": [],
+        "note": "C# seed; packaged JSON may override anatomy."
+      },
+      {
+        "id": "d09:orc_boss",
+        "name": "Orc Boss",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "DisplayName": "Orc Boss",
+          "MinTotalHeight": 2.125,
+          "MaxTotalHeight": 2.75,
+          "sourceArguments": "SpeciesId:             Id,\n            DisplayName:           \"Orc Boss\",\n            BodyPartSlots:         BuildOrcBossSlots(),\n            DefaultBodyMaterialId: Flesh,\n            MinTotalHeight:        2.125,   \n            MaxTotalHeight:        2.75"
+        },
+        "references": [],
+        "note": "C# seed; packaged JSON may override anatomy."
+      },
+      {
+        "id": "d09:orc_spider",
+        "name": "Orc Spider",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "DisplayName": "Orc Spider",
+          "MinTotalHeight": 1.7,
+          "MaxTotalHeight": 2.2,
+          "sourceArguments": "SpeciesId:             Id,\n            DisplayName:           \"Orc Spider\",\n            BodyPartSlots:         BuildOrcSpiderSlots(),\n            DefaultBodyMaterialId: Flesh,\n            MinTotalHeight:        1.7,\n            MaxTotalHeight:        2.2"
+        },
+        "references": [],
+        "note": "C# seed; packaged JSON may override anatomy."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D10",
+    "name": "Anatomy",
+    "group": "Creatures and anatomy",
+    "records": [
+      {
+        "id": "d10:human-head-0-ear-1",
+        "name": "Human - Ear",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Ear",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.02,
+          "maxWidth": 0.04,
+          "minHeight": 0.05,
+          "maxHeight": 0.07,
+          "minDepth": 0.01,
+          "maxDepth": 0.02,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.3,
+          "tissues": [
+            "Skin",
+            "Flesh"
+          ],
+          "parent": "Head-0"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-head-0-eye-0",
+        "name": "Human - Eye",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.02,
+          "maxWidth": 0.03,
+          "minHeight": 0.02,
+          "maxHeight": 0.03,
+          "minDepth": 0.02,
+          "maxDepth": 0.025,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.2,
+          "tissues": [
+            "Flesh"
+          ],
+          "parent": "Head-0"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-finger-6",
+        "name": "Human - Finger",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Finger",
+          "minCount": 10,
+          "maxCount": 10,
+          "minWidth": 0.01,
+          "maxWidth": 0.02,
+          "minHeight": 0.06,
+          "maxHeight": 0.09,
+          "minDepth": 0.01,
+          "maxDepth": 0.02,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.1,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": 0,
+            "maxRotationRadians": 1.57,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-foot-9",
+        "name": "Human - Foot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Foot",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.07,
+          "maxWidth": 0.11,
+          "minHeight": 0.05,
+          "maxHeight": 0.08,
+          "minDepth": 0.22,
+          "maxDepth": 0.28,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -0.7,
+            "maxRotationRadians": 0.7,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-hand-5",
+        "name": "Human - Hand",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.07,
+          "maxWidth": 0.1,
+          "minHeight": 0.1,
+          "maxHeight": 0.14,
+          "minDepth": 0.02,
+          "maxDepth": 0.04,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -1.0471976,
+            "maxRotationRadians": 1.0471976,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-head-0",
+        "name": "Human - Head",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Head",
+          "minCount": 1,
+          "maxCount": 1,
+          "minWidth": 0.17,
+          "maxWidth": 0.22,
+          "minHeight": 0.21,
+          "maxHeight": 0.26,
+          "minDepth": 0.17,
+          "maxDepth": 0.21,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "spritePathTemplate": null,
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -1.5707963,
+            "maxRotationRadians": 1.5707963,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-organ-0",
+        "name": "Human - Head",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "organType": "Head",
+          "count": 1,
+          "containedIn": "Head",
+          "isVital": true,
+          "deathTimerSeconds": null,
+          "specialAbilityId": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-lowerarm-4",
+        "name": "Human - LowerArm",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.05,
+          "maxWidth": 0.08,
+          "minHeight": 0.07,
+          "maxHeight": 0.09,
+          "minDepth": 0.05,
+          "maxDepth": 0.08,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": -0.1,
+            "maxRotationRadians": 2.6,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-lowerleg-8",
+        "name": "Human - LowerLeg",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerLeg",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.07,
+          "maxWidth": 0.11,
+          "minHeight": 0.36,
+          "maxHeight": 0.44,
+          "minDepth": 0.07,
+          "maxDepth": 0.11,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.8,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": -2.4,
+            "maxRotationRadians": 0.1,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-head-0-nose-2",
+        "name": "Human - Nose",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Nose",
+          "minCount": 1,
+          "maxCount": 1,
+          "minWidth": 0.02,
+          "maxWidth": 0.04,
+          "minHeight": 0.03,
+          "maxHeight": 0.05,
+          "minDepth": 0.02,
+          "maxDepth": 0.04,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.4,
+          "tissues": [
+            "Skin",
+            "Flesh"
+          ],
+          "parent": "Head-0"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-shoulder-2",
+        "name": "Human - Shoulder",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Shoulder",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.069,
+          "maxWidth": 0.115,
+          "minHeight": 0.035,
+          "maxHeight": 0.058,
+          "minDepth": 0.069,
+          "maxDepth": 0.115,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.8,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": 0,
+            "maxRotationRadians": 0,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-toe-10",
+        "name": "Human - Toe",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Toe",
+          "minCount": 10,
+          "maxCount": 10,
+          "minWidth": 0.01,
+          "maxWidth": 0.02,
+          "minHeight": 0.03,
+          "maxHeight": 0.05,
+          "minDepth": 0.02,
+          "maxDepth": 0.04,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.05,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": -0.5,
+            "maxRotationRadians": 0.5,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-organ-1",
+        "name": "Human - Torso",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "organType": "Torso",
+          "count": 1,
+          "containedIn": "Torso",
+          "isVital": true,
+          "deathTimerSeconds": 5,
+          "specialAbilityId": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-organ-2",
+        "name": "Human - Torso",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "organType": "Torso",
+          "count": 2,
+          "containedIn": "Torso",
+          "isVital": false,
+          "deathTimerSeconds": null,
+          "specialAbilityId": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-torso-1",
+        "name": "Human - Torso",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Torso",
+          "minCount": 1,
+          "maxCount": 1,
+          "minWidth": 0.35,
+          "maxWidth": 0.5,
+          "minHeight": 0.5,
+          "maxHeight": 0.65,
+          "minDepth": 0.2,
+          "maxDepth": 0.28,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-upperarm-3",
+        "name": "Human - UpperArm",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.06,
+          "maxWidth": 0.1,
+          "minHeight": 0.075,
+          "maxHeight": 0.1,
+          "minDepth": 0.06,
+          "maxDepth": 0.1,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.2,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -3.1415927,
+            "maxRotationRadians": 3.1415927,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:human-upperleg-7",
+        "name": "Human - UpperLeg",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.09,
+          "maxWidth": 0.14,
+          "minHeight": 0.38,
+          "maxHeight": 0.48,
+          "minDepth": 0.09,
+          "maxDepth": 0.14,
+          "materialOverride": null,
+          "bleedRateMultiplier": 2,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -1.57,
+            "maxRotationRadians": 2,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-organ-0",
+        "name": "Orc - Brain",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "organType": "Brain",
+          "count": 1,
+          "containedIn": "Head",
+          "isVital": true,
+          "deathTimerSeconds": null,
+          "specialAbilityId": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-head-0-ear-1",
+        "name": "Orc - Ear",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Ear",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.03,
+          "maxWidth": 0.05,
+          "minHeight": 0.06,
+          "maxHeight": 0.09,
+          "minDepth": 0.01,
+          "maxDepth": 0.02,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.3,
+          "tissues": [
+            "Skin",
+            "Flesh"
+          ],
+          "parent": "Head-0"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-head-0-eye-0",
+        "name": "Orc - Eye",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.03,
+          "maxWidth": 0.04,
+          "minHeight": 0.03,
+          "maxHeight": 0.04,
+          "minDepth": 0.025,
+          "maxDepth": 0.03,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.2,
+          "tissues": [
+            "Flesh"
+          ],
+          "parent": "Head-0"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-finger-5",
+        "name": "Orc - Finger",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Finger",
+          "minCount": 8,
+          "maxCount": 8,
+          "minWidth": 0.015,
+          "maxWidth": 0.025,
+          "minHeight": 0.07,
+          "maxHeight": 0.11,
+          "minDepth": 0.015,
+          "maxDepth": 0.025,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.1,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": 0,
+            "maxRotationRadians": 1.57,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-foot-8",
+        "name": "Orc - Foot",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Foot",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.09,
+          "maxWidth": 0.14,
+          "minHeight": 0.06,
+          "maxHeight": 0.1,
+          "minDepth": 0.25,
+          "maxDepth": 0.32,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -0.7,
+            "maxRotationRadians": 0.7,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-hand-4",
+        "name": "Orc - Hand",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.1,
+          "maxWidth": 0.14,
+          "minHeight": 0.12,
+          "maxHeight": 0.18,
+          "minDepth": 0.03,
+          "maxDepth": 0.05,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -1.0471976,
+            "maxRotationRadians": 1.0471976,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-head-0",
+        "name": "Orc - Head",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Head",
+          "minCount": 1,
+          "maxCount": 1,
+          "minWidth": 0.22,
+          "maxWidth": 0.28,
+          "minHeight": 0.25,
+          "maxHeight": 0.3,
+          "minDepth": 0.2,
+          "maxDepth": 0.25,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "spritePathTemplate": null,
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -1.5707963,
+            "maxRotationRadians": 1.5707963,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-organ-1",
+        "name": "Orc - Heart",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "organType": "Heart",
+          "count": 1,
+          "containedIn": "Torso",
+          "isVital": true,
+          "deathTimerSeconds": 5,
+          "specialAbilityId": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-lowerarm-3",
+        "name": "Orc - LowerArm",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.08,
+          "maxWidth": 0.12,
+          "minHeight": 0.08,
+          "maxHeight": 0.1,
+          "minDepth": 0.08,
+          "maxDepth": 0.12,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": -0.1,
+            "maxRotationRadians": 2.6,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-lowerleg-7",
+        "name": "Orc - LowerLeg",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerLeg",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.1,
+          "maxWidth": 0.14,
+          "minHeight": 0.4,
+          "maxHeight": 0.5,
+          "minDepth": 0.1,
+          "maxDepth": 0.14,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.8,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": -2.4,
+            "maxRotationRadians": 0.1,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-organ-2",
+        "name": "Orc - Lung",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "organType": "Lung",
+          "count": 2,
+          "containedIn": "Torso",
+          "isVital": true,
+          "deathTimerSeconds": 30,
+          "specialAbilityId": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-torso-1",
+        "name": "Orc - Torso",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Torso",
+          "minCount": 1,
+          "maxCount": 1,
+          "minWidth": 0.45,
+          "maxWidth": 0.6,
+          "minHeight": 0.55,
+          "maxHeight": 0.7,
+          "minDepth": 0.25,
+          "maxDepth": 0.35,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.5,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-upperarm-2",
+        "name": "Orc - UpperArm",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.1,
+          "maxWidth": 0.16,
+          "minHeight": 0.085,
+          "maxHeight": 0.11,
+          "minDepth": 0.1,
+          "maxDepth": 0.14,
+          "materialOverride": null,
+          "bleedRateMultiplier": 1.2,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -3.1415927,
+            "maxRotationRadians": 3.1415927,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d10:orc-upperleg-6",
+        "name": "Orc - UpperLeg",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/species/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minCount": 2,
+          "maxCount": 2,
+          "minWidth": 0.13,
+          "maxWidth": 0.18,
+          "minHeight": 0.42,
+          "maxHeight": 0.52,
+          "minDepth": 0.13,
+          "maxDepth": 0.18,
+          "materialOverride": null,
+          "bleedRateMultiplier": 2,
+          "tissues": [
+            "Skin",
+            "Flesh",
+            "Bone"
+          ],
+          "jointConstraint": {
+            "jointType": "BallSocket",
+            "minRotationRadians": -1.57,
+            "maxRotationRadians": 2,
+            "restRotationRadians": 0
+          },
+          "parent": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D11",
+    "name": "Creature profiles",
+    "group": "Creatures and anatomy",
+    "records": [
+      {
+        "id": "d11:dwarf",
+        "name": "Dwarf profile",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "combat": {
+            "BaseDamage": 10,
+            "AttackCooldown": 1.3,
+            "AttackRange": 1.2,
+            "VisionRange": 30,
+            "VisionArcDegrees": 110,
+            "LootMaterialId": "mat_meat",
+            "LootCount": 1
+          },
+          "spawn": {
+            "MinDepthLevel": 0,
+            "MaxPerLevel": 20,
+            "SpawnChance": 0,
+            "BaseStatMin": 2,
+            "BaseStatMax": 6,
+            "StatScalePerLevel": 0.4,
+            "BaseStamina": 120,
+            "StaminaRegenPerSecond": 4,
+            "BaseHealth": 100,
+            "HealthRegenPerSecond": 0.8,
+            "SpeedTilesPerSecond": 2,
+            "SpritePrefix": "Images/Monsters/Dwarf/Dwarf",
+            "DeadSpritePath": "Images/Monsters/Dwarf/DeadDwarf",
+            "CollisionRadius": 0.45
+          },
+          "combatSource": "SpeciesId:        Id,\n            BaseDamage:       10.0,\n            AttackCooldown:   1.3f,\n            AttackRange:      1.2f,\n            VisionRange:      30f,\n            VisionArcDegrees: 110f,\n            LootMaterialId:   \"mat_meat\",\n            LootCount:        1",
+          "spawnSource": "SpeciesId:             Id,\n            MinDepthLevel:         0,\n            MaxPerLevel:           20,\n            SpawnChance:           0.0f,   \n            BaseStatMin:           2,\n            BaseStatMax:           6,\n            StatScalePerLevel:     0.4f,\n            BaseStamina:           120.0,\n            StaminaRegenPerSecond: 4.0,\n            BaseHealth:            100.0,\n            HealthRegenPerSecond:  0.8f,\n            SpeedTilesPerSecond:   2.0f,\n            SpritePrefix:          \"Images/Monsters/Dwarf/Dwarf\",\n            DeadSpritePath:        \"Images/Monsters/Dwarf/DeadDwarf\",\n            CollisionRadius:       0.45f"
+        },
+        "references": [
+          "d09:dwarf"
+        ],
+        "note": "Spawn probability is not proof of playability."
+      },
+      {
+        "id": "d11:elf",
+        "name": "Elf profile",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "combat": {
+            "BaseDamage": 7,
+            "AttackCooldown": 0.9,
+            "AttackRange": 1.5,
+            "VisionRange": 45,
+            "VisionArcDegrees": 140,
+            "LootMaterialId": "mat_meat",
+            "LootCount": 1
+          },
+          "spawn": {
+            "MinDepthLevel": 0,
+            "MaxPerLevel": 15,
+            "SpawnChance": 0,
+            "BaseStatMin": 1,
+            "BaseStatMax": 6,
+            "StatScalePerLevel": 0.6,
+            "BaseStamina": 90,
+            "StaminaRegenPerSecond": 6,
+            "BaseHealth": 70,
+            "HealthRegenPerSecond": 0.3,
+            "SpeedTilesPerSecond": 3.5,
+            "SpritePrefix": "Images/Monsters/Elf/Elf",
+            "DeadSpritePath": "Images/Monsters/Elf/DeadElf",
+            "CollisionRadius": 0.35
+          },
+          "combatSource": "SpeciesId:        Id,\n            BaseDamage:       7.0,\n            AttackCooldown:   0.9f,\n            AttackRange:      1.5f,\n            VisionRange:      45f,\n            VisionArcDegrees: 140f,\n            LootMaterialId:   \"mat_meat\",\n            LootCount:        1",
+          "spawnSource": "SpeciesId:             Id,\n            MinDepthLevel:         0,\n            MaxPerLevel:           15,\n            SpawnChance:           0.0f,   \n            BaseStatMin:           1,\n            BaseStatMax:           6,\n            StatScalePerLevel:     0.6f,\n            BaseStamina:           90.0,\n            StaminaRegenPerSecond: 6.0,\n            BaseHealth:            70.0,\n            HealthRegenPerSecond:  0.3f,\n            SpeedTilesPerSecond:   3.5f,\n            SpritePrefix:          \"Images/Monsters/Elf/Elf\",\n            DeadSpritePath:        \"Images/Monsters/Elf/DeadElf\",\n            CollisionRadius:       0.35f"
+        },
+        "references": [
+          "d09:elf"
+        ],
+        "note": "Spawn probability is not proof of playability."
+      },
+      {
+        "id": "d11:human",
+        "name": "Human profile",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "combat": {
+            "BaseDamage": 8,
+            "AttackCooldown": 1.1,
+            "AttackRange": 1.5,
+            "VisionRange": 40,
+            "VisionArcDegrees": 120,
+            "LootMaterialId": "mat_meat",
+            "LootCount": 1
+          },
+          "spawn": {
+            "MinDepthLevel": 0,
+            "MaxPerLevel": 20,
+            "SpawnChance": 0,
+            "BaseStatMin": 1,
+            "BaseStatMax": 5,
+            "StatScalePerLevel": 0.5,
+            "BaseStamina": 100,
+            "StaminaRegenPerSecond": 5,
+            "BaseHealth": 80,
+            "HealthRegenPerSecond": 0.5,
+            "SpeedTilesPerSecond": 3,
+            "SpritePrefix": "Images/Monsters/Human/Human",
+            "DeadSpritePath": "Images/Monsters/Human/DeadHuman",
+            "CollisionRadius": 0.4
+          },
+          "combatSource": "SpeciesId:        Id,\n            BaseDamage:       8.0,\n            AttackCooldown:   1.1f,\n            AttackRange:      1.5f,\n            VisionRange:      40f,\n            VisionArcDegrees: 120f,\n            LootMaterialId:   \"mat_meat\",\n            LootCount:        1",
+          "spawnSource": "SpeciesId:             Id,\n            MinDepthLevel:         0,\n            MaxPerLevel:           20,\n            SpawnChance:           0.0f,   \n            BaseStatMin:           1,\n            BaseStatMax:           5,\n            StatScalePerLevel:     0.5f,\n            BaseStamina:           100.0,\n            StaminaRegenPerSecond: 5.0,\n            BaseHealth:            80.0,\n            HealthRegenPerSecond:  0.5f,\n            SpeedTilesPerSecond:   3.0f,\n            SpritePrefix:          \"Images/Monsters/Human/Human\",\n            DeadSpritePath:        \"Images/Monsters/Human/DeadHuman\",\n            CollisionRadius:       0.4f"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": "Spawn probability is not proof of playability."
+      },
+      {
+        "id": "d11:orc_boss",
+        "name": "Orc Boss profile",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "combat": {
+            "BaseDamage": 30,
+            "AttackCooldown": 1,
+            "AttackRange": 2.25,
+            "VisionRange": 50,
+            "VisionArcDegrees": 140,
+            "LootMaterialId": "mat_meat",
+            "LootCount": 4
+          },
+          "spawn": {
+            "MinDepthLevel": 0,
+            "MaxPerLevel": 1,
+            "SpawnChance": 0,
+            "BaseStatMin": 4,
+            "BaseStatMax": 14,
+            "StatScalePerLevel": 0.7,
+            "BaseStamina": 250,
+            "StaminaRegenPerSecond": 4,
+            "BaseHealth": 240,
+            "HealthRegenPerSecond": 1,
+            "SpeedTilesPerSecond": 2,
+            "SpritePrefix": "Images/Monsters/Orc/Orc",
+            "DeadSpritePath": "Images/Monsters/Orc/DeadOrc",
+            "CollisionRadius": 0.5
+          },
+          "combatSource": "SpeciesId:        Id,\n            BaseDamage:       30.0,\n            AttackCooldown:   1.0f,\n            AttackRange:      2.25f,\n            VisionRange:      50f,\n            VisionArcDegrees: 140f,\n            LootMaterialId:   \"mat_meat\",\n            LootCount:        4",
+          "spawnSource": "SpeciesId:             Id,\n            MinDepthLevel:         0,\n            MaxPerLevel:           1,\n            SpawnChance:           0.0f,   \n            BaseStatMin:           4,\n            BaseStatMax:           14,     \n            StatScalePerLevel:     0.7f,\n            BaseStamina:           250.0,\n            StaminaRegenPerSecond: 4.0,\n            BaseHealth:            240.0,  \n            HealthRegenPerSecond:  1.0f,\n            SpeedTilesPerSecond:   2.0f,\n            SpritePrefix:          \"Images/Monsters/Orc/Orc\",\n            DeadSpritePath:        \"Images/Monsters/Orc/DeadOrc\",\n            CollisionRadius:       0.5f"
+        },
+        "references": [
+          "d09:orc_boss"
+        ],
+        "note": "Spawn probability is not proof of playability."
+      },
+      {
+        "id": "d11:orc",
+        "name": "Orc profile",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "combat": {
+            "BaseDamage": 15,
+            "AttackCooldown": 1.2,
+            "AttackRange": 1.8,
+            "VisionRange": 40,
+            "VisionArcDegrees": 120,
+            "LootMaterialId": "mat_meat",
+            "LootCount": 2
+          },
+          "spawn": {
+            "MinDepthLevel": 0,
+            "MaxPerLevel": 15,
+            "SpawnChance": 0.9,
+            "BaseStatMin": 2,
+            "BaseStatMax": 7,
+            "StatScalePerLevel": 0.7,
+            "BaseStamina": 150,
+            "StaminaRegenPerSecond": 3,
+            "BaseHealth": 80,
+            "HealthRegenPerSecond": 0.5,
+            "SpeedTilesPerSecond": 2.5,
+            "SpritePrefix": "Images/Monsters/Orc/Orc",
+            "DeadSpritePath": "Images/Monsters/Orc/DeadOrc",
+            "CollisionRadius": 0.4
+          },
+          "combatSource": "SpeciesId:        Id,\n            BaseDamage:       15.0,\n            AttackCooldown:   1.2f,\n            AttackRange:      1.8f,\n            VisionRange:      40f,\n            VisionArcDegrees: 120f,\n            LootMaterialId:   \"mat_meat\",\n            LootCount:        2",
+          "spawnSource": "SpeciesId:             Id,\n            MinDepthLevel:         0,\n            MaxPerLevel:           15,\n            SpawnChance:           0.9f,\n            BaseStatMin:           2,\n            BaseStatMax:           7,\n            StatScalePerLevel:     0.7f,\n            BaseStamina:           150.0,\n            StaminaRegenPerSecond: 3.0,\n            BaseHealth:            80.0,\n            HealthRegenPerSecond:  0.5f,\n            SpeedTilesPerSecond:   2.5f,\n            SpritePrefix:          \"Images/Monsters/Orc/Orc\",\n            DeadSpritePath:        \"Images/Monsters/Orc/DeadOrc\",\n            CollisionRadius:       0.4f"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": "Spawn probability is not proof of playability."
+      },
+      {
+        "id": "d11:orc_spider",
+        "name": "Orc Spider profile",
+        "status": "seeded",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Physical/Species/InitialSpeciesData.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "combat": {
+            "BaseDamage": 18,
+            "AttackCooldown": 1,
+            "AttackRange": 2,
+            "VisionRange": 50,
+            "VisionArcDegrees": 180,
+            "LootMaterialId": "mat_meat",
+            "LootCount": 3
+          },
+          "spawn": {
+            "MinDepthLevel": 0,
+            "MaxPerLevel": 5,
+            "SpawnChance": 0,
+            "BaseStatMin": 3,
+            "BaseStatMax": 9,
+            "StatScalePerLevel": 0.8,
+            "BaseStamina": 200,
+            "StaminaRegenPerSecond": 4,
+            "BaseHealth": 140,
+            "HealthRegenPerSecond": 0.8,
+            "SpeedTilesPerSecond": 3,
+            "SpritePrefix": "Images/Monsters/Orc/Orc",
+            "DeadSpritePath": "Images/Monsters/Orc/DeadOrc",
+            "CollisionRadius": 0.5
+          },
+          "combatSource": "SpeciesId:        Id,\n            BaseDamage:       18.0,\n            AttackCooldown:   1.0f,\n            AttackRange:      2.0f,\n            VisionRange:      50f,\n            VisionArcDegrees: 180f,\n            LootMaterialId:   \"mat_meat\",\n            LootCount:        3",
+          "spawnSource": "SpeciesId:             Id,\n            MinDepthLevel:         0,\n            MaxPerLevel:           5,\n            SpawnChance:           0.0f,\n            BaseStatMin:           3,\n            BaseStatMax:           9,\n            StatScalePerLevel:     0.8f,\n            BaseStamina:           200.0,\n            StaminaRegenPerSecond: 4.0,\n            BaseHealth:            140.0,\n            HealthRegenPerSecond:  0.8f,\n            SpeedTilesPerSecond:   3.0f,\n            SpritePrefix:          \"Images/Monsters/Orc/Orc\",\n            DeadSpritePath:        \"Images/Monsters/Orc/DeadOrc\",\n            CollisionRadius:       0.5f"
+        },
+        "references": [
+          "d09:orc_spider"
+        ],
+        "note": "Spawn probability is not proof of playability."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D12",
+    "name": "Character appearance",
+    "group": "Creatures and anatomy",
+    "records": [],
+    "note": "No verified standalone records extracted yet; absence here does not establish absence in the game."
+  },
+  {
+    "id": "D13",
+    "name": "Skills",
+    "group": "Crafting and combat",
+    "records": [
+      {
+        "id": "d13:skill-definition-contract",
+        "name": "Skill definition contract",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/SkillDef.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceType": "SkillDef.cs"
+        },
+        "references": [],
+        "note": "Definition schema only; no seeded skill list verified."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D14",
+    "name": "Magic and effects",
+    "group": "Crafting and combat",
+    "records": [
+      {
+        "id": "d14:effect-definition-contract",
+        "name": "Effect definition contract",
+        "status": "source-evidence",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Items/Definitions/EffectDef.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "sourceType": "EffectDef.cs"
+        },
+        "references": [],
+        "note": "Definition schema only; no seeded effect list verified."
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D15",
+    "name": "Injuries",
+    "group": "Crafting and combat",
+    "records": [
+      {
+        "id": "d15:generic-1",
+        "name": "generic - Brain / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Brain",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "InstantDeath"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-15",
+        "name": "generic - Ear / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Ear",
+          "minSeverity": "Severed",
+          "affectedStat": "Awareness",
+          "multiplier": 0.9,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-13",
+        "name": "generic - Eye / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-14",
+        "name": "generic - Eye / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Awareness",
+          "multiplier": 0.85,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-11",
+        "name": "generic - Hand / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.7,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-12",
+        "name": "generic - Hand / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minSeverity": "Severed",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.1,
+          "cumulative": false,
+          "specialEffect": "DropHeldItem"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-0",
+        "name": "generic - Head / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Head",
+          "minSeverity": "Severed",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "InstantDeath"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-2",
+        "name": "generic - Heart / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Heart",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "DeathTimer:300"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-10",
+        "name": "generic - LowerArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minSeverity": "Cut",
+          "affectedStat": "AttackSpeed",
+          "multiplier": 0.85,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-9",
+        "name": "generic - LowerArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minSeverity": "Cut",
+          "affectedStat": "Strength",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-5",
+        "name": "generic - LowerLeg / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerLeg",
+          "minSeverity": "Cut",
+          "affectedStat": "Speed",
+          "multiplier": 0.75,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-3",
+        "name": "generic - Lung / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Lung",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "DeathTimer:600"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-7",
+        "name": "generic - UpperArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minSeverity": "Cut",
+          "affectedStat": "Strength",
+          "multiplier": 0.75,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-8",
+        "name": "generic - UpperArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minSeverity": "Cut",
+          "affectedStat": "AttackSpeed",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-4",
+        "name": "generic - UpperLeg / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minSeverity": "Cut",
+          "affectedStat": "Speed",
+          "multiplier": 0.7,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:generic-6",
+        "name": "generic - UpperLeg / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/generic.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minSeverity": "Severed",
+          "affectedStat": "Speed",
+          "multiplier": 0.1,
+          "cumulative": false,
+          "specialEffect": "CannotWalk"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d15:human-1",
+        "name": "human - Brain / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Brain",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "InstantDeath"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-15",
+        "name": "human - Ear / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Ear",
+          "minSeverity": "Severed",
+          "affectedStat": "Awareness",
+          "multiplier": 0.9,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-13",
+        "name": "human - Eye / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-14",
+        "name": "human - Eye / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Awareness",
+          "multiplier": 0.85,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-11",
+        "name": "human - Hand / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.7,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-12",
+        "name": "human - Hand / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minSeverity": "Severed",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.1,
+          "cumulative": false,
+          "specialEffect": "DropHeldItem"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-0",
+        "name": "human - Head / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Head",
+          "minSeverity": "Severed",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "InstantDeath"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-2",
+        "name": "human - Heart / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Heart",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "DeathTimer:300"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-10",
+        "name": "human - LowerArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minSeverity": "Cut",
+          "affectedStat": "AttackSpeed",
+          "multiplier": 0.85,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-9",
+        "name": "human - LowerArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minSeverity": "Cut",
+          "affectedStat": "Strength",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-5",
+        "name": "human - LowerLeg / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerLeg",
+          "minSeverity": "Cut",
+          "affectedStat": "Speed",
+          "multiplier": 0.75,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-3",
+        "name": "human - Lung / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Lung",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "DeathTimer:600"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-7",
+        "name": "human - UpperArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minSeverity": "Cut",
+          "affectedStat": "Strength",
+          "multiplier": 0.75,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-8",
+        "name": "human - UpperArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minSeverity": "Cut",
+          "affectedStat": "AttackSpeed",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-4",
+        "name": "human - UpperLeg / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minSeverity": "Cut",
+          "affectedStat": "Speed",
+          "multiplier": 0.7,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:human-6",
+        "name": "human - UpperLeg / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/human.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minSeverity": "Severed",
+          "affectedStat": "Speed",
+          "multiplier": 0.1,
+          "cumulative": false,
+          "specialEffect": "CannotWalk"
+        },
+        "references": [
+          "d09:human"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-1",
+        "name": "orc - Brain / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Brain",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "InstantDeath"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-15",
+        "name": "orc - Ear / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Ear",
+          "minSeverity": "Severed",
+          "affectedStat": "Awareness",
+          "multiplier": 0.9,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-13",
+        "name": "orc - Eye / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Speed",
+          "multiplier": 0.85,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-14",
+        "name": "orc - Eye / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Eye",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.75,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-11",
+        "name": "orc - Hand / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minSeverity": "DeepWound",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.7,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-12",
+        "name": "orc - Hand / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Hand",
+          "minSeverity": "Severed",
+          "affectedStat": "Accuracy",
+          "multiplier": 0.1,
+          "cumulative": false,
+          "specialEffect": "DropHeldItem"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-0",
+        "name": "orc - Head / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Head",
+          "minSeverity": "Severed",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "InstantDeath"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-2",
+        "name": "orc - Heart / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Heart",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "DeathTimer:240"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-10",
+        "name": "orc - LowerArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minSeverity": "Cut",
+          "affectedStat": "AttackSpeed",
+          "multiplier": 0.85,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-9",
+        "name": "orc - LowerArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerArm",
+          "minSeverity": "Cut",
+          "affectedStat": "Strength",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-5",
+        "name": "orc - LowerLeg / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "LowerLeg",
+          "minSeverity": "Cut",
+          "affectedStat": "Speed",
+          "multiplier": 0.75,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-3",
+        "name": "orc - Lung / DeepWound",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "Lung",
+          "minSeverity": "DeepWound",
+          "affectedStat": "",
+          "multiplier": 1,
+          "cumulative": false,
+          "specialEffect": "DeathTimer:480"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-7",
+        "name": "orc - UpperArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minSeverity": "Cut",
+          "affectedStat": "Strength",
+          "multiplier": 0.75,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-8",
+        "name": "orc - UpperArm / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperArm",
+          "minSeverity": "Cut",
+          "affectedStat": "AttackSpeed",
+          "multiplier": 0.8,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-4",
+        "name": "orc - UpperLeg / Cut",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minSeverity": "Cut",
+          "affectedStat": "Speed",
+          "multiplier": 0.7,
+          "cumulative": true,
+          "specialEffect": null
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      },
+      {
+        "id": "d15:orc-6",
+        "name": "orc - UpperLeg / Severed",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.DAL/Data/InjuryEffects/orc.json",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "partType": "UpperLeg",
+          "minSeverity": "Severed",
+          "affectedStat": "Speed",
+          "multiplier": 0.1,
+          "cumulative": false,
+          "specialEffect": "CannotWalk"
+        },
+        "references": [
+          "d09:orc"
+        ],
+        "note": ""
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  },
+  {
+    "id": "D16",
+    "name": "Combat actions",
+    "group": "Crafting and combat",
+    "records": [
+      {
+        "id": "d16:blunt",
+        "name": "Blunt",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Combat/WeaponType.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "explicitValue": "2"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d16:piercing",
+        "name": "Piercing",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Combat/WeaponType.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "explicitValue": "0"
+        },
+        "references": [],
+        "note": ""
+      },
+      {
+        "id": "d16:slashing",
+        "name": "Slashing",
+        "status": "source-defined",
+        "source": {
+          "path": "RandomDungeonFighter.CoreGameEngine/Combat/WeaponType.cs",
+          "commit": "50d47ee2d93feabbe8762086f14ed31adb40a0bb"
+        },
+        "properties": {
+          "explicitValue": "1"
+        },
+        "references": [],
+        "note": ""
+      }
+    ],
+    "note": "Source-backed inventory; completeness and runtime usage are not guaranteed."
+  }
+]
