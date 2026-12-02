@@ -5,10 +5,11 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.BodyGeneration;
 
 public sealed class TorsoMeshGeneratorTest
 {
-    [Test]
-    public void OnlyDeclaredSocketsAreOpenAndAllVerticesAreUsed()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void OnlyDeclaredSocketsAreOpenAndAllVerticesAreUsed(bool openWaist)
     {
-        var torso=TorsoMeshGenerator.Create();var mesh=torso.Mesh;
+        var torso=TorsoMeshGenerator.Create(openWaist);var mesh=torso.Mesh;
         var edges=new Dictionary<(int,int),int>();
         static (int,int) Key(int x,int y)=>(Math.Min(x,y),Math.Max(x,y));
         for(var i=0;i<mesh.Indices.Count;i+=3)
@@ -22,7 +23,7 @@ public sealed class TorsoMeshGeneratorTest
             }
         }
         var expected=new HashSet<(int,int)>();
-        foreach(var loop in new[]{torso.Neck,torso.LeftShoulder,torso.RightShoulder})
+        foreach(var loop in new[]{torso.Neck,torso.LeftShoulder,torso.RightShoulder,torso.Waist})
         {
             Assert.That(loop.Distinct().Count(),Is.EqualTo(loop.Count));
             for(var i=0;i<loop.Count;i++)expected.Add(Key(loop[i],loop[(i+1)%loop.Count]));
@@ -33,6 +34,20 @@ public sealed class TorsoMeshGeneratorTest
         Assert.That(torso.Neck.Count,Is.EqualTo(64));
         Assert.That(torso.LeftShoulder.Count,Is.EqualTo(32));
         Assert.That(torso.RightShoulder.Count,Is.EqualTo(32));
+        Assert.That(torso.Waist.Count,Is.EqualTo(openWaist?64:0));
+    }
+
+    [Test]
+    public void OpenWaistPreservesExistingSurfaceAndRemovesOnlyTheLowerCap()
+    {
+        var closed=TorsoMeshGenerator.Create();
+        var open=TorsoMeshGenerator.Create(true);
+        Assert.That(open.Mesh.Vertices,Is.EqualTo(closed.Mesh.Vertices.Take(closed.Mesh.Vertices.Count-1)));
+        Assert.That(open.Mesh.Indices,Is.EqualTo(closed.Mesh.Indices.Take(closed.Mesh.Indices.Count-64*3)));
+        Assert.That(open.Neck,Is.EqualTo(closed.Neck));
+        Assert.That(open.LeftShoulder,Is.EqualTo(closed.LeftShoulder));
+        Assert.That(open.RightShoulder,Is.EqualTo(closed.RightShoulder));
+        Assert.That(open.Waist.All(i=>open.Mesh.Vertices[i].Y==0),Is.True);
     }
 
     [Test]
