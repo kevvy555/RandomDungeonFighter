@@ -6,7 +6,10 @@ public enum BodyHairRegion
 {
     Neck,Chest,Abdomen,UpperBack,LowerBack,
     LeftShoulder,RightShoulder,LeftArmpit,RightArmpit,
-    LeftUpperArm,RightUpperArm,LeftForearm,RightForearm,LeftHand,RightHand
+    LeftUpperArm,RightUpperArm,LeftForearm,RightForearm,LeftHand,RightHand,
+    LeftHip,RightHip,LeftButtock,RightButtock,
+    LeftUpperThigh,RightUpperThigh,LeftLowerThigh,RightLowerThigh,LeftKnee,RightKnee,
+    LeftShin,RightShin,LeftCalf,RightCalf,LeftAnkle,RightAnkle,LeftFoot,RightFoot,LeftToes,RightToes
 }
 
 /// <summary>Independent per-region growth and guide style. Reuses the head
