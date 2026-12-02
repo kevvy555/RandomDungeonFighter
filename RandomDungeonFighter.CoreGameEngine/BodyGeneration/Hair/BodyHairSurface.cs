@@ -9,10 +9,12 @@ public sealed class BodyHairSurface
     private readonly record struct SectionRange(BodySectionId Id,int StartTriangle,int EndTriangle,int VertexCount);
     private readonly SectionRange[] _ranges;
     private readonly HairFollicles _sampler;
+    private readonly UpperBodySkeleton _skeleton;
     public MorphMesh Reference {get;}
 
     public BodyHairSurface(UpperBodyGeometry reference)
     {
+        _skeleton=reference.Skeleton;
         var vertices=new List<Vector3>();var indices=new List<int>();var ranges=new List<SectionRange>();
         foreach(var section in reference.Sections)
         {
@@ -38,8 +40,30 @@ public sealed class BodyHairSurface
             BodySectionId.RightForearm=>BodyHairRegion.RightForearm,
             BodySectionId.LeftHand=>BodyHairRegion.LeftHand,
             BodySectionId.RightHand=>BodyHairRegion.RightHand,
+            BodySectionId.Pelvis=>point.Z<0?(point.X>=0?BodyHairRegion.LeftButtock:BodyHairRegion.RightButtock):
+                (point.X>=0?BodyHairRegion.LeftHip:BodyHairRegion.RightHip),
+            BodySectionId.LeftThigh or BodySectionId.LeftShin or BodySectionId.LeftFoot=>LegRegion(section,point,true),
+            BodySectionId.RightThigh or BodySectionId.RightShin or BodySectionId.RightFoot=>LegRegion(section,point,false),
             _=>throw new ArgumentOutOfRangeException(nameof(triangle))
         };
+    }
+
+    private BodyHairRegion LegRegion(BodySectionId section,Vector3 p,bool left)
+    {
+        var hip=_skeleton.Bones[(int)(left?BodyBoneId.LeftFemur:BodyBoneId.RightFemur)].Pivot;
+        var knee=_skeleton.Bones[(int)(left?BodyBoneId.LeftTibia:BodyBoneId.RightTibia)].Pivot;
+        var ankle=_skeleton.Bones[(int)(left?BodyBoneId.LeftFoot:BodyBoneId.RightFoot)].Pivot;
+        if(section is BodySectionId.LeftFoot or BodySectionId.RightFoot)
+            return p.Z>ankle.Z+.175f?(left?BodyHairRegion.LeftToes:BodyHairRegion.RightToes):
+                (left?BodyHairRegion.LeftFoot:BodyHairRegion.RightFoot);
+        if(MathF.Abs(p.Y-knee.Y)<.055f)return left?BodyHairRegion.LeftKnee:BodyHairRegion.RightKnee;
+        if(section is BodySectionId.LeftThigh or BodySectionId.RightThigh)
+            return p.Y>(hip.Y+knee.Y)*.5f?(left?BodyHairRegion.LeftUpperThigh:BodyHairRegion.RightUpperThigh):
+                (left?BodyHairRegion.LeftLowerThigh:BodyHairRegion.RightLowerThigh);
+        if(p.Y<ankle.Y+.06f)return left?BodyHairRegion.LeftAnkle:BodyHairRegion.RightAnkle;
+        var t=Math.Clamp((p.Y-knee.Y)/(ankle.Y-knee.Y),0,1);
+        return p.Z<Vector3.Lerp(knee,ankle,t).Z?(left?BodyHairRegion.LeftCalf:BodyHairRegion.RightCalf):
+            (left?BodyHairRegion.LeftShin:BodyHairRegion.RightShin);
     }
 
     private static BodyHairRegion TorsoRegion(Vector3 p)
