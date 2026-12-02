@@ -21,11 +21,12 @@ public sealed class HairPreviewLayer
     public HairPreviewLayer(Node3D head){head.AddChild(_mesh);_mesh.MaterialOverride=_adapter.Material;}
     public void Configure(HairSettings settings,HairDetail detail,bool moving)
     {_settings=settings;_detail=detail;_moving=moving;}
-    public string Refresh(HeadMorphModel model,HeadParameters p)
+    public string Refresh(HeadMorphModel model,HeadParameters p,Func<HairRoot,bool>? filter=null)
     {
         if(!ReferenceEquals(_source,model.Source))
         {_source=model.Source;_sampler=new HairFollicles(_source);}
         var roots=_sampler!.Generate(model.Landmarks,_settings,_detail);
+        if(filter is not null)roots=roots.Where(filter).ToArray();
         _cards=roots.Length==0?null:new HairCards(model.Basis,model.Blend(p),roots,_settings,_detail);
         var data=_cards?.Build();
         _mesh.Mesh=data is null?null:_adapter.Upload(data);_mesh.Visible=data is not null;

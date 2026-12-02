@@ -30,6 +30,14 @@ public static class HeadMeshAdapter
         return mesh;
     }
 
+    public static ArrayMesh Attached(AttachedHeadMesh fit)
+    {
+        var arrays=Arrays(fit.Mesh,fit.Mesh.Vertices);
+        arrays[(int)Mesh.ArrayType.Normal]=fit.Normals.Select(V).ToArray();
+        var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        return mesh;
+    }
+
     // Godot normalized absolute targets add (target - basis) * weight.
     // One target per parameter avoids exponential corner combinations.
     // Vertex parity is exact; native interpolated normals can differ.

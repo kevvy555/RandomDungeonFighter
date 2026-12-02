@@ -16,7 +16,7 @@ public sealed class BodyGenerationScreen
     private readonly Label _status=GameControls.Text("",14,GameTheme.Muted);
     private readonly Label _metrics=GameControls.Text("",14);
     private readonly Label _benchmarkText=GameControls.Text("",14);
-    private readonly CheckBox _native=new(){Text="Native blend shapes (off = CPU)"};
+    private readonly CheckBox _native=new(){Text="Native blend shapes (head close-up/import)"};
     private readonly CheckBox _wire=new(){Text="Show wireframe"};
     private readonly CheckBox _eyes=new(){Text="Show modular eyeballs",ButtonPressed=true};
     private readonly SpinBox _seed=new(){MinValue=0,MaxValue=int.MaxValue,Step=1,Value=42};

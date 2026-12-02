@@ -19,6 +19,8 @@ public sealed class HeadGenerationPreview
     private readonly MeshInstance3D[] _pupils=new MeshInstance3D[2];
     private HeadMorphModel _model=new(OvalHeadGenerator.Create(),HeadLandmarks.Default);
     private ArrayMesh? _native;
+    private AttachedHeadMesh? _headFit;
+    private bool _useNative;
     private readonly HairPreviewLayer _hair;
     private readonly UpperBodyModel _bodyModel=new();
     private readonly UpperBodyNativeRig _body;
@@ -82,14 +84,8 @@ public sealed class HeadGenerationPreview
         {
             _model=new HeadMorphModel(_model.Source,landmarks,_model.Imported);_native=null;
         }
-        if(native)
-        {
-            _native??=HeadMeshAdapter.Native(_model);
-            if(_surface.Mesh!=_native)_surface.Mesh=_native;
-            HeadMeshAdapter.ApplyNative(_surface,p);
-        }
-        else _surface.Mesh=HeadMeshAdapter.Direct(_model,p);
-        _lastParameters=p;
+        _useNative=native;_lastParameters=p;_showWire=wire;
+        RefreshHeadSurface();
         PlaceHead();
         for(var i=0;i<2;i++)
         {
@@ -100,20 +96,20 @@ public sealed class HeadGenerationPreview
             _pupils[i].Position=c+Vector3.Back*r*1.045f;_pupils[i].Scale=new Vector3(r*.38f,r*.38f,r*.07f);
             _eyes[i].Visible=_irises[i].Visible=_pupils[i].Visible=showEyes;
         }
-        _wire.Visible=wire;
-        if(wire)_wire.Mesh=HeadMeshAdapter.Wire(_model.Basis,_model.Blend(p));else _wire.Mesh=null;
-        _showWire=wire;_body.Inspect(_showSkeleton,wire);
-        var hairMetrics=_hair.Refresh(_model,p);
+        _body.Inspect(_showSkeleton,wire);
+        var hairMetrics=RefreshHeadHair();
         var elapsed=timer.Elapsed.TotalMilliseconds;
         var parity=_model.Direct(p).Zip(_model.Blend(p)).Max(v=>N.Distance(v.First,v.Second));
         return $"{_model.Basis.Vertices.Count:N0} vertices | {_model.Basis.TriangleCount:N0} triangles\n"+
             $"Update {elapsed:F2} ms (CPU submission)\nCPU direct/target max delta {parity:E2}\n"+
-            (native?"Native independent blend shapes; normals interpolated.":"CPU deformation; normals recomputed.")+"\n"+hairMetrics;
+            (_headFit is not null?"Attached procedural head: CPU morph and exact neck seam.":
+                native?"Native independent blend shapes; normals interpolated.":"CPU deformation; normals recomputed.")+
+            (_showBody&&_model.Imported?"\nImported head: approximate overlap fit; no automatic cut.":"")+"\n"+hairMetrics;
     }
     public string ConfigureHair(HairSettings settings,HairDetail detail,bool moving)
     {
         _hair.Configure(settings,detail,moving);
-        return _hair.Refresh(_model,_lastParameters);
+        return RefreshHeadHair();
     }
 
     public string Benchmark(int seed)
@@ -129,6 +125,7 @@ public sealed class HeadGenerationPreview
         if(_body.Geometry is null)_bodyHair.SetReference(_bodyModel.Generate(UpperBodyParameters.Neutral));
         _body.Rebuild(geometry);
         _bodyHair.Refresh(geometry,_pose);
+        if(_showBody){RefreshHeadSurface();RefreshHeadHair();}
         PlaceHead();
         return $"{geometry.Sections.Sum(s=>s.Mesh.Vertices.Count):N0} body vertices | {geometry.TriangleCount:N0} body triangles\n"+
             $"{geometry.Skeleton.Bones.Count} bones | {geometry.Seams.Count} aligned body seams\n"+
@@ -157,7 +154,7 @@ public sealed class HeadGenerationPreview
         _showBody=visible;_body.Root.Visible=visible;
         _cameraTarget=visible?new Vector3(0,.35f,0):Vector3.Zero;
         _distance=visible?1.75f:4.4f;
-        PlaceHead();UpdateCamera();
+        RefreshHeadSurface();RefreshHeadHair();PlaceHead();UpdateCamera();
     }
 
     private void PlaceHead()
@@ -170,13 +167,38 @@ public sealed class HeadGenerationPreview
         }
         var geometry=_body.Geometry;
         var skin=geometry.Skeleton.SkinMatrices(_pose.Rotations(geometry.Skeleton))[(int)BodyBoneId.Head];
-        // The existing closed head is temporarily fitted over the neck.
-        // Exact cut-ring head seam is a separate remaining implementation.
-        var centre=N.Transform(geometry.Neck.Top+N.UnitY*(.102f*p.Scale),skin);
+        var restCenter=_headFit?.RestCenter??geometry.Neck.Top+N.UnitY*(.102f*p.Scale);
+        var centre=N.Transform(restCenter,skin);
         var q=System.Numerics.Quaternion.CreateFromRotationMatrix(skin);
         _head.Position=new Vector3(centre.X,centre.Y,centre.Z);
         _head.Quaternion=new Quaternion(q.X,q.Y,q.Z,q.W);
-        _head.Scale=Vector3.One*(.12f*p.Scale);
+        _head.Scale=Vector3.One*(_headFit?.Scale??.12f*p.Scale);
+    }
+
+    private void RefreshHeadSurface()
+    {
+        var p=_lastParameters;
+        _headFit=_showBody&&_body.Geometry is not null&&!_model.Imported
+            ?ProceduralHeadAttachment.Create(_model,p,_body.Geometry):null;
+        if(_headFit is not null)_surface.Mesh=HeadMeshAdapter.Attached(_headFit);
+        else if(_useNative)
+        {
+            _native??=HeadMeshAdapter.Native(_model);
+            if(_surface.Mesh!=_native)_surface.Mesh=_native;
+            HeadMeshAdapter.ApplyNative(_surface,p);
+        }
+        else _surface.Mesh=HeadMeshAdapter.Direct(_model,p);
+        _wire.Visible=_showWire;
+        _wire.Mesh=!_showWire?null:_headFit is not null
+            ?HeadMeshAdapter.Wire(_headFit.Mesh,_headFit.Mesh.Vertices)
+            :HeadMeshAdapter.Wire(_model.Basis,_model.Blend(p));
+    }
+
+    private string RefreshHeadHair()
+    {
+        var fit=_headFit;
+        return _hair.Refresh(_model,_lastParameters,fit is null?null:
+            root=>fit.RetainsTriangle(_model.Source,root.Triangle));
     }
 
     private void UpdateCamera()
