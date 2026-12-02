@@ -17,6 +17,8 @@ public static class BodyGenerationRoute
             var result=crowd.Prepare(count,seed,detail,settings);
             preview.Root.Hide();crowd.Root.Show();return result;
         },crowd.Compare,()=>{crowd.Clear();crowd.Root.Hide();preview.Root.Show();},crowd.SetHairVisible);
+        var bodyHair=new BodyHairGenerationControls(preview.ConfigureBodyHair);
+        hair.Root.AddChild(bodyHair.Root);
         var upper=new UpperBodyGenerationControls(preview.ConfigureBody,preview.ConfigurePose,preview.ShowSkeleton,preview.SetBodyView);
         return new BodyGenerationScreen(views,preview.Refresh,preview.Load,preview.ResetSource,preview.Benchmark,back,hair.Root,upper).Root;
     }

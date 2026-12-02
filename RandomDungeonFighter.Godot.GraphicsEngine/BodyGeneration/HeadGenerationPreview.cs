@@ -22,6 +22,7 @@ public sealed class HeadGenerationPreview
     private readonly HairPreviewLayer _hair;
     private readonly UpperBodyModel _bodyModel=new();
     private readonly UpperBodyNativeRig _body;
+    private readonly BodyHairPreviewLayer _bodyHair;
     private UpperBodyPose _pose=UpperBodyPose.Neutral;
     private bool _showBody,_showSkeleton,_showWire;
     private Vector3 _cameraTarget=Vector3.Zero;
@@ -34,9 +35,10 @@ public sealed class HeadGenerationPreview
         Root.AddChild(viewport);
         var world=new Node3D();viewport.AddChild(world);world.AddChild(_camera);world.AddChild(_head);
         _body=new UpperBodyNativeRig(_skin);world.AddChild(_body.Root);_body.Root.Hide();
+        _bodyHair=new BodyHairPreviewLayer(_body.Root);
         _head.AddChild(_surface);_surface.MaterialOverride=_skin;
         _hair=new HairPreviewLayer(_head);
-        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree())_hair.Tick();};
+        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree()){_hair.Tick();_bodyHair.Tick();}};
         _head.AddChild(_wire);_wire.MaterialOverride=new StandardMaterial3D{
             AlbedoColor=new Color(.12f,.24f,.32f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             NoDepthTest=false};
@@ -124,7 +126,9 @@ public sealed class HeadGenerationPreview
     {
         var timer=System.Diagnostics.Stopwatch.StartNew();
         var geometry=_bodyModel.Generate(parameters);
+        if(_body.Geometry is null)_bodyHair.SetReference(_bodyModel.Generate(UpperBodyParameters.Neutral));
         _body.Rebuild(geometry);
+        _bodyHair.Refresh(geometry,_pose);
         PlaceHead();
         return $"{geometry.Sections.Sum(s=>s.Mesh.Vertices.Count):N0} body vertices | {geometry.TriangleCount:N0} body triangles\n"+
             $"{geometry.Skeleton.Bones.Count} bones | {geometry.Seams.Count} aligned body seams\n"+
@@ -133,7 +137,13 @@ public sealed class HeadGenerationPreview
 
     public void ConfigurePose(UpperBodyPose pose)
     {
-        _body.SetPose(pose);_pose=pose;PlaceHead();
+        _body.SetPose(pose);_pose=pose;_bodyHair.Refresh(_body.Geometry,pose);PlaceHead();
+    }
+
+    public string ConfigureBodyHair(BodyHairSettings settings,HairDetail detail,bool moving)
+    {
+        _bodyHair.Configure(settings,detail,moving);
+        return _bodyHair.Refresh(_body.Geometry,_pose);
     }
 
     public void ShowSkeleton(bool visible)

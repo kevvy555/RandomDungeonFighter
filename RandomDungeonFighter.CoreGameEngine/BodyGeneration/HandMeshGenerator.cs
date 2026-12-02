@@ -25,6 +25,10 @@ public static class HandMeshGenerator
     private const int WidthSteps=12,DepthSteps=4,Rows=12;
     private const int ThumbStart=4,ThumbEnd=8;
     private static readonly (int X,int Z)[] Perimeter=Rectangle(0,WidthSteps).ToArray();
+    // Fix the cyclic perimeter correspondence to the neutral reference per side.
+    // A morph must never rotate the index identities of hand/follicle triangles.
+    private static readonly Lazy<int[]> LeftOrder=new(()=>ReferenceOrder(1));
+    private static readonly Lazy<int[]> RightOrder=new(()=>ReferenceOrder(-1));
 
     public static HandMesh Create(ArmMesh arm,HandMorphParameters p)
     {
@@ -37,7 +41,7 @@ public static class HandMeshGenerator
         var length=.096f*Scale(p.PalmLength,.23f);
         var width=.087f*Scale(p.PalmWidth,.23f);
         var thickness=.030f*Scale(p.PalmThickness,.25f);
-        var order=MatchPerimeter(wrist,arm.Wrist,across,depth);
+        var order=arm.Side>0?LeftOrder.Value:RightOrder.Value;
         var inverse=new int[order.Length];
         for(var i=0;i<order.Length;i++)inverse[order[i]]=i;
         Vector3 Point(int x,int z,float t)
@@ -142,6 +146,14 @@ public static class HandMeshGenerator
         for(var z=0;z<DepthSteps;z++)yield return (hi,z);
         for(var x=hi;x>lo;x--)yield return (x,DepthSteps);
         for(var z=DepthSteps;z>0;z--)yield return (lo,z);
+    }
+
+    private static int[] ReferenceOrder(int side)
+    {
+        var arm=ArmMeshGenerator.Create(TorsoMeshGenerator.Create(),side,ArmMorphParameters.Neutral);
+        var wrist=BodyBoundaryLoft.Boundary(arm.Forearm.Mesh,arm.Forearm.End);
+        var across=Vector3.Normalize(Vector3.Cross(arm.Axis,Vector3.UnitZ))*side;
+        return MatchPerimeter(wrist,arm.Wrist,across,Vector3.UnitZ);
     }
 
     private static int[] MatchPerimeter(Vector3[] wrist,Vector3 center,Vector3 across,Vector3 depth)
