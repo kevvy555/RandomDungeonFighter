@@ -7,7 +7,7 @@
     "feature": 80,
     "pullRequest": 99
   },
-  "status": "humanoid-monster-implementation-in-progress",
+  "status": "humanoid-monster-and-surface-implementation-staged-validation-deferred",
   "stories": [
     {
       "id": "S01",
@@ -427,117 +427,117 @@
     {
       "id": "M01",
       "issue": 196,
-      "status": "inspection-complete"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M02",
       "issue": 197,
-      "status": "implementation-in-progress"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M03",
       "issue": 198,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M04",
       "issue": 199,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M05",
       "issue": 200,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M06",
       "issue": 201,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M07",
       "issue": 202,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M08",
       "issue": 203,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M09",
       "issue": 204,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M10",
       "issue": 205,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M11",
       "issue": 206,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M12",
       "issue": 207,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M13",
       "issue": 208,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M14",
       "issue": 209,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M15",
       "issue": 210,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M16",
       "issue": 211,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M17",
       "issue": 212,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M18",
       "issue": 213,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M19",
       "issue": 214,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M20",
       "issue": 215,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M21",
       "issue": 216,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M22",
       "issue": 217,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "M23",
       "issue": 218,
-      "status": "not-started"
+      "status": "validation-deferred-by-user"
     },
     {
       "id": "N01",
@@ -547,52 +547,52 @@
     {
       "id": "N02",
       "issue": 220,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N03",
       "issue": 221,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N04",
       "issue": 222,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N05",
       "issue": 223,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N06",
       "issue": 224,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N07",
       "issue": 225,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N08",
       "issue": 226,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N09",
       "issue": 227,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N10",
       "issue": 228,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N11",
       "issue": 229,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     }
   ],
   "pullRequest": 112,
@@ -641,10 +641,16 @@
     "approved": "2026-12-03",
     "baseCommit": "b26bafec49c423f38c0a491191dc5aac8ac0fe05",
     "scope": "Humanoid fantasy anatomy, attachments, surfaces and optional shared baked noise",
-    "status": "foundations-in-progress",
-    "next": "M02/M03",
-    "validation": "deferred until M01-M22 and N01-N11 implemented",
-    "implementationCheckpoint": "e4100f61e928345d2c968f984e5e47dc01b895bb",
-    "noiseLibrary": "FastNoiseLite C# v1.1.1, pinned MIT vendor source, wrapper version 1"
+    "status": "implementation-staged-validation-deferred",
+    "next": "M23",
+    "validation": "No compilation, tests, benchmark execution or CI triggered; user requested testing after implementation.",
+    "implementationCheckpoint": "2b73ece869e14004f41d4de366c00c817196671c",
+    "noiseLibrary": "FastNoiseLite C# v1.1.1, pinned MIT vendor source, wrapper version 1",
+    "manualAcceptance": [
+      "Inspect extreme anatomy, horn/tail/tooth/plate fit and alternative stance poses",
+      "Inspect both body plans with layered noise, material crack alignment, hair and displaced attachment roots",
+      "Measure representative GPU crowd performance at 50/100/200 with noise and materials enabled/disabled",
+      "Extended geometry requires procedural head; existing GLB path retained; embedded attachments and no extended corrective volume/IK guarantees"
+    ]
   }
 }
