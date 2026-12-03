@@ -6,22 +6,28 @@ namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration.Hair;
 /// The original independent body meshes and their native bindings are untouched.</summary>
 public sealed class BodyHairSurface
 {
-    private readonly record struct SectionRange(BodySectionId Id,int StartTriangle,int EndTriangle,int VertexCount);
+    private readonly record struct SectionRange(int Id,string Name,int StartTriangle,int EndTriangle,int VertexCount);
     private readonly SectionRange[] _ranges;
     private readonly HairFollicles _sampler;
-    private readonly UpperBodySkeleton _skeleton;
+    private readonly IndexedBodySkeleton _skeleton;
+    private readonly bool _spider;
     public MorphMesh Reference {get;}
 
-    public BodyHairSurface(UpperBodyGeometry reference)
+    public BodyHairSurface(UpperBodyGeometry reference):this(reference.Skeleton.Indexed,
+        reference.Sections.Select(IndexedBodySection.FromHumanoid).ToArray(),false){}
+
+    public BodyHairSurface(ArachnidGeometry reference):this(reference.Geometry.Skeleton,reference.Geometry.Sections,true){}
+
+    private BodyHairSurface(IndexedBodySkeleton skeleton,IReadOnlyList<IndexedBodySection> sections,bool spider)
     {
-        _skeleton=reference.Skeleton;
+        _skeleton=skeleton;_spider=spider;
         var vertices=new List<Vector3>();var indices=new List<int>();var ranges=new List<SectionRange>();
-        foreach(var section in reference.Sections)
+        foreach(var section in sections)
         {
             var start=indices.Count/3;var offset=vertices.Count;
             vertices.AddRange(section.Mesh.Vertices);
             indices.AddRange(section.Mesh.Indices.Select(i=>i+offset));
-            ranges.Add(new(section.Id,start,indices.Count/3,section.Mesh.Vertices.Count));
+            ranges.Add(new(section.Index,section.Name,start,indices.Count/3,section.Mesh.Vertices.Count));
         }
         _ranges=ranges.ToArray();Reference=new MorphMesh(vertices,indices);
         _sampler=new HairFollicles(Reference);
@@ -29,7 +35,9 @@ public sealed class BodyHairSurface
 
     public BodyHairRegion Region(int triangle,Vector3 point)
     {
-        var section=_ranges.First(r=>triangle>=r.StartTriangle&&triangle<r.EndTriangle).Id;
+        var range=_ranges.First(r=>triangle>=r.StartTriangle&&triangle<r.EndTriangle);
+        if(_spider)return SpiderRegion(range.Name);
+        var section=(BodySectionId)range.Id;
         return section switch
         {
             BodySectionId.Neck=>BodyHairRegion.Neck,
@@ -46,6 +54,21 @@ public sealed class BodyHairSurface
             BodySectionId.RightThigh or BodySectionId.RightShin or BodySectionId.RightFoot=>LegRegion(section,point,false),
             _=>throw new ArgumentOutOfRangeException(nameof(triangle))
         };
+    }
+
+    private static BodyHairRegion SpiderRegion(string name)
+    {
+        if(name=="Carapace")return BodyHairRegion.SpiderCarapace;
+        if(name=="Abdomen")return BodyHairRegion.SpiderAbdomen;
+        if(name=="Pedicel")return BodyHairRegion.SpiderPedicel;
+        foreach(var side in new[]{"Left","Right"})
+        {
+            var prefix=side+"Leg";
+            if(!name.StartsWith(prefix,StringComparison.Ordinal))continue;
+            var number=name[prefix.Length]-'1';
+            return (BodyHairRegion)((int)BodyHairRegion.SpiderLeftLeg1+number*2+(side=="Right"?1:0));
+        }
+        return BodyHairRegion.SpiderFace;
     }
 
     private BodyHairRegion LegRegion(BodySectionId section,Vector3 p,bool left)
@@ -86,6 +109,8 @@ public sealed class BodyHairSurface
         if(settings.Hairless)return [];
         return _sampler.GenerateSurface(settings.Seed,detail,(triangle,p)=>
         {
+            var range=_ranges.First(r=>triangle>=r.StartTriangle&&triangle<r.EndTriangle);
+            if(_spider&&range.Name.StartsWith("Eye_",StringComparison.Ordinal))return (0f,0f,HairRegion.FullHead);
             var growth=settings[Region(triangle,p)].Growth;
             return (growth.Density,growth.Length,HairRegion.FullHead);
         },.085f);
@@ -93,14 +118,22 @@ public sealed class BodyHairSurface
 
     public (Vector3[] Positions,Vector3[] Normals) Pose(UpperBodyGeometry geometry,UpperBodyPose pose)
     {
-        var matrices=geometry.Skeleton.SkinMatrices(pose.Rotations(geometry.Skeleton));
+        return PoseSections(geometry.Sections.Select(IndexedBodySection.FromHumanoid).ToArray(),
+            geometry.Skeleton.SkinMatrices(pose.Rotations(geometry.Skeleton)));
+    }
+
+    public (Vector3[] Positions,Vector3[] Normals) Pose(ArachnidGeometry geometry,IReadOnlyDictionary<int,Quaternion> rotations)
+        =>PoseSections(geometry.Geometry.Sections,geometry.Geometry.Skeleton.SkinMatrices(rotations));
+
+    private (Vector3[] Positions,Vector3[] Normals) PoseSections(IReadOnlyList<IndexedBodySection> sections,IReadOnlyList<Matrix4x4> matrices)
+    {
         var positions=new List<Vector3>();var normals=new List<Vector3>();
-        if(geometry.Sections.Count!=_ranges.Length)throw new ArgumentException("Body topology differs.");
+        if(sections.Count!=_ranges.Length)throw new ArgumentException("Body topology differs.");
         var offset=0;
         for(var s=0;s<_ranges.Length;s++)
         {
-            var range=_ranges[s];var section=geometry.Sections[s];
-            if(section.Id!=range.Id||section.Mesh.Vertices.Count!=range.VertexCount||
+            var range=_ranges[s];var section=sections[s];
+            if(section.Index!=range.Id||section.Name!=range.Name||section.Mesh.Vertices.Count!=range.VertexCount||
                 section.Mesh.TriangleCount!=range.EndTriangle-range.StartTriangle)
                 throw new ArgumentException("Body topology differs.");
             for(var i=0;i<section.Mesh.Indices.Count;i++)
@@ -120,7 +153,17 @@ public sealed class BodyHairSurface
         IReadOnlyList<HairRoot> roots,BodyHairSettings settings,HairDetail detail)
     {
         if(roots.Count==0)return [];
-        var (positions,normals)=Pose(geometry,pose);
+        return BuildCards(Pose(geometry,pose),roots,settings,detail);
+    }
+
+    public IReadOnlyList<HairCards> Cards(ArachnidGeometry geometry,IReadOnlyDictionary<int,Quaternion> rotations,
+        IReadOnlyList<HairRoot> roots,BodyHairSettings settings,HairDetail detail)
+        =>roots.Count==0?[]:BuildCards(Pose(geometry,rotations),roots,settings,detail);
+
+    private IReadOnlyList<HairCards> BuildCards((Vector3[] Positions,Vector3[] Normals) posed,
+        IReadOnlyList<HairRoot> roots,BodyHairSettings settings,HairDetail detail)
+    {
+        var (positions,normals)=posed;
         return roots.GroupBy(r=>Region(r.Triangle,r.Position(Reference,Reference.Vertices)))
             .OrderBy(g=>g.Key).Select(g=>new HairCards(Reference,positions,g,
                 settings[g.Key].GuideSettings(settings.Seed),detail,.085f,normals,false)).ToArray();
