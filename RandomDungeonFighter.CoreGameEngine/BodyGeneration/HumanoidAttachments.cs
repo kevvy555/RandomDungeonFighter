@@ -20,10 +20,11 @@ public sealed record TailSettings(bool Enabled=false,int Segments=8,float Length
         LowerBodyMorphRange.Validate(Length,Thickness,Bend);
     }
 }
-public sealed record SurfaceAttachmentSettings(bool Enabled=false,int Count=24,float Size=.5f,float Thickness=.5f)
+public sealed record SurfaceAttachmentSettings(bool Enabled=false,int Count=24,float Size=.5f,float Thickness=.5f,string Region="*")
 {
     public void Validate()
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(Region);
         if(Count is <0 or >128)throw new ArgumentOutOfRangeException(nameof(Count));
         LowerBodyMorphRange.Validate(Size,Thickness);
     }
