@@ -41,7 +41,7 @@ public partial class BodyGenerationValidation : Node
             var screen=BodyGenerationRoute.Create(()=>{});AddChild(screen);
             var tabs=screen.FindChild("BodyGenerationTabs",true,false) as TabContainer
                 ??throw new InvalidOperationException("Body Generation tabs missing.");
-            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Pelvis","Legs","Feet","Hair","Pose","Diagnostics"};
+            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Pelvis","Legs","Feet","Hair","Pose","Diagnostics","Arachnid"};
             if(tabs.GetTabCount()!=expectedTabs.Length||
                 expectedTabs.Where((name,i)=>tabs.GetTabTitle(i)!=name).Any())
                 throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");
@@ -58,10 +58,12 @@ public partial class BodyGenerationValidation : Node
                 ??throw new InvalidOperationException("Leg morph did not rebuild native rig.");
             if(changed.GetBoneRest((int)BodyBoneId.LeftTibia).Origin.Y>=originalKnee-.01f)
                 throw new InvalidOperationException("Leg length slider did not change native rest pivot.");
-            for(var i=0;i<tabs.GetTabCount();i++)tabs.CurrentTab=i;
+            for(var i=0;i<tabs.GetTabCount();i++)if(!tabs.IsTabHidden(i))tabs.CurrentTab=i;
+            VerifyPlanSwitch(screen,tabs);
             RemoveChild(screen);screen.Free();
             await VerifyUpperBodyRig(false);
             await VerifyUpperBodyRig(true);
+            await VerifyArachnidRig();
             await VerifyUpperBodyCrowd(false);
             await VerifyUpperBodyCrowd(true);
             var metric=model.Benchmark(200,42);
@@ -71,6 +73,66 @@ public partial class BodyGenerationValidation : Node
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}
         finally{if(path is not null&&System.IO.File.Exists(path))System.IO.File.Delete(path);}
     }
+    private static void VerifyPlanSwitch(Control screen,TabContainer tabs)
+    {
+        var selector=screen.FindChild("BodyPlanSelector",true,false) as OptionButton
+            ??throw new InvalidOperationException("Body plan selector missing.");
+        selector.Select(1);selector.EmitSignal(OptionButton.SignalName.ItemSelected,1);
+        if(tabs.IsTabHidden(11)||!tabs.IsTabHidden(1)||!tabs.IsTabHidden(6))
+            throw new InvalidOperationException("Arachnid tabs did not adapt.");
+        var spider=screen.FindChild("ArachnidPreview",true,false) as Node3D
+            ??throw new InvalidOperationException("Arachnid preview missing.");
+        var skeleton=spider.FindChild("BodySkeleton",true,false) as Skeleton3D
+            ??throw new InvalidOperationException("Arachnid native skeleton missing.");
+        if(skeleton.GetBoneCount()!=70||!spider.Visible)
+            throw new InvalidOperationException("Default arachnid native rig incomplete.");
+        tabs.CurrentTab=11;
+        var slider=Descendants<HSlider>(tabs.GetChild(11)).First();
+        slider.Value=.8;
+        var changed=spider.FindChild("BodySkeleton",true,false) as Skeleton3D;
+        if(changed is null||ReferenceEquals(changed,skeleton))
+            throw new InvalidOperationException("Arachnid morphology did not rebuild native rig.");
+        selector.Select(0);selector.EmitSignal(OptionButton.SignalName.ItemSelected,0);
+        if(spider.Visible||!tabs.IsTabHidden(11)||tabs.IsTabHidden(6))
+            throw new InvalidOperationException("Humanoid plan did not restore.");
+        selector.Select(1);selector.EmitSignal(OptionButton.SignalName.ItemSelected,1);
+        if(Math.Abs(slider.Value-.8)>.001)
+            throw new InvalidOperationException("Arachnid settings were not retained.");
+    }
+
+    private async Task VerifyArachnidRig()
+    {
+        var spider=new ArachnidPreview(new StandardMaterial3D());
+        AddChild(spider.Root);
+        try
+        {
+            spider.Configure(ArachnidParameters.Neutral);
+            var g=spider.Geometry!;
+            foreach(var motion in Enum.GetValues<ArachnidMotion>())
+            {
+                spider.Pose(motion,.37f);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                var skin=g.Geometry.Skeleton.SkinMatrices(ArachnidPoses.Rotations(g,motion,.37f));
+                foreach(var s in g.Geometry.Sections)
+                {
+                    var baked=spider.Binding!.Instances[s.Index].BakeMeshFromCurrentSkeletonPose()
+                        ??throw new InvalidOperationException("Arachnid native skin bake failed.");
+                    var actual=baked.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    if(actual.Length!=s.Mesh.Vertices.Count)throw new InvalidOperationException("Arachnid skin count differs.");
+                    for(var i=0;i<actual.Length;i++)
+                    {
+                        var p=s.Weights[i].Position(s.Mesh.Vertices[i],skin);
+                        if(actual[i].DistanceTo(new Vector3(p.X,p.Y,p.Z))>.002f)
+                            throw new InvalidOperationException($"Arachnid native parity failed: {s.Name} {i}.");
+                    }
+                }
+            }
+            GD.Print("ARACHNID_RIG_PASS");
+        }
+        finally{RemoveChild(spider.Root);spider.Root.Free();}
+    }
+
     private static IEnumerable<T> Descendants<T>(Node node) where T:Node
     {
         foreach(var child in node.GetChildren())
