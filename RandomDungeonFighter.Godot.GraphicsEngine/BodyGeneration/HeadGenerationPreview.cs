@@ -81,6 +81,7 @@ public sealed class HeadGenerationPreview
 
     public string Load(string path,int yaw)
     {
+        if(_monsterVisible)throw new InvalidOperationException("Disable extended anatomy and surface options before importing a head.");
         var (mesh,description)=HeadGlbImporter.Load(path,yaw);
         _model=new HeadMorphModel(mesh,HeadLandmarks.Default,true);_native=null;
         return description;
@@ -261,6 +262,7 @@ public sealed class HeadGenerationPreview
         {
             ConfigureBody(_lastBody);ConfigurePose(_pose);
             ConfigureBodyHair(_lastBodyHair,_bodyHairDetail,_bodyHairMoving);
+            Refresh(_lastParameters,_model.Landmarks,_useNative,_showWire,_showEyes);
             if(_showBody)FrameBody(true);else{_cameraTarget=Vector3.Zero;_distance=4.4f;}
             UpdateCamera();
         }
