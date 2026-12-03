@@ -9,6 +9,7 @@ public sealed record UpperBodyParameters(IReadOnlyDictionary<TorsoMorph,float> T
     HandMorphParameters LeftHand,HandMorphParameters RightHand)
 {
     public LowerBodyParameters? Lower {get;init;}
+    public HumanoidAnatomy Anatomy {get;init;}=HumanoidAnatomy.Human;
     public static UpperBodyParameters Neutral=>new(new Dictionary<TorsoMorph,float>(),NeckMorphParameters.Neutral,
         ArmMorphParameters.Neutral,ArmMorphParameters.Neutral,HandMorphParameters.Neutral,HandMorphParameters.Neutral);
 }
@@ -35,12 +36,12 @@ public sealed class UpperBodyModel
 
     public UpperBodyGeometry Generate(UpperBodyParameters p)
     {
-        ArgumentNullException.ThrowIfNull(p);
+        ArgumentNullException.ThrowIfNull(p);p.Anatomy.Validate();
         var torso=(p.Lower is null?_torso:_openTorso).Generate(p.Torso);
         var neck=NeckMeshGenerator.Create(torso,p.Neck);
         var left=ArmMeshGenerator.Create(torso,1,p.LeftArm);
         var right=ArmMeshGenerator.Create(torso,-1,p.RightArm);
-        var lowerBody=p.Lower is null?null:LowerBodyParts.Create(torso,p.Lower);
+        var lowerBody=p.Lower is null?null:LowerBodyParts.Create(torso,p.Lower,p.Anatomy);
         var skeleton=UpperBodySkeleton.Create(neck,left,right,lowerBody?.Bones());
         var sections=new List<SkinnedBodySection>();
         var seams=new List<BodySeam>();
@@ -63,7 +64,8 @@ public sealed class UpperBodyModel
 
         void AddArm(ArmMesh arm,HandMorphParameters hp,IReadOnlyList<int> socket,BodySectionId upper,BodySectionId lower,BodySectionId handId)
         {
-            var hand=HandMeshGenerator.Create(arm,hp);
+            var topology=arm.Side>0?p.Anatomy.Left:p.Anatomy.Right;
+            var hand=HandMeshGenerator.Create(arm,hp,topology.HandDigits);
             var skin=UpperBodyWeights.Arm(arm,hand,socket.Select(i=>torsoWeights[i]).ToArray());
             Add(upper,arm.Upper.Mesh,skin.Upper);Add(lower,arm.Forearm.Mesh,skin.Forearm);Add(handId,hand.Mesh,skin.Hand);
             seams.Add(new(BodySectionId.Torso,socket,upper,arm.Upper.Start));
