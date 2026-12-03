@@ -25,6 +25,10 @@ public sealed class HeadGenerationPreview
     private readonly UpperBodyModel _bodyModel=new();
     private readonly UpperBodyNativeRig _body;
     private readonly BodyHairPreviewLayer _bodyHair;
+    public ArachnidPreview Arachnid {get;}
+    private bool _arachnid;
+    private (Vector3 Target,float Yaw,float Pitch,float Distance) _humanoidCamera;
+    private (Vector3 Target,float Yaw,float Pitch,float Distance)? _arachnidCamera;
     private UpperBodyPose _pose=UpperBodyPose.Neutral;
     private bool _showBody,_showSkeleton,_showWire;
     private Vector3 _cameraTarget=Vector3.Zero;
@@ -38,9 +42,10 @@ public sealed class HeadGenerationPreview
         var world=new Node3D();viewport.AddChild(world);world.AddChild(_camera);world.AddChild(_head);
         _body=new UpperBodyNativeRig(_skin);world.AddChild(_body.Root);_body.Root.Hide();
         _bodyHair=new BodyHairPreviewLayer(_body.Root);
+        Arachnid=new ArachnidPreview(_skin);world.AddChild(Arachnid.Root);Arachnid.Root.Hide();
         _head.AddChild(_surface);_surface.MaterialOverride=_skin;
         _hair=new HairPreviewLayer(_head);
-        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree()){_hair.Tick();_bodyHair.Tick();}};
+        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree()){if(_arachnid)Arachnid.Hair.Tick();else{_hair.Tick();_bodyHair.Tick();}}};
         _head.AddChild(_wire);_wire.MaterialOverride=new StandardMaterial3D{
             AlbedoColor=new Color(.12f,.24f,.32f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             NoDepthTest=false};
@@ -78,6 +83,7 @@ public sealed class HeadGenerationPreview
 
     public string Refresh(HeadParameters p,HeadLandmarks landmarks,bool native,bool wire,bool showEyes)
     {
+        if(_arachnid){_showWire=wire;Arachnid.Inspect(_showSkeleton,wire);return "Arachnid morphology and pose controls are active.";}
         p.Validate();landmarks.Validate();
         var timer=System.Diagnostics.Stopwatch.StartNew();
         if(_model.Landmarks!=landmarks)
@@ -148,12 +154,49 @@ public sealed class HeadGenerationPreview
 
     public void ShowSkeleton(bool visible)
     {
-        _showSkeleton=visible;_body.Inspect(visible,_showWire);
+        _showSkeleton=visible;
+        if(_arachnid)Arachnid.Inspect(visible,_showWire);else _body.Inspect(visible,_showWire);
+    }
+
+    public void SelectArachnid(bool active)
+    {
+        if(_arachnid==active)return;
+        if(active)
+        {
+            _humanoidCamera=(_cameraTarget,_yaw,_pitch,_distance);
+            _head.Hide();_body.Root.Hide();Arachnid.Root.Show();
+            (_cameraTarget,_yaw,_pitch,_distance)=_arachnidCamera??(new Vector3(0,.45f,0),.48f,.32f,4.4f);
+        }
+        else
+        {
+            _arachnidCamera=(_cameraTarget,_yaw,_pitch,_distance);
+            Arachnid.Root.Hide();_head.Show();_body.Root.Visible=_showBody;
+            (_cameraTarget,_yaw,_pitch,_distance)=_humanoidCamera;
+        }
+        _arachnid=active;UpdateCamera();
+    }
+
+    public string ConfigureArachnid(ArachnidParameters parameters)
+    {
+        var first=Arachnid.Geometry is null;
+        var result=Arachnid.Configure(parameters);
+        if(first&&_arachnidCamera is null)
+        {
+            var vertices=Arachnid.Geometry!.Geometry.Sections.SelectMany(s=>s.Mesh.Vertices).ToArray();
+            var min=new N(vertices.Min(v=>v.X),vertices.Min(v=>v.Y),vertices.Min(v=>v.Z));
+            var max=new N(vertices.Max(v=>v.X),vertices.Max(v=>v.Y),vertices.Max(v=>v.Z));
+            var centre=(min+max)*.5f;
+            _cameraTarget=new Vector3(centre.X,centre.Y,centre.Z);
+            _distance=Math.Max(2.8f,N.Distance(min,max)*.70f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f)));
+            UpdateCamera();
+        }
+        return result;
     }
 
     public void SetBodyView(bool visible)
     {
         if(_showBody==visible)return;
+        if(_arachnid){_showBody=visible;return;}
         _showBody=visible;_body.Root.Visible=visible;
         if(visible)FrameBody(true);
         else{_cameraTarget=Vector3.Zero;_distance=4.4f;}
