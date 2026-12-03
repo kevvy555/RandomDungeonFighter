@@ -17,14 +17,11 @@ public sealed record BodyBone(BodyBoneId Id,BodyBoneId? Parent,Vector3 Pivot);
 public sealed class UpperBodySkeleton
 {
     public IReadOnlyList<BodyBone> Bones {get;}
+    public IndexedBodySkeleton Indexed {get;}
     private UpperBodySkeleton(BodyBone[] bones)
     {
-        for(var i=0;i<bones.Length;i++)
-        {
-            var b=bones[i];
-            if((int)b.Id!=i||!MorphMesh.Finite(b.Pivot)||b.Parent is { } p&&(int)p>=i)
-                throw new ArgumentException("Invalid anatomical skeleton.");
-        }
+        Indexed=new IndexedBodySkeleton(bones.Select(b=>new IndexedBodyBone(
+            (int)b.Id,b.Parent is { } p?(int)p:null,b.Pivot,b.Id.ToString())));
         Bones=Array.AsReadOnly(bones);
     }
 
@@ -56,29 +53,12 @@ public sealed class UpperBodySkeleton
         }
     }
 
-    public Vector3 LocalRest(BodyBoneId id)
-    {
-        var b=Bones[(int)id];
-        return b.Pivot-(b.Parent is { } parent?Bones[(int)parent].Pivot:Vector3.Zero);
-    }
+    public Vector3 LocalRest(BodyBoneId id)=>Indexed.LocalRest((int)id);
 
-    /// <summary>Reference CPU skin matrices for tests and posed hair attachment.
-    /// System.Numerics row-vector convention; native rig uses equivalent rests.</summary>
+    /// <summary>Typed humanoid adapter to the common indexed CPU skin matrices.</summary>
     public Matrix4x4[] SkinMatrices(IReadOnlyDictionary<BodyBoneId,Quaternion> rotations)
     {
         ArgumentNullException.ThrowIfNull(rotations);
-        foreach(var (id,q) in rotations)
-            if((int)id<0||(int)id>=Bones.Count||!float.IsFinite(q.LengthSquared())||q.LengthSquared()<1e-12f)
-                throw new ArgumentException("Invalid pose rotation.");
-        var globals=new Matrix4x4[Bones.Count];var result=new Matrix4x4[Bones.Count];
-        foreach(var b in Bones)
-        {
-            var i=(int)b.Id;
-            var q=Quaternion.Normalize(rotations.GetValueOrDefault(b.Id,Quaternion.Identity));
-            var local=Matrix4x4.CreateFromQuaternion(q)*Matrix4x4.CreateTranslation(LocalRest(b.Id));
-            globals[i]=b.Parent is { } parent?local*globals[(int)parent]:local;
-            result[i]=Matrix4x4.CreateTranslation(-b.Pivot)*globals[i];
-        }
-        return result;
+        return Indexed.SkinMatrices(rotations.ToDictionary(r=>(int)r.Key,r=>r.Value));
     }
 }
