@@ -73,6 +73,32 @@ public sealed class CreatureSurfaceBakerTest
         }
     }
 
+
+    [Test]
+    public void ProtectionKeepsDigitTipsAtOriginalPositions()
+    {
+        var source=Human();
+        var baked=CreatureSurfaceBaker.Bake(source,Settings(protect:true)).Geometry;
+        foreach(var part in source.Sections)
+        foreach(var tip in part.DigitTips)
+            Assert.That(baked.Section(part.Index).Mesh.Vertices[tip],Is.EqualTo(part.Mesh.Vertices[tip]));
+    }
+
+    [Test]
+    public void CellularMaterialReusesBakedFieldAndMaterialOnlyLeavesGeometryUnchanged()
+    {
+        var source=Human();var noise=Settings();
+        var material=new CreatureMaterialSettings(SurfaceMaterialStyle.Preset(CreatureSurfaceMaterial.MoltenRock),[],19);
+        var baked=CreatureSurfaceBaker.Bake(source,noise);
+        var prepared=CreatureSurfaceMaterials.Prepare(baked,new(noise,material));
+        foreach(var part in source.Sections)
+            Assert.That(prepared.Fields[part.Index].CellularCrackMask,Is.SameAs(baked.Fields[part.Index].CellularCrackMask));
+        var flat=CreatureSurfaceBaker.Bake(source,SurfaceNoiseSettings.Disabled);
+        var materialOnly=CreatureSurfaceMaterials.Prepare(flat,new(SurfaceNoiseSettings.Disabled,material));
+        Assert.That(materialOnly.Geometry,Is.SameAs(source));
+        Assert.That(materialOnly.Fields.Values.SelectMany(f=>f.CellularCrackMask).Any(v=>v>0),Is.True);
+    }
+
     [Test]
     public void InvalidNoiseParametersAndExcessLayerCountAreRejected()
     {
