@@ -99,6 +99,31 @@ public sealed class CreatureSurfaceBakerTest
         Assert.That(materialOnly.Fields.Values.SelectMany(f=>f.CellularCrackMask).Any(v=>v>0),Is.True);
     }
 
+
+    [Test]
+    public void ArachnidFaceFollowsDisplacedCarapaceWithChainPivots()
+    {
+        var spider=ArachnidModel.Generate(ArachnidParameters.Neutral);
+        var settings=new SurfaceNoiseSettings(true,[new("Carapace",new(42),.012f)],false);
+        var baked=CreatureSurfaceBaker.Bake(spider.Geometry,settings);
+        var aligned=ArachnidSurfaceAnchors.Follow(spider,baked);
+        var carapace=spider.Geometry.Sections.Single(s=>s.Name=="Carapace");
+        var moved=aligned.Geometry.Section(carapace.Index);
+        Assert.That(spider.FaceAnchors,Is.Not.Empty);
+        foreach(var anchor in spider.FaceAnchors)
+        {
+            var delta=moved.Mesh.Vertices[anchor.CarapaceVertex]-carapace.Mesh.Vertices[anchor.CarapaceVertex];
+            foreach(var section in anchor.Sections)
+                Assert.That(aligned.Geometry.Section(section).Mesh.Vertices,
+                    Is.EqualTo(baked.Geometry.Section(section).Mesh.Vertices.Select(v=>v+delta)));
+            foreach(var bone in anchor.Bones)
+                Assert.That(aligned.Geometry.Skeleton.Bones[bone].Pivot,
+                    Is.EqualTo(baked.Geometry.Skeleton.Bones[bone].Pivot+delta));
+        }
+        Assert.That(ArachnidSurfaceAnchors.Follow(spider,CreatureSurfaceBaker.Bake(spider.Geometry,SurfaceNoiseSettings.Disabled)).Geometry,
+            Is.SameAs(spider.Geometry));
+    }
+
     [Test]
     public void InvalidNoiseParametersAndExcessLayerCountAreRejected()
     {
