@@ -50,12 +50,24 @@ public sealed class HumanoidMonsterModel
     private readonly UpperBodyModel _body=new();
     private readonly HeadMorphModel _head=new(OvalHeadGenerator.Create(),HeadLandmarks.Default);
 
+    private readonly CreatureGenerationCache<HumanoidMonsterGeometry> _cache=new(
+        g=>g.Geometry.Sections.Sum(s=>(long)s.Mesh.Vertices.Count));
+    public CreatureCacheMetrics CacheMetrics=>_cache.Metrics;
+
     public HumanoidMonsterGeometry Generate(HumanoidMonsterParameters parameters)
         =>Generate(parameters,_head,true);
 
     public HumanoidMonsterGeometry Generate(HumanoidMonsterParameters p,HeadMorphModel head,bool eyes)
     {
         ArgumentNullException.ThrowIfNull(p);ArgumentNullException.ThrowIfNull(head);p.Validate();
+        // Noncanonical imported topology is handled by the unchanged legacy
+        // preview; only canonical oval sources share this cache.
+        if(head.Imported)throw new ArgumentException("Extended geometry requires the procedural head.");
+        return _cache.GetOrCreate(CreatureGenerationKey.Humanoid(p,head.Landmarks,eyes),()=>Build(p,head,eyes));
+    }
+
+    private HumanoidMonsterGeometry Build(HumanoidMonsterParameters p,HeadMorphModel head,bool eyes)
+    {
         var body=_body.Generate(p.Body with {Lower=p.Body.Lower??LowerBodyParameters.Neutral,Anatomy=p.Anatomy});
         var geometry=HumanoidCreatureGeometry.Create(body,head,p.Head,eyes);
         geometry=FantasyHumanoidShape.Apply(geometry,p.Shape);
