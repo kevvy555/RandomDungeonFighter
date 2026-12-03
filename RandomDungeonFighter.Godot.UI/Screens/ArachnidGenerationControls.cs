@@ -40,7 +40,7 @@ public sealed class ArachnidGenerationControls
             var id=presets[(int)i].Id;Set(ArachnidPresets.Create(id));FurPreset?.Invoke(id=="hairy-spider");
         };
         General.AddChild(GameControls.ActionButton("Reset arachnid morphology",()=>Set(ArachnidParameters.Neutral)));
-        var showBones=new CheckBox{Text="Show skeleton"};General.AddChild(showBones);showBones.Toggled+=skeleton.Invoke;
+        var showBones=new CheckBox{Text="Show skeleton"};General.AddChild(showBones);showBones.Toggled+=value=>skeleton(value);
         General.AddChild(_status);_status.AutowrapMode=TextServer.AutowrapMode.WordSmart;
         Root.AddChild(GameControls.Text("Body structure",19,GameTheme.Gold));
         Root.AddChild(GameControls.Text("Walking leg pairs (2-8)",14));Root.AddChild(_pairs);
