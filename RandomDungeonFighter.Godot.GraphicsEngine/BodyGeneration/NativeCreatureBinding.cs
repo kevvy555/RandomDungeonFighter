@@ -1,5 +1,6 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration.Noise;
 using N=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
 
@@ -19,7 +20,7 @@ public sealed class NativeCreatureBinding
     }
 
     public static NativeCreatureBinding Create(IndexedBodySkeleton rest,IReadOnlyList<IndexedBodySection> sections,
-        Material material)
+        Material material,PreparedCreatureSurface? surface=null,CreatureSurfaceMaterialAdapter? materials=null)
     {
         ArgumentNullException.ThrowIfNull(rest);ArgumentNullException.ThrowIfNull(sections);
         ArgumentNullException.ThrowIfNull(material);
@@ -44,8 +45,10 @@ public sealed class NativeCreatureBinding
             var bounds=ConservativeBounds(rest,sections);
             foreach(var section in sections)
             {
-                var mesh=new MeshInstance3D{Name=section.Name,Mesh=Upload(section),
-                    MaterialOverride=material,Skin=skin,Skeleton=new NodePath(".."),CustomAabb=bounds};
+                var field=surface?.Fields.GetValueOrDefault(section.Index);
+                var selected=surface is null||materials is null?material:materials.Get(surface.Materials.For(section.Name),surface.Materials.Seed,material);
+                var mesh=new MeshInstance3D{Name=section.Name,Mesh=Upload(section,field),
+                    MaterialOverride=selected,Skin=skin,Skeleton=new NodePath(".."),CustomAabb=bounds};
                 next.AddChild(mesh);instances.Add(section.Index,mesh);
             }
             return new(rest,next,instances);
@@ -83,7 +86,7 @@ public sealed class NativeCreatureBinding
         return new Aabb(-e,e*2);
     }
 
-    public static ArrayMesh Upload(IndexedBodySection section)
+    public static ArrayMesh Upload(IndexedBodySection section,BakedSurfaceSection? field=null)
     {
         var count=section.Mesh.Vertices.Count;
         if(section.Normals.Count!=count||section.Weights.Count!=count)
@@ -105,6 +108,15 @@ public sealed class NativeCreatureBinding
         arrays[(int)Mesh.ArrayType.Index]=section.Mesh.Indices.ToArray();
         arrays[(int)Mesh.ArrayType.Bones]=bones;
         arrays[(int)Mesh.ArrayType.Weights]=weights;
+        if(field is not null)
+        {
+            if(field.RestCoordinates.Count!=count||field.CellularCrackMask.Count!=count)
+                throw new ArgumentException("Baked surface attributes do not match mesh.");
+            arrays[(int)Mesh.ArrayType.TexUV]=field.RestCoordinates.Select(p=>new Vector2(p.X,p.Y)).ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV2]=field.RestCoordinates.Select((p,i)=>new Vector2(p.Z,field.CellularCrackMask[i])).ToArray();
+        }
+        else if(section.Mesh.Uvs.Count==count)
+            arrays[(int)Mesh.ArrayType.TexUV]=section.Mesh.Uvs.Select(p=>new Vector2(p.X,p.Y)).ToArray();
         var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
         return mesh;
     }
