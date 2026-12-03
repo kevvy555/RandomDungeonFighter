@@ -18,6 +18,8 @@ public sealed class BodyHairSurface
 
     public BodyHairSurface(ArachnidGeometry reference):this(reference.Geometry.Skeleton,reference.Geometry.Sections,true){}
 
+    public BodyHairSurface(CreatureGeometry reference,bool spider):this(reference.Skeleton,reference.Sections,spider){}
+
     private BodyHairSurface(IndexedBodySkeleton skeleton,IReadOnlyList<IndexedBodySection> sections,bool spider)
     {
         _skeleton=skeleton;_spider=spider;
@@ -37,6 +39,8 @@ public sealed class BodyHairSurface
     {
         var range=_ranges.First(r=>triangle>=r.StartTriangle&&triangle<r.EndTriangle);
         if(_spider)return SpiderRegion(range.Name);
+        if(range.Name=="Head")return BodyHairRegion.HumanoidHead;
+        if(range.Name.StartsWith("Tail_",StringComparison.Ordinal))return BodyHairRegion.HumanoidTail;
         var section=(BodySectionId)range.Id;
         return section switch
         {
@@ -110,7 +114,7 @@ public sealed class BodyHairSurface
         return _sampler.GenerateSurface(settings.Seed,detail,(triangle,p)=>
         {
             var range=_ranges.First(r=>triangle>=r.StartTriangle&&triangle<r.EndTriangle);
-            if(_spider&&range.Name.StartsWith("Eye_",StringComparison.Ordinal))return (0f,0f,HairRegion.FullHead);
+            if(range.Name.StartsWith("Eye_",StringComparison.Ordinal)||range.Name is "Horns" or "Claws" or "Fangs" or "Tusks" or "Spikes" or "Plates")return (0f,0f,HairRegion.FullHead);
             var growth=settings[Region(triangle,p)].Growth;
             return (growth.Density,growth.Length,HairRegion.FullHead);
         },.085f);
@@ -124,6 +128,13 @@ public sealed class BodyHairSurface
 
     public (Vector3[] Positions,Vector3[] Normals) Pose(ArachnidGeometry geometry,IReadOnlyDictionary<int,Quaternion> rotations)
         =>PoseSections(geometry.Geometry.Sections,geometry.Geometry.Skeleton.SkinMatrices(rotations));
+
+    public (Vector3[] Positions,Vector3[] Normals) Pose(CreatureGeometry geometry,IReadOnlyDictionary<int,Quaternion> rotations)
+        =>PoseSections(geometry.Sections,geometry.Skeleton.SkinMatrices(rotations));
+
+    public IReadOnlyList<HairCards> Cards(CreatureGeometry geometry,IReadOnlyDictionary<int,Quaternion> rotations,
+        IReadOnlyList<HairRoot> roots,BodyHairSettings settings,HairDetail detail)
+        =>roots.Count==0?[]:BuildCards(Pose(geometry,rotations),roots,settings,detail);
 
     private (Vector3[] Positions,Vector3[] Normals) PoseSections(IReadOnlyList<IndexedBodySection> sections,IReadOnlyList<Matrix4x4> matrices)
     {
