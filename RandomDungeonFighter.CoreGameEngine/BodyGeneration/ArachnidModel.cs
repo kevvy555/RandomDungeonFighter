@@ -46,7 +46,7 @@ internal sealed class CreatureAssembly
     internal void Join(int a,IReadOnlyList<int> ai,int b,IReadOnlyList<int> bi)=>Seams.Add(new(a,ai,b,bi));
 
     internal int[] Append(string name,ArticulatedAppendage chain,IReadOnlyList<string> names,
-        int parent,int? attachSection=null,IReadOnlyList<int>? attachBoundary=null)
+        int parent,int? attachSection=null,IReadOnlyList<int>? attachBoundary=null,BodySkinWeight? rootWeight=null)
     {
         var bones=new int[chain.Segments.Count];
         for(var i=0;i<bones.Length;i++)
@@ -55,7 +55,7 @@ internal sealed class CreatureAssembly
         for(var i=0;i<bones.Length;i++)
         {
             var part=chain.Segments[i];var rigid=BodySkinWeight.Rigid(bones[i]);
-            var first=i==0?BodySkinWeight.Rigid(parent):BodySkinWeight.Blend(BodySkinWeight.Rigid(bones[i-1]),rigid,.5f);
+            var first=i==0?(rootWeight??BodySkinWeight.Rigid(parent)):BodySkinWeight.Blend(BodySkinWeight.Rigid(bones[i-1]),rigid,.5f);
             var last=i==bones.Length-1?rigid:BodySkinWeight.Blend(rigid,BodySkinWeight.Rigid(bones[i+1]),.5f);
             var weights=Enumerable.Repeat(rigid,part.Mesh.Vertices.Count).ToArray();
             foreach(var v in part.Start)weights[v]=first;
