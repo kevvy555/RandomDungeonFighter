@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {assetUrl,validatePreviewIndex,createPreviewResolver} from '../preview-data.mjs';
+const load=async file=>JSON.parse(await readFile(new URL('../data/'+file,import.meta.url),'utf8'));
+const m=await load('manifest.json'),cats=(await Promise.all(m.collections.map(x=>load(x.file)))).flat(),records=cats.flatMap(c=>c.records),idx=await load('previews.json'),byId=new Map(records.map(r=>[r.id,r]));
+assert.deepEqual(validatePreviewIndex(m,idx,records),[]);
+const resolve=createPreviewResolver(idx,records);const iron=resolve(byId.get('d01:mat_iron'));assert.ok(iron.some(x=>x.crop&&x.relation==='Assigned material icon'));
+assert.ok(resolve(byId.get('d07:recipe_alloy_bronze')).some(x=>x.kind==='image'));
+const image=Object.entries(idx.assets).find(([id,a])=>a.kind==='image');assert.ok(resolve(byId.get(image[0])).some(x=>x.kind==='image'));
+const model=Object.entries(idx.assets).find(([id,a])=>a.kind==='model');assert.ok(resolve(byId.get(model[0])).some(x=>x.kind==='model'));
+const audio=Object.entries(idx.assets).find(([id,a])=>a.kind==='audio');assert.ok(resolve(byId.get(audio[0])).some(x=>x.kind==='audio'));
+assert.ok(assetUrl(m,{path:'Some folder/test #1.png'}).endsWith('/Some%20folder/test%20%231.png'));
+const bad=structuredClone(idx);bad.assets[image[0]].path='../secret.png';assert.ok(validatePreviewIndex(m,bad,records).length);
+const badCrop=structuredClone(idx);badCrop.associations['d01:mat_iron'][0].crop.x=-1;assert.ok(validatePreviewIndex(m,badCrop,records).length);
+assert.equal(resolve(byId.get('d01:mat_iron'),{limit:1}).length,1);
+console.log('PASS 10 preview index, association, atlas, linked record, URL and validation checks');
