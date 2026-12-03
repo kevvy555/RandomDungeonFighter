@@ -7,7 +7,7 @@
     "feature": 80,
     "pullRequest": 99
   },
-  "status": "humanoid-monster-and-surface-implementation-staged-validation-deferred",
+  "status": "humanoid-monster-and-surface-validation-requested",
   "stories": [
     {
       "id": "S01",
@@ -537,7 +537,7 @@
     {
       "id": "M23",
       "issue": 218,
-      "status": "validation-deferred-by-user"
+      "status": "validation-requested"
     },
     {
       "id": "N01",
@@ -641,9 +641,9 @@
     "approved": "2026-12-03",
     "baseCommit": "b26bafec49c423f38c0a491191dc5aac8ac0fe05",
     "scope": "Humanoid fantasy anatomy, attachments, surfaces and optional shared baked noise",
-    "status": "implementation-staged-validation-deferred",
+    "status": "validation-requested",
     "next": "M23",
-    "validation": "No compilation, tests, benchmark execution or CI triggered; user requested testing after implementation.",
+    "validation": "User authorized M23 on 2026-12-03; execute existing managed and native Godot gates on this commit. Results pending.",
     "implementationCheckpoint": "2b73ece869e14004f41d4de366c00c817196671c",
     "noiseLibrary": "FastNoiseLite C# v1.1.1, pinned MIT vendor source, wrapper version 1",
     "manualAcceptance": [
