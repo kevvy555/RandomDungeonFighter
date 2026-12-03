@@ -60,6 +60,13 @@ public sealed class BodyHairPreviewLayer
         return $"Body hair: {RootCount} cards | {TriangleCount:N0} triangles";
     }
 
+    public string Refresh(CreatureGeometry geometry,IReadOnlyDictionary<int,System.Numerics.Quaternion> rotations)
+    {
+        _cards=_surface is null||_roots.Length==0?[]:_surface.Cards(geometry,rotations,_roots,_settings,_detail);
+        Upload();
+        return $"Body hair: {RootCount} cards | {TriangleCount:N0} triangles";
+    }
+
     public void Tick()
     {
         if(!_moving||_cards.Count==0||!_mesh.IsInsideTree()||!_mesh.IsVisibleInTree())return;
