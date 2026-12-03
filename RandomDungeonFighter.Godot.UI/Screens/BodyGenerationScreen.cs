@@ -26,7 +26,7 @@ public sealed class BodyGenerationScreen
     private bool _editing;
 
     public BodyGenerationScreen(Control preview,Func<HeadParameters,HeadLandmarks,bool,bool,bool,string> update,
-        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back,Control? hairControls=null,UpperBodyGenerationControls? upper=null,ArachnidGenerationControls? arachnid=null,Action<bool>? selectArachnid=null)
+        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back,Control? hairControls=null,UpperBodyGenerationControls? upper=null,ArachnidGenerationControls? arachnid=null,Action<bool>? selectArachnid=null,MonsterGenerationControls? monster=null,SurfaceGenerationControls? surface=null)
     {
         _update=update;_load=load;_resetSource=resetSource;_benchmark=benchmark;
         Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -61,6 +61,7 @@ public sealed class BodyGenerationScreen
         var diagnostics=AddTab(tabs,"Diagnostics");
         if(upper is not null)diagnostics.AddChild(upper.Diagnostics);
         var spiderActive=false;
+        var monsterTabs=new List<int>();
         var headBenchmark=GameControls.ActionButton("Benchmark 200 heads",RunBenchmark);
         if(arachnid is not null)
         {
@@ -75,6 +76,8 @@ public sealed class BodyGenerationScreen
                 spiderActive=spider;tabs.CurrentTab=0;
                 for(var i=1;i<8;i++)tabs.SetTabHidden(i,spider);
                 tabs.SetTabHidden(spiderTab,!spider);
+                foreach(var i in monsterTabs)tabs.SetTabHidden(i,spider);
+                monster?.Activate(!spider);
                 if(upper is not null){upper.General.Visible=!spider;upper.Pose.Visible=!spider;}
                 headBenchmark.Visible=!spider;_benchmarkText.Visible=!spider;
                 selectArachnid?.Invoke(spider);arachnid.Activate(spider);Refresh();
@@ -82,6 +85,15 @@ public sealed class BodyGenerationScreen
             selector.ItemSelected+=i=>Select(i==1);
             arachnid.Activate(false);tabs.SetTabHidden(spiderTab,true);
         }
+        if(monster is not null)
+        {
+            general.AddChild(monster.General);
+            monsterTabs.Add(tabs.GetTabCount());AddTab(tabs,"Anatomy").AddChild(monster.Anatomy);
+            monsterTabs.Add(tabs.GetTabCount());AddTab(tabs,"Attachments").AddChild(monster.Attachments);
+            pose?.AddChild(monster.Pose);
+            monster.PresetApplied+=p=>{upper?.SetMorphology(p.Body);SetMorph(p.Head);};
+        }
+        if(surface is not null)AddTab(tabs,"Surface").AddChild(surface.Root);
         general.AddChild(GameControls.Text("Drag left mouse to orbit | Wheel to zoom",14,GameTheme.Muted));
         controls.AddChild(_source);
         controls.AddChild(GameControls.Text("Morphology",19,GameTheme.Gold));
@@ -96,10 +108,10 @@ public sealed class BodyGenerationScreen
         foreach(var box in new[]{_native,_wire,_eyes})box.Toggled+=_=>Refresh();
         general.AddChild(GameControls.Text("Seed",16));general.AddChild(_seed);
         general.AddChild(GameControls.ActionButton("Generate from seed",()=>{
-            var seed=(int)_seed.Value;if(spiderActive)arachnid?.GenerateFromSeed(seed);else{SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}}));
+            var seed=(int)_seed.Value;if(spiderActive)arachnid?.GenerateFromSeed(seed);else if(monster is not null)monster.GenerateFromSeed(seed);else{SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}}));
         general.AddChild(GameControls.ActionButton("Randomise",()=>{
             _seed.Value=Random.Shared.Next();var seed=(int)_seed.Value;
-            if(spiderActive)arachnid?.GenerateFromSeed(seed);else{SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}}));
+            if(spiderActive)arachnid?.GenerateFromSeed(seed);else if(monster is not null)monster.GenerateFromSeed(seed);else{SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}}));
         controls.AddChild(GameControls.ActionButton("Reset head morphology",()=>SetMorph(HeadParameters.Neutral)));
         if(hair is not null&&hairControls is not null)hair.AddChild(hairControls);
         controls.AddChild(GameControls.Text("Import and landmark calibration",19,GameTheme.Gold));
