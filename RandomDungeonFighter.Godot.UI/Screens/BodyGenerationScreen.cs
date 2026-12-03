@@ -61,6 +61,7 @@ public sealed class BodyGenerationScreen
         var diagnostics=AddTab(tabs,"Diagnostics");
         if(upper is not null)diagnostics.AddChild(upper.Diagnostics);
         var spiderActive=false;
+        var headBenchmark=GameControls.ActionButton("Benchmark 200 heads",RunBenchmark);
         if(arachnid is not null)
         {
             AddTab(tabs,"Arachnid").AddChild(arachnid.Root);
@@ -75,6 +76,7 @@ public sealed class BodyGenerationScreen
                 for(var i=1;i<8;i++)tabs.SetTabHidden(i,spider);
                 tabs.SetTabHidden(spiderTab,!spider);
                 if(upper is not null){upper.General.Visible=!spider;upper.Pose.Visible=!spider;}
+                headBenchmark.Visible=!spider;_benchmarkText.Visible=!spider;
                 selectArachnid?.Invoke(spider);arachnid.Activate(spider);Refresh();
             }
             selector.ItemSelected+=i=>Select(i==1);
@@ -123,7 +125,7 @@ public sealed class BodyGenerationScreen
         controls.AddChild(GameControls.ActionButton("Reset landmarks",()=>{ResetLandmarks();Refresh();}));
         layout.AddChild(_status);
         diagnostics.AddChild(_metrics);
-        diagnostics.AddChild(GameControls.ActionButton("Benchmark 200 heads",RunBenchmark));
+        diagnostics.AddChild(headBenchmark);
         diagnostics.AddChild(_benchmarkText);
         foreach(var label in new[]{_source,_status,_metrics,_benchmarkText})
             label.AutowrapMode=TextServer.AutowrapMode.WordSmart;
