@@ -11,7 +11,8 @@ public enum BodyHairRegion
     LeftUpperThigh,RightUpperThigh,LeftLowerThigh,RightLowerThigh,LeftKnee,RightKnee,
     LeftShin,RightShin,LeftCalf,RightCalf,LeftAnkle,RightAnkle,LeftFoot,RightFoot,LeftToes,RightToes,
     SpiderCarapace,SpiderAbdomen,SpiderPedicel,SpiderFace,
-    SpiderLeftLeg1,SpiderRightLeg1,SpiderLeftLeg2,SpiderRightLeg2,SpiderLeftLeg3,SpiderRightLeg3,SpiderLeftLeg4,SpiderRightLeg4,SpiderLeftLeg5,SpiderRightLeg5,SpiderLeftLeg6,SpiderRightLeg6,SpiderLeftLeg7,SpiderRightLeg7,SpiderLeftLeg8,SpiderRightLeg8
+    SpiderLeftLeg1,SpiderRightLeg1,SpiderLeftLeg2,SpiderRightLeg2,SpiderLeftLeg3,SpiderRightLeg3,SpiderLeftLeg4,SpiderRightLeg4,SpiderLeftLeg5,SpiderRightLeg5,SpiderLeftLeg6,SpiderRightLeg6,SpiderLeftLeg7,SpiderRightLeg7,SpiderLeftLeg8,SpiderRightLeg8,
+    HumanoidHead,HumanoidTail
 }
 
 /// <summary>Independent per-region growth and guide style. Reuses the head
