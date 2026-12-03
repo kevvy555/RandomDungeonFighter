@@ -9,7 +9,7 @@ public sealed record CurvedAttachmentSettings(bool Enabled=false,float Length=.5
 }
 public sealed record HornSettings(CurvedAttachmentSettings Shape,HornForm Form=HornForm.Ram)
 {
-    public static HornSettings Disabled {get;}=new(new());
+    public static HornSettings Disabled {get;}=new(new CurvedAttachmentSettings());
     public void Validate(){ArgumentNullException.ThrowIfNull(Shape);Shape.Validate();if(!Enum.IsDefined(Form))throw new ArgumentOutOfRangeException(nameof(Form));}
 }
 public sealed record TailSettings(bool Enabled=false,int Segments=8,float Length=.5f,float Thickness=.5f,float Bend=.5f)

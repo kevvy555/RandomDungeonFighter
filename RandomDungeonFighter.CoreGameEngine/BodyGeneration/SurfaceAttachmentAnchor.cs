@@ -9,7 +9,8 @@ public readonly record struct SurfaceAttachmentAnchor(string Section,int Vertex)
 {
     public ResolvedAttachmentAnchor Resolve(CreatureGeometry geometry)
     {
-        var part=geometry.Sections.Single(s=>s.Name==Section);
+        var name=Section;
+        var part=geometry.Sections.Single(s=>s.Name==name);
         if(Vertex<0||Vertex>=part.Mesh.Vertices.Count)throw new ArgumentOutOfRangeException(nameof(Vertex));
         var p=part.Mesh.Vertices[Vertex];var n=part.Normals[Vertex];
         var tangent=Vector3.Normalize(Vector3.Cross(n,Math.Abs(n.Y)<.9f?Vector3.UnitY:Vector3.UnitX));

@@ -17,3 +17,11 @@ Core owns pure reference geometry, validated parameters, seed identities, spline
 - #263 R34: resolution presets implemented, caching not yet wired.
 - All other stories remain unimplemented; no compile/test/CI execution requested. Authored tests not executed. No claim of visual acceptance or performance.
 - Existing loft supports 512 rings and 256 sectors; chosen bounds retain this contract. No new oversized methods or Godot dependencies in Core. Explicit reversal rejection is not a general self-intersection solver.
+
+## Second implementation checkpoint
+- Previous managed run 47071348304 and native run 47071348311 failed before tests at baseline SHA. Corrected CS1673 struct lambda capture in SurfaceAttachmentAnchor and CS1729 target-typed constructor ambiguity in HornSettings; no new execution.
+- #238–#244: procedural skull loft, exact neck boundary, independent jaw/tongue bones, eyes/pupils/nostrils, teeth/fangs and fork geometry. Head anatomy is a simplified POC, embedded jaw and facial detail rather than a fully watertight oral cavity. Native material and visual review remain.
+- #235: underside-specific compression now fades to zero at head seam. #245–#251: generated pose rotations (idle, slither, sidewind, coil, uncoil, rear, strike), bounded local curvature and approximate nonlocal spine proximity checks; no terrain-aware movement or guarantee of no mesh self-intersections. Jaw and tongue pose controls not yet wired.
+- #256–#258: surface-coordinate vertex anchors, horn/spike/crest/fin/rattle and hood geometry. Crest/fins use discrete tapered spines; hood is static expanded geometry, not animated. These remain partial against the full proposal.
+- #260–#261: six deterministic preset profiles and seeded variation; UI/profile registration still needed.
+- Added seam/pose regression test; authored but not executed. Pure generation remains in existing Core namespace, no native types. No gameplay/save logic changes. Remaining UI, skin layers, native preview, caching/benchmark and full validation outstanding.

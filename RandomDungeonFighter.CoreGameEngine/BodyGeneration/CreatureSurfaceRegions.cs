@@ -17,6 +17,10 @@ public static class CreatureSurfaceRegions
             regions.AddRange(Enum.GetNames<BodySectionId>());
             regions.AddRange(["Head","Horns","Claws","Fangs","Tusks","Tail_*","Spikes","Plates"]);
         }
+        else if(topology.Plan==CreatureTopology.Serpentine.Plan)
+        {
+            regions.AddRange(["SerpentineBody","Head","Jaw","Eye_*","Pupil_*","Nostril_*","Fangs","Teeth","Tongue*","Horns","Spikes","Crest","Fins","Rattle","Hood"]);
+        }
         else
         {
             regions.AddRange(["Carapace","Pedicel","Abdomen","LeftFang*","RightFang*"]);

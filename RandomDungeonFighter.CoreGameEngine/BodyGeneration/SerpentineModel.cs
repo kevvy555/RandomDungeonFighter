@@ -18,14 +18,30 @@ public static class SerpentineModel
         {
             var t=(float)i/(rings-1);var r=Radius(p,t);
             path[i]=new(new(0,p.Height*.5f,p.Length*t),p.Width*.5f*r,
-                p.Height*.5f*r*(1-p.BellyFlattening*.5f));
+                p.Height*.5f*r);
         }
-        var loft=SplineAnatomy.Build(path,sectors);
+        var loft=SplineAnatomy.Build(path,sectors,false,true);
+        loft=loft with {Mesh=FlattenBelly(loft,p)};
         var a=new CreatureAssembly();
         for(var i=0;i<p.SpineBones;i++)
             a.Bone("Spine_"+i,i==0?null:i-1,new(0,p.Height*.5f,p.Length*i/(p.SpineBones-1)));
-        a.Section("SerpentineBody",loft.Mesh,loft.Longitudinal.Select(t=>Weight(p.SpineBones,t)).ToArray());
+        var body=a.Section("SerpentineBody",loft.Mesh,loft.Longitudinal.Select(t=>Weight(p.SpineBones,t)).ToArray());
+        SerpentineHeadGenerator.Add(a,p,loft,body,sectors);
+        SerpentineAttachmentGenerator.Add(a,p,loft,sectors);
         return new(a.Build(),p,loft);
+    }
+
+    private static MorphMesh FlattenBelly(SplineAnatomyMesh loft,SerpentineParameters p)
+    {
+        if(p.BellyFlattening==0)return loft.Mesh;
+        var centre=p.Height*.5f;
+        var vertices=loft.Mesh.Vertices.Select((v,i)=>
+        {
+            var t=loft.Longitudinal[i];var fade=Smooth(Math.Clamp(t/p.NeckFraction,0,1));
+            var offset=v.Y-centre;
+            return offset<0?v with {Y=centre+offset*(1-p.BellyFlattening*fade)}:v;
+        });
+        return new MorphMesh(vertices,loft.Mesh.Indices,loft.Mesh.Uvs);
     }
 
     private static float Radius(SerpentineParameters p,float t)
@@ -44,7 +60,7 @@ public static class SerpentineModel
     private static float Mix(float a,float b,float t)=>a+(b-a)*t;
     private static float Smooth(float t)=>t*t*(3-2*t);
 
-    private static BodySkinWeight Weight(int count,float t)
+    internal static BodySkinWeight Weight(int count,float t)
     {
         var position=Math.Clamp(t,0,1)*(count-1);
         var first=(int)MathF.Floor(position);var second=Math.Min(first+1,count-1);
