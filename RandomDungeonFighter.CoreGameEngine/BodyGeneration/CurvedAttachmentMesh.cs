@@ -14,6 +14,8 @@ public static class CurvedAttachmentMesh
             length<=0||radius<=0||!float.IsFinite(radians)||Math.Abs(radians)>5.3f||
             !float.IsFinite(ridge)||ridge<0||ridge>1||!float.IsFinite(spiral)||Math.Abs(spiral)>1||
             rows is <4 or >64||sectors is <8 or >32)throw new ArgumentOutOfRangeException(nameof(length));
+        // Keep a tapered tube narrower than its local bend radius.
+        if(Math.Abs(radians)>.001f)radius=Math.Min(radius,length/Math.Abs(radians)*.72f);
         axis=Vector3.Normalize(axis);
         bend-=axis*Vector3.Dot(bend,axis);
         if(bend.LengthSquared()<1e-8f)throw new ArgumentException("Curve axes must be distinct.");
