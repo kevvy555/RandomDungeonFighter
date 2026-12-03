@@ -98,8 +98,23 @@ internal static class SerpentineAttachmentGenerator
             // Low detail may map multiple coordinates to the same ring; retain distinct samples.
             var unique=points.DistinctBy(v=>v.Center.Z).ToArray();
             var mesh=SplineAnatomy.Build(unique,12);
-            var weights=mesh.Mesh.Vertices.Select(v=>SerpentineModel.Weight(p.SpineBones,v.Z/p.Length)).ToArray();
-            a.Section("Hood_"+(side<0?"L":"R"),mesh.Mesh,weights);
+            var label="Hood_"+(side<0?"L":"R");
+            var bones=new int[unique.Length];
+            for(var i=0;i<unique.Length;i++)
+            {
+                var sample=unique[i];
+                var t=sample.Center.Z/p.Length;
+                var parent=Math.Clamp((int)MathF.Round(t*(p.SpineBones-1)),0,p.SpineBones-1);
+                var row=Math.Clamp((int)MathF.Round(t*(loft.Rings.Count-1)),0,loft.Rings.Count-1);
+                var anchor=loft.Mesh.Vertices[row*sectors+(int)MathF.Round(angle*sectors)%sectors];
+                bones[i]=a.Bone(label+"_"+i,parent,anchor);
+            }
+            var weights=mesh.Mesh.Vertices.Select(v=>
+            {
+                var row=Enumerable.Range(0,unique.Length).MinBy(i=>MathF.Abs(unique[i].Center.Z-v.Z));
+                return BodySkinWeight.Rigid(bones[row]);
+            }).ToArray();
+            a.Section(label,mesh.Mesh,weights);
         }
     }
 }

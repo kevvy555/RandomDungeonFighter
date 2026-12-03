@@ -20,7 +20,7 @@ public sealed class NativeCreatureBinding
     }
 
     public static NativeCreatureBinding Create(IndexedBodySkeleton rest,IReadOnlyList<IndexedBodySection> sections,
-        Material material,PreparedCreatureSurface? surface=null,CreatureSurfaceMaterialAdapter? materials=null)
+        Material material,PreparedCreatureSurface? surface=null,CreatureSurfaceMaterialAdapter? materials=null,IReadOnlyDictionary<int,ArrayMesh>? sharedMeshes=null)
     {
         ArgumentNullException.ThrowIfNull(rest);ArgumentNullException.ThrowIfNull(sections);
         ArgumentNullException.ThrowIfNull(material);
@@ -47,7 +47,7 @@ public sealed class NativeCreatureBinding
             {
                 var field=surface?.Fields.GetValueOrDefault(section.Index);
                 var selected=surface is null||materials is null?material:materials.Get(surface.Materials.For(section.Name),surface.Materials.Seed,material);
-                var mesh=new MeshInstance3D{Name=section.Name,Mesh=Upload(section,field),
+                var mesh=new MeshInstance3D{Name=section.Name,Mesh=sharedMeshes?.GetValueOrDefault(section.Index)??Upload(section,field),
                     MaterialOverride=selected,Skin=skin,Skeleton=new NodePath(".."),CustomAabb=bounds};
                 next.AddChild(mesh);instances.Add(section.Index,mesh);
             }
@@ -116,7 +116,10 @@ public sealed class NativeCreatureBinding
             arrays[(int)Mesh.ArrayType.TexUV2]=field.RestCoordinates.Select((p,i)=>new Vector2(p.Z,field.CellularCrackMask[i])).ToArray();
         }
         else if(section.Mesh.Uvs.Count==count)
+        {
             arrays[(int)Mesh.ArrayType.TexUV]=section.Mesh.Uvs.Select(p=>new Vector2(p.X,p.Y)).ToArray();
+            arrays[(int)Mesh.ArrayType.Tangent]=MeshTangents.Calculate(section.Mesh,section.Normals);
+        }
         var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
         return mesh;
     }

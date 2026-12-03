@@ -34,14 +34,14 @@ public sealed class CreatureNativePreview
     }
 
     public void Rebuild(CreatureGeometry geometry,bool spider,PreparedCreatureSurface? surface=null,
-        BodyHairSurface? sharedReference=null)
+        BodyHairSurface? sharedReference=null,bool enableHair=true,IReadOnlyDictionary<int,ArrayMesh>? sharedMeshes=null)
     {
-        var next=NativeCreatureBinding.Create(geometry.Skeleton,geometry.Sections,_skin,surface,_materials);
+        var next=NativeCreatureBinding.Create(geometry.Skeleton,geometry.Sections,_skin,surface,_materials,sharedMeshes);
         try
         {
             foreach(var s in geometry.Sections)
                 if(s.Name.StartsWith("Eye_",StringComparison.Ordinal))next.Instances[s.Index].MaterialOverride=_eye;
-            if(Geometry is null||!SameTopology(Geometry,geometry))
+            if(enableHair&&(Geometry is null||!SameTopology(Geometry,geometry)))
                 Hair.SetReference(sharedReference??new BodyHairSurface(geometry,spider));
         }
         catch{next.Skeleton.Free();throw;}

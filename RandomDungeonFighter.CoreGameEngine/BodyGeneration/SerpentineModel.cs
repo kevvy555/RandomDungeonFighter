@@ -39,6 +39,7 @@ public static class SerpentineModel
         {
             var t=loft.Longitudinal[i];var fade=Smooth(Math.Clamp(t/p.NeckFraction,0,1));
             var offset=v.Y-centre;
+            if(fade==0)return v;
             return offset<0?v with {Y=centre+offset*(1-p.BellyFlattening*fade)}:v;
         });
         return new MorphMesh(vertices,loft.Mesh.Indices,loft.Mesh.Uvs);

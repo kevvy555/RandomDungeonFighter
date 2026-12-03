@@ -25,3 +25,10 @@ Core owns pure reference geometry, validated parameters, seed identities, spline
 - #256–#258: surface-coordinate vertex anchors, horn/spike/crest/fin/rattle and hood geometry. Crest/fins use discrete tapered spines; hood is static expanded geometry, not animated. These remain partial against the full proposal.
 - #260–#261: six deterministic preset profiles and seeded variation; UI/profile registration still needed.
 - Added seam/pose regression test; authored but not executed. Pure generation remains in existing Core namespace, no native types. No gameplay/save logic changes. Remaining UI, skin layers, native preview, caching/benchmark and full validation outstanding.
+
+## Third implementation checkpoint
+- #237: added UV tangent generation and native tangent upload for UV-equipped geometry without baked rest-field override.
+- #252–#255: independent skin profile (smooth/oval/diamond/hexagonal scales, size, relief, overlap, belly plates, colours, patterns, roughness, emission), deterministic UV shader with tangent-space normal relief; existing baked noise sampler applied to snake skin sections. Detail root-following uses approximate nearest skin coordinates, not full contact/collision; no separate scale nodes.
+- #258: articulated hood surface bones and expansion pose; requires visual/native validation. #260: six species registered in shared preset list; UI routing next.
+- #263: owner-bounded rest geometry and uploaded mesh sharing, cached body material; cache key excludes pigment and animation. Native actor poses remain independent. Shared native binding accepts optional mesh resources; existing paths retain defaults. No hair reference constructed for snake preview.
+- Added authored cache, deterministic noise, tangent and hood tests. No execution. Shader appearance, joint deformation, resource lifetimes, and approximate attachment follow remain risks.

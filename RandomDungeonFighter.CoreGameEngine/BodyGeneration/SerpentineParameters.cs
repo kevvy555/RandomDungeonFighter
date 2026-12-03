@@ -1,3 +1,5 @@
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration.Noise;
+
 namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 
 public enum SerpentineDetail { Low,Medium,High,Ultra }
@@ -17,6 +19,8 @@ public sealed record SerpentineParameters
     public float BellyFlattening {get;init;}=.25f;
     public SerpentineHeadSettings Head {get;init;}=new();
     public SerpentineExtras Extras {get;init;}=new();
+    public SerpentineSkinSettings Skin {get;init;}=new();
+    public SurfaceNoiseSettings Noise {get;init;}=SurfaceNoiseSettings.Disabled;
     public int SpineBones {get;init;}=32;
     public SerpentineDetail Detail {get;init;}=SerpentineDetail.Medium;
 
@@ -40,6 +44,7 @@ public sealed record SerpentineParameters
         Range(GirthPosition,NeckFraction+.005f,1-TailFraction-.005f,nameof(GirthPosition));
         ArgumentNullException.ThrowIfNull(Head);Head.Validate();
         ArgumentNullException.ThrowIfNull(Extras);Extras.Validate();
+        ArgumentNullException.ThrowIfNull(Skin);Skin.Validate();ArgumentNullException.ThrowIfNull(Noise);
         Range(BellyFlattening,0,.65f,nameof(BellyFlattening));
         if(SpineBones is <8 or >64)throw new ArgumentOutOfRangeException(nameof(SpineBones));
         _=Resolution;

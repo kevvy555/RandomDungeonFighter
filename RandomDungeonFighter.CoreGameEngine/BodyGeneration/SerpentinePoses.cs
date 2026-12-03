@@ -6,10 +6,10 @@ public enum SerpentineMotion { Idle,Slither,Sidewind,Coil,Uncoil,Rear,Strike }
 public static class SerpentinePoses
 {
     public static IReadOnlyDictionary<int,Quaternion> Rotations(SerpentineGeometry geometry,SerpentineMotion motion,
-        float seconds,float jawDegrees=0,float tongueDegrees=0)
+        float seconds,float jawDegrees=0,float tongueDegrees=0,float hoodExpansion=1)
     {
         ArgumentNullException.ThrowIfNull(geometry);
-        if(!Enum.IsDefined(motion)||!float.IsFinite(seconds)||!float.IsFinite(jawDegrees)||!float.IsFinite(tongueDegrees))
+        if(!Enum.IsDefined(motion)||!float.IsFinite(seconds)||!float.IsFinite(jawDegrees)||!float.IsFinite(tongueDegrees)||!float.IsFinite(hoodExpansion))
             throw new ArgumentOutOfRangeException(nameof(motion));
         var p=geometry.Parameters;var result=new Dictionary<int,Quaternion>();
         var phase=(seconds%1000)*3;var previous=Quaternion.Identity;
@@ -32,6 +32,11 @@ public static class SerpentinePoses
         {
             if(b.Name=="Jaw")result[b.Index]=Quaternion.CreateFromAxisAngle(Vector3.UnitX,-Math.Clamp(jawDegrees,0,85)*MathF.PI/180);
             if(b.Name=="Tongue")result[b.Index]=Quaternion.CreateFromAxisAngle(Vector3.UnitY,Math.Clamp(tongueDegrees,-30,30)*MathF.PI/180);
+            if(b.Name.StartsWith("Hood_",StringComparison.Ordinal))
+            {
+                var side=b.Name.StartsWith("Hood_L_",StringComparison.Ordinal)?-1:1;
+                result[b.Index]=Quaternion.CreateFromAxisAngle(Vector3.UnitZ,side*(1-Math.Clamp(hoodExpansion,0,1))*1.2f);
+            }
         }
         return result;
     }

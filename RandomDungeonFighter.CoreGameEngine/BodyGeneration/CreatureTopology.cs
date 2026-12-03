@@ -49,7 +49,13 @@ public static class CreaturePresets
         new CreaturePreset("giant-spider","Giant spider",CreatureTopology.Arachnid),
         new CreaturePreset("cave-spider","Cave spider",CreatureTopology.Arachnid with {EyeCount=0}),
         new CreaturePreset("long-legged-spider","Long-legged spider",CreatureTopology.Arachnid),
-        new CreaturePreset("hairy-spider","Hairy heavy spider",CreatureTopology.Arachnid)
+        new CreaturePreset("hairy-spider","Hairy heavy spider",CreatureTopology.Arachnid),
+        new CreaturePreset("constrictor","Constrictor",CreatureTopology.Serpentine),
+        new CreaturePreset("slender-snake","Slender snake",CreatureTopology.Serpentine),
+        new CreaturePreset("cobra","Cobra",CreatureTopology.Serpentine),
+        new CreaturePreset("viper","Viper",CreatureTopology.Serpentine),
+        new CreaturePreset("rattlesnake","Rattlesnake",CreatureTopology.Serpentine),
+        new CreaturePreset("fantasy-serpent","Fantasy serpent",CreatureTopology.Serpentine)
     });
 
     public static CreaturePreset Get(string id)
