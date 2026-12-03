@@ -63,6 +63,10 @@ public sealed class HumanoidMonsterModel
         // Noncanonical imported topology is handled by the unchanged legacy
         // preview; only canonical oval sources share this cache.
         if(head.Imported)throw new ArgumentException("Extended geometry requires the procedural head.");
+        if(!ReferenceEquals(head.Source,_head.Source)&&
+            (!head.Source.Vertices.SequenceEqual(_head.Source.Vertices)||!head.Source.Indices.SequenceEqual(_head.Source.Indices)||
+             !head.Source.Uvs.SequenceEqual(_head.Source.Uvs)))
+            return Build(p,head,eyes);
         return _cache.GetOrCreate(CreatureGenerationKey.Humanoid(p,head.Landmarks,eyes),()=>Build(p,head,eyes));
     }
 
@@ -78,7 +82,7 @@ public sealed class HumanoidMonsterModel
         if(!ReferenceEquals(decorated,baked.Geometry))
         {
             // Do not re-displace the skin when preparing attached anatomy.
-            var fields=baked.Fields.ToDictionary(p=>p.Key,p=>p.Value);
+            var fields=baked.Fields.ToDictionary(entry=>entry.Key,entry=>entry.Value);
             var names=decorated.Sections.Where(s=>!fields.ContainsKey(s.Index)).Select(s=>s.Name).ToHashSet(StringComparer.Ordinal);
             var layers=p.Surface.Noise.Layers.Where(l=>l.Region!="*"&&names.Any(l.Matches)).ToArray();
             if(p.Surface.Noise.Enabled&&layers.Length>0)
