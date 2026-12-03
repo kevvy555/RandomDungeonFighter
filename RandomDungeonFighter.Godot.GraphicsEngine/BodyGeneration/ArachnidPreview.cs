@@ -1,7 +1,6 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 using RandomDungeonFighter.CoreGameEngine.BodyGeneration.Hair;
-using N=System.Numerics.Vector3;
 using Q=System.Numerics.Quaternion;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.BodyGeneration;
@@ -22,6 +21,7 @@ public sealed class ArachnidPreview
     private float _seconds;
     private ArachnidJointPose _left,_right;
     private readonly MeshInstance3D _inspection=new(){Visible=false};
+    private readonly MeshInstance3D _wireMesh=new(){Visible=false};
     private bool _skeleton,_wire;
 
     public ArachnidPreview(Material skin,HairMeshAdapter? hairAdapter=null)
@@ -30,6 +30,8 @@ public sealed class ArachnidPreview
         _inspection.MaterialOverride=new StandardMaterial3D{AlbedoColor=new Color(.85f,.65f,.22f),
             ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,NoDepthTest=true};
         Root.AddChild(_inspection);
+        _wireMesh.MaterialOverride=new StandardMaterial3D{AlbedoColor=new Color(.12f,.24f,.32f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded};
+        Root.AddChild(_wireMesh);
     }
 
     public string Configure(ArachnidParameters parameters,BodyHairSurface? sharedReference=null)
@@ -76,33 +78,10 @@ public sealed class ArachnidPreview
 
     private void RefreshInspection()
     {
-        _inspection.Visible=_skeleton||_wire;
-        if(!_inspection.Visible||Geometry is null){_inspection.Mesh=null;return;}
+        _inspection.Visible=_skeleton;_wireMesh.Visible=_wire;
+        if(Geometry is null||!(_skeleton||_wire)){_inspection.Mesh=null;_wireMesh.Mesh=null;return;}
         var geometry=Geometry.Geometry;var skin=geometry.Skeleton.SkinMatrices(_rotations);
-        var lines=new List<Vector3>();
-        if(_skeleton)
-        foreach(var b in geometry.Skeleton.Bones)
-        {
-            if(b.Parent is not { } p)continue;
-            lines.Add(V(N.Transform(geometry.Skeleton.Bones[p].Pivot,skin[p])));
-            lines.Add(V(N.Transform(b.Pivot,skin[b.Index])));
-        }
-        if(_wire)
-        foreach(var s in geometry.Sections)
-        {
-            var points=s.Mesh.Vertices.Select((p,i)=>V(s.Weights[i].Position(p,skin))).ToArray();
-            var edges=new HashSet<(int,int)>();
-            for(var i=0;i<s.Mesh.Indices.Count;i+=3)
-            {
-                var a=s.Mesh.Indices[i];var b=s.Mesh.Indices[i+1];var c=s.Mesh.Indices[i+2];
-                edges.Add((Math.Min(a,b),Math.Max(a,b)));edges.Add((Math.Min(b,c),Math.Max(b,c)));edges.Add((Math.Min(c,a),Math.Max(c,a)));
-            }
-            foreach(var (a,b) in edges){lines.Add(points[a]);lines.Add(points[b]);}
-        }
-        var arrays=new global::Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex]=lines.ToArray();
-        var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines,arrays);_inspection.Mesh=mesh;
+        _inspection.Mesh=_skeleton?CreatureInspectionMeshes.Skeleton(geometry.Skeleton,skin):null;
+        _wireMesh.Mesh=_wire?CreatureInspectionMeshes.Wire(geometry.Sections,skin):null;
     }
-
-    private static Vector3 V(N p)=>new(p.X,p.Y,p.Z);
 }
