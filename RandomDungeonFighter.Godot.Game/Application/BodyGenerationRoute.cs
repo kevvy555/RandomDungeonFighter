@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 using Godot;
 using RandomDungeonFighter.Godot.GraphicsEngine.BodyGeneration;
 using RandomDungeonFighter.Godot.UI.Screens;
@@ -20,16 +21,33 @@ public static class BodyGenerationRoute
             var result=crowd.Prepare(count,seed,detail,settings);
             preview.Root.Hide();crowd.Root.Show();return result;
         },crowd.Compare,()=>{crowd.Clear();crowd.Root.Hide();preview.Root.Show();},crowd.SetHairVisible);
-        var bodyHair=new BodyHairGenerationControls(preview.ConfigureBodyHair);
+        var spiderActive=false;
+        var bodyHair=new BodyHairGenerationControls((settings,detail,moving)=>spiderActive?
+            preview.Arachnid.ConfigureHair(settings,detail,moving):preview.ConfigureBodyHair(settings,detail,moving));
         hair.Root.AddChild(bodyHair.Root);
         var upper=new UpperBodyGenerationControls(preview.ConfigureBody,preview.ConfigurePose,preview.ShowSkeleton,preview.SetBodyView);
+        var arachnid=new ArachnidGenerationControls(preview.ConfigureArachnid,
+            (motion,time,left,right)=>preview.Arachnid.Pose(motion,time,left,right),preview.ShowSkeleton);
+        arachnid.TopologyChanged+=bodyHair.SetTopology;
+        arachnid.FurPreset+=bodyHair.SetFurPreset;
+        var crowdMode=new OptionButton();
+        foreach(var kind in Enum.GetValues<CreatureCrowdKind>())crowdMode.AddItem(kind.ToString(),(int)kind);
+        upper.Diagnostics.AddChild(crowdMode);
         var bodyCrowd=new UpperBodyCrowdControls((count,seed,detail)=>
         {
             crowd.Clear();crowd.Root.Hide();
-            var result=bodies.Prepare(count,seed,detail);
+            var result=bodies.Prepare(count,seed,detail,true,(CreatureCrowdKind)crowdMode.GetSelectedId());
             preview.Root.Hide();bodies.Root.Show();return result;
         },bodies.Compare,()=>{bodies.Clear();bodies.Root.Hide();preview.Root.Show();});
         upper.Diagnostics.AddChild(bodyCrowd.Root);
-        return new BodyGenerationScreen(views,preview.Refresh,preview.Load,preview.ResetSource,preview.Benchmark,back,hair.Root,upper).Root;
+        return new BodyGenerationScreen(views,preview.Refresh,preview.Load,preview.ResetSource,preview.Benchmark,back,hair.Root,upper,arachnid,active=>
+        {
+            bodies.Clear();crowd.Clear();bodies.Root.Hide();crowd.Root.Hide();preview.Root.Show();
+            spiderActive=active;preview.SelectArachnid(active);
+            foreach(var child in hair.Root.GetChildren().OfType<Control>())
+                if(child!=bodyHair.Root)child.Visible=!active;
+            crowdMode.Select(active?1:0);
+            if(!active)bodyHair.SetTopology(CreatureTopology.Humanoid);
+        }).Root;
     }
 }
