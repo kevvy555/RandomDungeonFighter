@@ -2,7 +2,7 @@ name: Physical gravity and anatomical rig validation
 
 on:
   pull_request:
-    branches: [feature/godot-3d-migration]
+    branches: [feature/godot-3d-migration, feature/physical-gravity-anatomical-rig]
     types: [opened, synchronize, reopened]
   workflow_dispatch:
 
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   managed-validation:
-    if: github.head_ref == 'feature/physical-gravity-anatomical-rig' || github.ref == 'refs/heads/feature/physical-gravity-anatomical-rig'
+    if: github.head_ref == 'feature/physical-gravity-anatomical-rig' || github.ref == 'refs/heads/feature/physical-gravity-anatomical-rig' || github.head_ref == 'feature/body-generation-poc' || github.ref == 'refs/heads/feature/body-generation-poc'
     runs-on: windows-2022
     timeout-minutes: 45
     steps:

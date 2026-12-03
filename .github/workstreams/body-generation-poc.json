@@ -1,0 +1,656 @@
+{
+  "feature": 100,
+  "branch": "feature/body-generation-poc",
+  "baseBranch": "feature/physical-gravity-anatomical-rig",
+  "baseCommit": "dfcb4d44d182b3a805d28ded1b57d6dab49cad33",
+  "dependsOn": {
+    "feature": 80,
+    "pullRequest": 99
+  },
+  "status": "humanoid-monster-and-surface-validation-requested",
+  "stories": [
+    {
+      "id": "S01",
+      "issue": 101,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S02",
+      "issue": 102,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S03",
+      "issue": 103,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S04",
+      "issue": 104,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S05",
+      "issue": 105,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S06",
+      "issue": 106,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S07",
+      "issue": 107,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S08",
+      "issue": 108,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S09",
+      "issue": 109,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S10",
+      "issue": 110,
+      "status": "import-path-implemented-real-head-required"
+    },
+    {
+      "id": "S11",
+      "issue": 111,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "S12",
+      "issue": 113,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S13",
+      "issue": 114,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S14",
+      "issue": 115,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S15",
+      "issue": 116,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S16",
+      "issue": 117,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S17",
+      "issue": 118,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S18",
+      "issue": 119,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S19",
+      "issue": 120,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S20",
+      "issue": 121,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S21",
+      "issue": 122,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "S22",
+      "issue": 123,
+      "status": "implementation-complete-validation-pending"
+    },
+    {
+      "id": "B01",
+      "issue": 135,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B02",
+      "issue": 136,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B03",
+      "issue": 137,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B04",
+      "issue": 138,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B05",
+      "issue": 139,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B06",
+      "issue": 140,
+      "status": "procedural-attachment-implemented-imported-asset-required"
+    },
+    {
+      "id": "B07",
+      "issue": 141,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B08",
+      "issue": 142,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B09",
+      "issue": 143,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B10",
+      "issue": 144,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B11",
+      "issue": 145,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B12",
+      "issue": 146,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B13",
+      "issue": 147,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B14",
+      "issue": 148,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B15",
+      "issue": 149,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B16",
+      "issue": 150,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B17",
+      "issue": 151,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B18",
+      "issue": 152,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B19",
+      "issue": 153,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B20",
+      "issue": 154,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B21",
+      "issue": 155,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "B22",
+      "issue": 156,
+      "status": "validation-requested"
+    },
+    {
+      "id": "L01",
+      "issue": 157,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L02",
+      "issue": 158,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L03",
+      "issue": 159,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L04",
+      "issue": 160,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L05",
+      "issue": 161,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L06",
+      "issue": 162,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L07",
+      "issue": 163,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L08",
+      "issue": 164,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L09",
+      "issue": 165,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L10",
+      "issue": 166,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L11",
+      "issue": 167,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L12",
+      "issue": 168,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L13",
+      "issue": 169,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L14",
+      "issue": 170,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L15",
+      "issue": 171,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L16",
+      "issue": 172,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L17",
+      "issue": 173,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L18",
+      "issue": 174,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L19",
+      "issue": 175,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L20",
+      "issue": 176,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L21",
+      "issue": 177,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L22",
+      "issue": 178,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L23",
+      "issue": 179,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "L24",
+      "issue": 180,
+      "status": "validation-requested"
+    },
+    {
+      "id": "A01",
+      "issue": 181,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A02",
+      "issue": 182,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A03",
+      "issue": 183,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A04",
+      "issue": 184,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A05",
+      "issue": 185,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A06",
+      "issue": 186,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A07",
+      "issue": 187,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A08",
+      "issue": 188,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A09",
+      "issue": 189,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A10",
+      "issue": 190,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A11",
+      "issue": 191,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A12",
+      "issue": 192,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A13",
+      "issue": 193,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A14",
+      "issue": 194,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "A15",
+      "issue": 195,
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "M01",
+      "issue": 196,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M02",
+      "issue": 197,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M03",
+      "issue": 198,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M04",
+      "issue": 199,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M05",
+      "issue": 200,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M06",
+      "issue": 201,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M07",
+      "issue": 202,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M08",
+      "issue": 203,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M09",
+      "issue": 204,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M10",
+      "issue": 205,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M11",
+      "issue": 206,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M12",
+      "issue": 207,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M13",
+      "issue": 208,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M14",
+      "issue": 209,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M15",
+      "issue": 210,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M16",
+      "issue": 211,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M17",
+      "issue": 212,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M18",
+      "issue": 213,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M19",
+      "issue": 214,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M20",
+      "issue": 215,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M21",
+      "issue": 216,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M22",
+      "issue": 217,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "M23",
+      "issue": 218,
+      "status": "validation-requested"
+    },
+    {
+      "id": "N01",
+      "issue": 219,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N02",
+      "issue": 220,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N03",
+      "issue": 221,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N04",
+      "issue": 222,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N05",
+      "issue": 223,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N06",
+      "issue": 224,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N07",
+      "issue": 225,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N08",
+      "issue": 226,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N09",
+      "issue": 227,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N10",
+      "issue": 228,
+      "status": "implementation-staged-validation-pending"
+    },
+    {
+      "id": "N11",
+      "issue": 229,
+      "status": "implementation-staged-validation-pending"
+    }
+  ],
+  "pullRequest": 112,
+  "upperBodyPhase": {
+    "approved": "2026-12-02",
+    "baseCommit": "5f835ab82ffda181c6cb8e73ef2e3df3c6e730aa",
+    "status": "implementation-staged-validation-pending",
+    "implementationCheckpoint": "fe92f3c57bb70a1c41b7e06662f81635194a94b6",
+    "decisions": {
+      "digits": "four fingers and opposed thumb per hand; no articulation, nails or separate knuckles",
+      "isolation": "no gameplay or save changes"
+    },
+    "manualAcceptance": [
+      "Inspect all body presets and extreme joint poses",
+      "Imported realistic head fit requires supplied asset",
+      "Measure 50/100/200 on representative GPU hardware"
+    ]
+  },
+  "lowerBodyPhase": {
+    "approved": "2026-12-02",
+    "baseCommit": "74787515ccf215ee81739ecf55e3f8f6528def0e",
+    "status": "implementation-staged-validation-pending",
+    "implementationCheckpoint": "788403e7627405cd11920658f82799ca448792cd",
+    "decisions": "D01-D13 approved; see BodyGeneration/Plan.md",
+    "validation": "baseline 8cdfad1: managed run 46930634915 and native run 46930635188 all three jobs successful; visual acceptance pending",
+    "manualAcceptance": [
+      "Inspect all body presets, joints, feet/toes and extreme morphs",
+      "Measure full body 50/100/200 actors on representative GPU",
+      "Realistic imported head fit requires supplied asset"
+    ]
+  },
+  "arachnidPhase": {
+    "approved": "2026-12-03",
+    "baseCommit": "8cdfad1b93858d021fd5392a11b8bafd81ffd5ac",
+    "status": "automated-validation-passed-visual-acceptance-pending",
+    "scope": "Arachnid only; other body plans deferred",
+    "validation": "b26bafe: native 47051433354 and managed 47051433373 all three jobs successful",
+    "implementationCheckpoint": "978634077b4484e895a03730422ea2872d38e141",
+    "next": "A15",
+    "manualAcceptance": [
+      "Inspect spider proportions, face attachments, extreme morphs and gait",
+      "Compare hair and 50/100/200 spider/mixed crowds on representative hardware"
+    ]
+  },
+  "monsterPhase": {
+    "approved": "2026-12-03",
+    "baseCommit": "b26bafec49c423f38c0a491191dc5aac8ac0fe05",
+    "scope": "Humanoid fantasy anatomy, attachments, surfaces and optional shared baked noise",
+    "status": "validation-requested",
+    "next": "M23",
+    "validation": "User authorized M23 on 2026-12-03; execute existing managed and native Godot gates on this commit. Results pending.",
+    "implementationCheckpoint": "2b73ece869e14004f41d4de366c00c817196671c",
+    "noiseLibrary": "FastNoiseLite C# v1.1.1, pinned MIT vendor source, wrapper version 1",
+    "manualAcceptance": [
+      "Inspect extreme anatomy, horn/tail/tooth/plate fit and alternative stance poses",
+      "Inspect both body plans with layered noise, material crack alignment, hair and displaced attachment roots",
+      "Measure representative GPU crowd performance at 50/100/200 with noise and materials enabled/disabled",
+      "Extended geometry requires procedural head; existing GLB path retained; embedded attachments and no extended corrective volume/IK guarantees"
+    ]
+  }
+}

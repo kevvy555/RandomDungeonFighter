@@ -114,6 +114,7 @@ public sealed class GameFlowController
     public void GoToArenaSetup() => SetState(new GameFlowState(GameFlowScreen.ArenaSetup));
     public void GoToArenaFight() => SetState(new GameFlowState(GameFlowScreen.ArenaFight, null, GameFlowScreen.ArenaSetup));
     public void GoToGameOver() => SetState(new GameFlowState(GameFlowScreen.GameOver, _state.CharacterId, GameFlowScreen.MainMenu));
+    public void GoToBodyGeneration() => SetState(new GameFlowState(GameFlowScreen.BodyGeneration));
     public void GoToControlTesting() => SetState(new GameFlowState(GameFlowScreen.ControlTesting));
     public void GoToInventory()
     {
