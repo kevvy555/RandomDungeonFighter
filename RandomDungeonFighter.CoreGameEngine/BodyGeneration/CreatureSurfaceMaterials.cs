@@ -62,7 +62,8 @@ public sealed class CreatureMaterialSettings
         Default=style;Regions=Array.AsReadOnly(list);Seed=seed;
     }
 
-    public SurfaceMaterialStyle For(string section)=>Regions.FirstOrDefault(r=>r.Region==section)?.Style??Default;
+    public SurfaceMaterialStyle For(string section)=>Regions.Where(r=>CreatureSurfaceRegions.Matches(r.Region,section))
+        .OrderByDescending(r=>r.Region==section).ThenByDescending(r=>r.Region.Length).FirstOrDefault()?.Style??Default;
 }
 
 public sealed record CreatureVisualSettings(SurfaceNoiseSettings Noise,CreatureMaterialSettings Materials)
