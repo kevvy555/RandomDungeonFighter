@@ -41,7 +41,7 @@ public partial class BodyGenerationValidation : Node
             var screen=BodyGenerationRoute.Create(()=>{});AddChild(screen);
             var tabs=screen.FindChild("BodyGenerationTabs",true,false) as TabContainer
                 ??throw new InvalidOperationException("Body Generation tabs missing.");
-            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Pelvis","Legs","Feet","Hair","Pose","Diagnostics","Arachnid"};
+            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Pelvis","Legs","Feet","Hair","Pose","Diagnostics","Arachnid","Anatomy","Attachments","Surface"};
             if(tabs.GetTabCount()!=expectedTabs.Length||
                 expectedTabs.Where((name,i)=>tabs.GetTabTitle(i)!=name).Any())
                 throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");
@@ -60,10 +60,12 @@ public partial class BodyGenerationValidation : Node
                 throw new InvalidOperationException("Leg length slider did not change native rest pivot.");
             for(var i=0;i<tabs.GetTabCount();i++)if(!tabs.IsTabHidden(i))tabs.CurrentTab=i;
             VerifyPlanSwitch(screen,tabs);
+            VerifyMonsterSwitch(screen,tabs);
             RemoveChild(screen);screen.Free();
             await VerifyUpperBodyRig(false);
             await VerifyUpperBodyRig(true);
             await VerifyArachnidRig();
+            await VerifyMonsterRig();
             await VerifyUpperBodyCrowd(false);
             await VerifyUpperBodyCrowd(true);
             var metric=model.Benchmark(200,42);
@@ -131,6 +133,101 @@ public partial class BodyGenerationValidation : Node
             GD.Print("ARACHNID_RIG_PASS");
         }
         finally{RemoveChild(spider.Root);spider.Root.Free();}
+    }
+
+    private static void VerifyMonsterSwitch(Control screen,TabContainer tabs)
+    {
+        var plan=screen.FindChild("BodyPlanSelector",true,false) as OptionButton
+            ??throw new InvalidOperationException("Body plan selector missing.");
+        var species=screen.FindChild("HumanoidSpeciesPreset",true,false) as OptionButton
+            ??throw new InvalidOperationException("Species preset selector missing.");
+        void Select(OptionButton button,int index)
+        {button.Select(index);button.EmitSignal(OptionButton.SignalName.ItemSelected,index);}
+        Select(plan,0);
+        var lava=Enumerable.Range(0,species.ItemCount).Single(i=>species.GetItemText(i)=="Lava daemon");
+        Select(species,lava);
+        var monster=screen.FindChild("HumanoidMonsterPreview",true,false) as Node3D
+            ??throw new InvalidOperationException("Extended humanoid preview missing.");
+        var skeleton=monster.FindChild("BodySkeleton",true,false) as Skeleton3D
+            ??throw new InvalidOperationException("Daemon native skeleton missing.");
+        if(!monster.Visible||skeleton.FindChild("Horns",true,false) is not MeshInstance3D||
+            skeleton.FindChild("Plates",true,false) is not MeshInstance3D)
+            throw new InvalidOperationException("Daemon preset did not generate attached anatomy.");
+        if(skeleton.FindChild("Torso",true,false) is not MeshInstance3D torso||torso.MaterialOverride is not ShaderMaterial)
+            throw new InvalidOperationException("Daemon surface material not bound.");
+        tabs.CurrentTab=14;
+        var layer=screen.FindChild("SurfaceNoiseLayer",true,false) as OptionButton
+            ??throw new InvalidOperationException("Noise layer selector missing.");
+        var count=layer.ItemCount;
+        var add=Descendants<Button>(tabs.GetChild(14)).Single(b=>b.Text=="Add layer");
+        add.EmitSignal(Button.SignalName.Pressed);
+        if(layer.ItemCount!=count+1||monster.FindChild("BodySkeleton",true,false)==skeleton)
+            throw new InvalidOperationException("Adding noise layer did not rebuild the creature.");
+        Select(plan,1);
+        if(monster.Visible||!tabs.IsTabHidden(12)||!tabs.IsTabHidden(13)||tabs.IsTabHidden(14))
+            throw new InvalidOperationException("Extended tabs did not adapt to arachnid.");
+        Select(plan,0);
+        if(!monster.Visible||layer.ItemCount!=count+1||tabs.IsTabHidden(12))
+            throw new InvalidOperationException("Humanoid species and noise state was not retained.");
+        Select(species,0);
+        if(monster.Visible)throw new InvalidOperationException("Standard human preview did not restore.");
+        GD.Print("MONSTER_UI_PASS");
+    }
+
+    private async Task VerifyMonsterRig()
+    {
+        var monster=new HumanoidMonsterPreview(new StandardMaterial3D());
+        AddChild(monster.Root);
+        try
+        {
+            var parameters=HumanoidMonsterPresets.Create("gargoyle",new CreatureGenerationIdentity(42));
+            var anatomy=parameters.Anatomy with {Left=parameters.Anatomy.Left with {Stance=HumanoidStance.Digitigrade}};
+            parameters=parameters with {Anatomy=anatomy,Surface=parameters.Surface with
+            {
+                Materials=new CreatureMaterialSettings(SurfaceMaterialStyle.Preset(CreatureSurfaceMaterial.MoltenRock),[],42)
+            }};
+            monster.Configure(parameters);
+            var g=monster.Geometry!;
+            monster.ConfigureHair(BodyHairSettings.Preset(true,42),HairDetail.Combat,false);
+            if(monster.Hair.RootCount==0||!g.Geometry.Skeleton.Bones.Any(b=>b.Name.StartsWith("Tail_")))
+                throw new InvalidOperationException("Tail or displaced hair missing.");
+            foreach(var pose in new[]{UpperBodyPose.Neutral,LowerBodyPoses.Sample(LowerBodyMotion.Walking,.37f)})
+            {
+                monster.Pose(pose,25,12);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                var skin=g.Geometry.Skeleton.SkinMatrices(g.Rotations(pose,25,12));
+                foreach(var part in g.Geometry.Sections)
+                {
+                    var instance=monster.Binding!.Instances[part.Index];
+                    var baked=instance.BakeMeshFromCurrentSkeletonPose()
+                        ??throw new InvalidOperationException("Extended native skin bake failed.");
+                    var actual=baked.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    if(actual.Length!=part.Mesh.Vertices.Count)throw new InvalidOperationException("Extended skin count differs.");
+                    for(var i=0;i<actual.Length;i++)
+                    {
+                        var p=part.Weights[i].Position(part.Mesh.Vertices[i],skin);
+                        if(actual[i].DistanceTo(new Vector3(p.X,p.Y,p.Z))>.002f)
+                            throw new InvalidOperationException($"Extended native parity failed: {part.Name} {i}.");
+                    }
+                    var original=instance.Mesh!.SurfaceGetArrays(0);
+                    var uv=original[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                    var uv2=original[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+                    var field=g.Surface.Fields[part.Index];
+                    if(uv.Length!=actual.Length||uv2.Length!=actual.Length)
+                        throw new InvalidOperationException("Rest material attributes missing.");
+                    for(var i=0;i<actual.Length;i++)
+                    {
+                        var rest=field.RestCoordinates[i];
+                        if(uv[i].DistanceTo(new Vector2(rest.X,rest.Y))>.001f||
+                            uv2[i].DistanceTo(new Vector2(rest.Z,field.CellularCrackMask[i]))>.001f)
+                            throw new InvalidOperationException("Baked material attributes differ.");
+                    }
+                }
+            }
+            GD.Print("MONSTER_RIG_PASS");
+        }
+        finally{RemoveChild(monster.Root);monster.Root.Free();}
     }
 
     private static IEnumerable<T> Descendants<T>(Node node) where T:Node
