@@ -46,6 +46,15 @@ public sealed record UpperBodyPose(float SpineBend,float SpineTwist,float NeckTu
     public IReadOnlyDictionary<BodyBoneId,Quaternion> Rotations(UpperBodySkeleton skeleton)
     {
         ArgumentNullException.ThrowIfNull(skeleton);
+        return RotationsCore(skeleton.Indexed);
+    }
+
+    public IReadOnlyDictionary<int,Quaternion> IndexedRotations(IndexedBodySkeleton skeleton)
+        =>RotationsCore(skeleton).ToDictionary(r=>(int)r.Key,r=>r.Value);
+
+    private IReadOnlyDictionary<BodyBoneId,Quaternion> RotationsCore(IndexedBodySkeleton skeleton)
+    {
+        ArgumentNullException.ThrowIfNull(skeleton);
         ArmPoseParameters.Limit(SpineBend,-30,40);ArmPoseParameters.Limit(SpineTwist,-40,40);
         ArmPoseParameters.Limit(NeckTurn,-65,65);ArmPoseParameters.Limit(NeckTilt,-35,35);
         Left.Validate();Right.Validate();
@@ -61,7 +70,7 @@ public sealed record UpperBodyPose(float SpineBend,float SpineTwist,float NeckTu
             BodyBoneId.LeftForearmTwist,BodyBoneId.LeftHand);
         AddArm(Right,-1,BodyBoneId.RightClavicle,BodyBoneId.RightUpperArm,BodyBoneId.RightForearm,
             BodyBoneId.RightForearmTwist,BodyBoneId.RightHand);
-        if(skeleton.Bones.Count>(int)BodyBoneId.Pelvis)
+        if(skeleton.Bones.Count>(int)BodyBoneId.RightFoot)
         {
             LowerBodyPoses.AddRotations(result,LeftLeg,1,BodyBoneId.LeftFemur,BodyBoneId.LeftTibia,BodyBoneId.LeftFoot);
             LowerBodyPoses.AddRotations(result,RightLeg,-1,BodyBoneId.RightFemur,BodyBoneId.RightTibia,BodyBoneId.RightFoot);
