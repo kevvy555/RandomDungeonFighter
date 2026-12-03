@@ -129,6 +129,8 @@ jobs:
           timeout 120s xvfb-run -a "$GODOT_EXE" --rendering-method gl_compatibility --audio-driver Dummy --path RandomDungeonFighter.Godot.Game res://Diagnostics/BodyGenerationValidation.tscn 2>&1 | tee "$RUNNER_TEMP/body-generation.log"
           grep -q BODY_GENERATION_PASS "$RUNNER_TEMP/body-generation.log"
           grep -q ARACHNID_RIG_PASS "$RUNNER_TEMP/body-generation.log"
+          grep -q MONSTER_UI_PASS "$RUNNER_TEMP/body-generation.log"
+          grep -q MONSTER_RIG_PASS "$RUNNER_TEMP/body-generation.log"
           if grep -q 'ERROR:' "$RUNNER_TEMP/body-generation.log"; then exit 1; fi
       - name: Validate hair rendering and 50-head crowd
         run: |
@@ -143,6 +145,8 @@ jobs:
           grep -q UPPER_BODY_CROWD_PASS "$RUNNER_TEMP/upper-body-crowd.log"
           grep -q ARACHNID_CROWD_PASS "$RUNNER_TEMP/upper-body-crowd.log"
           grep -q MIXED_CROWD_PASS "$RUNNER_TEMP/upper-body-crowd.log"
+          grep -q MONSTER_CROWD_PASS "$RUNNER_TEMP/upper-body-crowd.log"
+          grep -q MIXED_MONSTER_CROWD_PASS "$RUNNER_TEMP/upper-body-crowd.log"
           if grep -q 'ERROR:' "$RUNNER_TEMP/upper-body-crowd.log"; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
