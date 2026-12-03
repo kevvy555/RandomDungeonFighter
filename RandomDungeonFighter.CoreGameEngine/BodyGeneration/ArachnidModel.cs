@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration.Noise;
 
 namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 
@@ -19,7 +20,12 @@ public sealed record ArachnidParameters(CreatureTopology Topology,ArachnidBodyMo
 
 public sealed record ArachnidChain(int Pair,int Side,string Name,IReadOnlyList<int> Bones);
 public sealed record ArachnidGeometry(CreatureGeometry Geometry,IReadOnlyList<ArachnidChain> Chains,
-    CreatureTopology Topology);
+    CreatureTopology Topology)
+{
+    public IReadOnlyList<ArachnidFaceAnchor> FaceAnchors {get;init;}=[];
+}
+
+public sealed record ArachnidFaceAnchor(string Name,int CarapaceVertex,IReadOnlyList<int> Sections,IReadOnlyList<int> Bones);
 
 /// <summary>Shared section assembly for arbitrary appendage counts.</summary>
 internal sealed class CreatureAssembly
@@ -95,7 +101,8 @@ public static class ArachnidModel
             var bones=a.Append(name,chain,ArachnidLegMeshGenerator.SegmentNames,root,carapace,socket.Boundary);
             chains.Add(new(socket.Pair,socket.Side,name,bones));
         }
-        ArachnidFaceGenerator.Add(a,body,p,root,chains);
-        return new(a.Build(),chains.AsReadOnly(),p.Topology);
+        var anchors=new List<ArachnidFaceAnchor>();
+        ArachnidFaceGenerator.Add(a,body,p,root,chains,anchors);
+        return new(a.Build(),chains.AsReadOnly(),p.Topology){FaceAnchors=anchors.AsReadOnly()};
     }
 }
