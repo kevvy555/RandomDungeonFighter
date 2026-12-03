@@ -50,7 +50,7 @@ public sealed class ArachnidPreview
     {
         var geometry=ArachnidModel.Generate(parameters);
         if(_visual.IsDefault)return new(geometry,null);
-        var baked=CreatureSurfaceBaker.Bake(geometry.Geometry,_visual.Noise);
+        var baked=ArachnidSurfaceAnchors.Follow(geometry,CreatureSurfaceBaker.Bake(geometry.Geometry,_visual.Noise));
         var prepared=CreatureSurfaceMaterials.Prepare(baked,_visual);
         return new(geometry with {Geometry=prepared.Geometry},prepared);
     }
