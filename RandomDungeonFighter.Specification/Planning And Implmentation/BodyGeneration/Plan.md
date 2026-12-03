@@ -138,3 +138,25 @@ Implementation checkpoint 788403e7627405cd11920658f82799ca448792cd. L01–L23 im
 - L23 (#179): authored managed topology/morph/seam/pose/hair tests and native UI, CPU/native skin-bake, existing upper-body smoke and full-body visible crowd regression (33df042d and test commits above). Existing 50-actor renderer validation now covers full body. No tests run until final gate.
 
 Architecture review of diff from 4849974: canonical ownership preserved (pure Core BodyGeneration math/geometry; GraphicsEngine Godot bindings; UI transient controls; Game diagnostics). Existing boundary loft, morph, normalized weight, pose, hair and UI helpers reused. No new engine dependency in Core, no DAL/gameplay changes, no oversized source files/methods or >15-parameter methods introduced. Review includes invalid ranges, shared indices, reference topology, unchanged upper-body path, lifecycle and acceptance risks. No visual quality or performance pass asserted. Remaining risks: realistic head asset still absent, approximate heel/knee/pelvic shape and joint limits, possible extreme-morph intersections, true foot IK and hair collision outside POC, native render and managed test results pending, representative GPU hardware and visual acceptance outstanding.
+
+
+## Arachnid-only species phase (approved 2026-12-03)
+D01 narrowed to Arachnid only; quadruped, myriapod, serpentine and other forms deferred. D02–D15 retained from approved proposal: separate body plan from species preset; reuse shared generation, indexed hierarchy and attachments; adaptive existing screen with Arachnid tab; bounded counts; reusable appendages; independent/symmetric morphology; regional hair; basic locomotion; deterministic presets; preserve humanoid; isolated POC; implementation-first, then validation; measure before optimisation.
+
+- [ ] #181 A01 Inspect existing body plans and generation contracts
+- [ ] #182 A02 Introduce reusable body-plan and species preset contracts
+- [ ] #183 A03 Generalise indexed skeleton and skinning contracts
+- [ ] #184 A04 Share creature mesh assembly and native rig binding
+- [ ] #185 A05 Generate arachnid body and attachment sockets
+- [ ] #186 A06 Generate reusable articulated arachnid legs
+- [ ] #187 A07 Generate eyes, fangs and pedipalps
+- [ ] #188 A08 Implement arachnid morphology and independent sides
+- [ ] #189 A09 Extend deterministic species presets and seed generation
+- [ ] #190 A10 Generalise regional hair to creature surfaces
+- [ ] #191 A11 Add adaptive body-plan selection and Arachnid tab
+- [ ] #192 A12 Add arachnid poses and locomotion preview
+- [ ] #193 A13 Extend shared diagnostics and mixed crowd benchmark
+- [ ] #194 A14 Author complete arachnid and humanoid regression coverage
+- [ ] #195 A15 Validate and record acceptance evidence
+
+A01 inspection baseline 8cdfad1b93858d021fd5392a11b8bafd81ffd5ac. Existing Physical.BodyPlan defines Humanoid, Quadruped, Spider; reuse Spider, no new duplicate domain enum. Existing InitialSpeciesData.OrcSpider is a two-orc-head, four-arm/four-leg hybrid, not a conventional spider; leave all authoritative species definitions unchanged. POC neutral species is a giant spider with cephalothorax, pedicel, abdomen, eight walking legs, eyes, chelicerae/fangs and optional pedipalps. Configurable even leg counts and bounded eye counts are fantasy topology experiments, not changes to game anatomy. Existing humanoid has fixed BodySectionId/BodyBoneId and UpperBodyGeometry.Neck; native rig enumerates meshes/bones dynamically but currently calls humanoid pose/corrective methods and fixed AABB. Extract common indexed bone graph/matrices and common mesh/skin/native binding with adapters, preserving humanoid identifiers and behavior. Hair has common area-CDF sampler/cards/guide/budget but BodyHairSurface classification is humanoid-specific: extend through region mapping, not another ribbon renderer. Existing UI has fixed anatomy tabs, shared BodySliderGroup and PairedBodySliders; adapt selected body plan and preserve transient state. BodySectionLoft/BodyBoundaryLoft/MorphMesh and skin weight blend reusable; do not rotate/reuse human leg meshes as spider legs. Stable topology within each structural configuration, regenerate rest/reference on count changes. Native camera/benchmark bounds must adapt to radial spread. Baseline managed-validation run 46930634915 and native renderer/runtime run 46930635188 completed successfully (all three jobs confirmed); no new tests during implementation batch. Visual/hardware acceptance of previous humanoid remains outstanding.
