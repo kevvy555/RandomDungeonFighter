@@ -7,7 +7,7 @@
     "feature": 80,
     "pullRequest": 99
   },
-  "status": "arachnid-implementation-in-progress",
+  "status": "arachnid-implementation-staged-validation-pending",
   "stories": [
     {
       "id": "S01",
@@ -377,52 +377,52 @@
     {
       "id": "A06",
       "issue": 186,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A07",
       "issue": 187,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A08",
       "issue": 188,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A09",
       "issue": 189,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A10",
       "issue": 190,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A11",
       "issue": 191,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A12",
       "issue": 192,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A13",
       "issue": 193,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A14",
       "issue": 194,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A15",
       "issue": 195,
-      "status": "not-started"
+      "status": "validation-requested"
     }
   ],
   "pullRequest": 112,
@@ -457,10 +457,14 @@
   "arachnidPhase": {
     "approved": "2026-12-03",
     "baseCommit": "8cdfad1b93858d021fd5392a11b8bafd81ffd5ac",
-    "status": "foundation-and-body-staged",
+    "status": "implementation-staged-validation-pending",
     "scope": "Arachnid only; other body plans deferred",
-    "validation": "deferred until A01-A14 implementation staged",
-    "implementationCheckpoint": "370268f7bd1f9e944ead00a7bee6a36210ec0458",
-    "next": "A06"
+    "validation": "requested via final non-skip PR #112 synchronize",
+    "implementationCheckpoint": "978634077b4484e895a03730422ea2872d38e141",
+    "next": "A15",
+    "manualAcceptance": [
+      "Inspect spider proportions, face attachments, extreme morphs and gait",
+      "Compare hair and 50/100/200 spider/mixed crowds on representative hardware"
+    ]
   }
 }
