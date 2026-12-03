@@ -352,27 +352,27 @@
     {
       "id": "A01",
       "issue": 181,
-      "status": "inspection-complete"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A02",
       "issue": 182,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A03",
       "issue": 183,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A04",
       "issue": 184,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A05",
       "issue": 185,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "A06",
@@ -457,8 +457,10 @@
   "arachnidPhase": {
     "approved": "2026-12-03",
     "baseCommit": "8cdfad1b93858d021fd5392a11b8bafd81ffd5ac",
-    "status": "implementation-in-progress",
+    "status": "foundation-and-body-staged",
     "scope": "Arachnid only; other body plans deferred",
-    "validation": "deferred until A01-A14 implementation staged"
+    "validation": "deferred until A01-A14 implementation staged",
+    "implementationCheckpoint": "370268f7bd1f9e944ead00a7bee6a36210ec0458",
+    "next": "A06"
   }
 }
