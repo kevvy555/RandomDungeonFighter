@@ -131,11 +131,10 @@ public sealed class CreatureSurfaceMaterialAdapter
             float relief=scale_shape==0 ? 0.0 : depth*(1.0-ventral);
             vec2 gradient=vec2(f.x,f.y)*relief;
             if (belly_plates) { gradient.y+=ventral*depth*(fract(row*0.65)-0.5); }
-            NORMAL_MAP=normalize(vec3(-gradient,1.0))*0.5+0.5;
+            NORMAL=normalize(NORMAL-TANGENT*gradient.x-BINORMAL*gradient.y);
             ALBEDO=colour;
             ROUGHNESS=clamp(roughness_value+edge*0.16*depth,0.0,1.0);
             EMISSION=colour*emission_value*(1.0-edge)*0.4;
-            NORMAL_MAP_DEPTH=1.0;
             } else {
             vec3 position=rest_position;
             if (skin_mode==2) {
@@ -186,7 +185,6 @@ public sealed class CreatureSurfaceMaterialAdapter
                 vec3 grad=(r1*dFdx(height)+r2*dFdy(height))*sign(det)/max(abs(det),0.000001);
                 NORMAL=normalize(n-grad/max(1.0,length(grad))*relief_strength*0.65);
             }
-            NORMAL_MAP_DEPTH=0.0;
             ALBEDO=col;
             ROUGHNESS=surface_kind==0?roughness_value:clamp(roughness_value+(detail-0.5)*0.13,0.05,1.0);
             METALLIC=metallic_value;
