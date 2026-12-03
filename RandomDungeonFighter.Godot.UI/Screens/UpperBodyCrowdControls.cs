@@ -14,13 +14,13 @@ public sealed class UpperBodyCrowdControls
 
     public UpperBodyCrowdControls(Func<int,int,HairDetail,string> prepare,Func<Task<string>> compare,Action back)
     {
-        Root.AddChild(GameControls.Text("Full-body crowd benchmark",19,GameTheme.Gold));
-        foreach(var n in new[]{1,10,25,50,100,200})_count.AddItem($"{n} full bodies",n);
+        Root.AddChild(GameControls.Text("Creature crowd benchmark",19,GameTheme.Gold));
+        foreach(var n in new[]{1,10,25,50,100,200})_count.AddItem($"{n} creatures",n);
         _count.Select(3);Root.AddChild(_count);
         foreach(var detail in Enum.GetValues<HairDetail>())_detail.AddItem(detail.ToString(),(int)detail);
         _detail.Select((int)HairDetail.Combat);Root.AddChild(_detail);
         Root.AddChild(GameControls.Text("Seed",14));Root.AddChild(_seed);
-        Root.AddChild(GameControls.ActionButton("Prepare full-body crowd",()=>
+        Root.AddChild(GameControls.ActionButton("Prepare creature crowd",()=>
         {
             if(_busy)return;
             try{_status.Text=prepare(_count.GetSelectedId(),(int)_seed.Value,(HairDetail)_detail.GetSelectedId());}
