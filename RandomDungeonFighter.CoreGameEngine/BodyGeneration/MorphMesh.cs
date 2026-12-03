@@ -45,7 +45,7 @@ public sealed class MorphMesh
         for(var i=0;i<normals.Length;i++)
         {
             var n=welded[positions[i]];
-            normals[i]=n.LengthSquared()>1e-16f?Vector3.Normalize(n):Vector3.UnitY;
+            normals[i]=n.LengthSquared()>1e-28f?Vector3.Normalize(n):Vector3.UnitY;
         }
         return normals;
     }

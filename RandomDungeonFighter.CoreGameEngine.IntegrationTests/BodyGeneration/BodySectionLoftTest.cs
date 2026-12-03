@@ -47,6 +47,16 @@ public sealed class BodySectionLoftTest
     }
 
     [Test]
+    public void SmallTaperedFeaturesRemainValidWithoutAllowingParallelFrames()
+    {
+        var mesh=BodySectionLoft.Build([Ring(0,.001f,.0005f),Ring(.001f,.00004f,.00002f)],12,true,true).Mesh;
+        Assert.That(mesh.TriangleCount,Is.EqualTo(48));
+        Assert.That(mesh.Normals(mesh.Vertices).All(MorphMesh.Finite),Is.True);
+        var invalid=new BodyMeshRing(Vector3.UnitY,Vector3.UnitX,Vector3.UnitX*.001f);
+        Assert.Throws<ArgumentException>(()=>BodySectionLoft.Build([Ring(0),invalid]));
+    }
+
+    [Test]
     public void RepeatedGeometryIsDeterministicAndInvalidInputsFail()
     {
         var rings=new[]{Ring(0),Ring(1,.8f),Ring(2,.5f)};

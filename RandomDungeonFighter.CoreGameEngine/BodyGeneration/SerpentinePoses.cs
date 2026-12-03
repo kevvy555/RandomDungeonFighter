@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 
-public enum SerpentineMotion { Idle,Slither,Sidewind,Coil,Uncoil,Rear,Strike }
+public enum SerpentineMotion { Idle,Slither,Sidewind,Coil,Uncoil,Rear,Strike,TongueFlick,JawOpen,HoodExpand }
 public static class SerpentinePoses
 {
     public static IReadOnlyDictionary<int,Quaternion> Rotations(SerpentineGeometry geometry,SerpentineMotion motion,
@@ -28,6 +28,11 @@ public static class SerpentinePoses
         // spine samples approach within their approximate body diameter.
         for(var attempt=0;attempt<6&&Intersects(geometry,result);attempt++)
             for(var i=0;i<p.SpineBones;i++)result[i]=Quaternion.Slerp(Quaternion.Identity,result[i],.7f);
+        if(Intersects(geometry,result))
+            for(var i=0;i<p.SpineBones;i++)result[i]=Quaternion.Identity;
+        if(motion==SerpentineMotion.TongueFlick)tongueDegrees+=22*MathF.Sin(phase*6);
+        if(motion==SerpentineMotion.JawOpen||motion==SerpentineMotion.Strike)jawDegrees=Math.Max(jawDegrees,65*(.5f+.5f*MathF.Sin(phase)));
+        if(motion==SerpentineMotion.HoodExpand)hoodExpansion=.5f+.5f*MathF.Sin(phase);
         foreach(var b in geometry.Geometry.Skeleton.Bones)
         {
             if(b.Name=="Jaw")result[b.Index]=Quaternion.CreateFromAxisAngle(Vector3.UnitX,-Math.Clamp(jawDegrees,0,85)*MathF.PI/180);
@@ -43,7 +48,7 @@ public static class SerpentinePoses
 
     private static (float Yaw,float Pitch) Target(SerpentineMotion motion,float t,float phase)=>motion switch
     {
-        SerpentineMotion.Idle=>(.06f*MathF.Sin(phase+t*3),0),
+        SerpentineMotion.Idle or SerpentineMotion.TongueFlick or SerpentineMotion.JawOpen or SerpentineMotion.HoodExpand=>(.06f*MathF.Sin(phase+t*3),0),
         SerpentineMotion.Slither=>(.8f*MathF.Sin(t*MathF.Tau*1.5f-phase),0),
         SerpentineMotion.Sidewind=>(.72f*MathF.Sin(t*MathF.Tau*1.5f-phase),.20f*MathF.Cos(t*MathF.Tau*1.5f-phase)),
         SerpentineMotion.Coil=>(t*MathF.Tau*1.15f,0),

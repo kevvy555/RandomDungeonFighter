@@ -72,16 +72,14 @@ internal static class SerpentineAttachmentGenerator
     private static void AddRidge(CreatureAssembly a,SerpentineParameters p,SplineAnatomyMesh loft,int sectors,
         float size,string name,float start,float end)
     {
-        var batch=new AttachmentMeshBatch();
-        for(var i=0;i<9;i++)
+        var samples=Enumerable.Range(0,17).Select(i=>
         {
-            var t=start+(end-start)*(i+1)/10;
-            var v=new SplineAttachmentCoordinate(t,0).Vertex(loft,sectors);
-            batch.Add(CurvedAttachmentMesh.Create(loft.Mesh.Vertices[v],Vector3.UnitY,Vector3.UnitZ,
-                size*(.5f+MathF.Sin(MathF.PI*(i+1)/10)),size*.24f,.6f,rows:6,sectors:8),
-                SerpentineModel.Weight(p.SpineBones,loft.Longitudinal[v]));
-        }
-        batch.Append(a,name);
+            var t=i/16f;var v=new SplineAttachmentCoordinate(start+(end-start)*t,0).Vertex(loft,sectors);
+            var h=size*(.06f+.9f*MathF.Sin(MathF.PI*t));
+            return new BodyMeshRing(loft.Mesh.Vertices[v]+Vector3.UnitY*h*.8f,Vector3.UnitX*size*.10f,Vector3.UnitY*h);
+        }).DistinctBy(r=>r.Center.Z).ToArray();
+        var mesh=BodySectionLoft.Build(samples,12,true,true).Mesh;
+        a.Section(name,mesh,mesh.Vertices.Select(v=>SerpentineModel.Weight(p.SpineBones,v.Z/p.Length)).ToArray());
     }
 
     private static void AddHood(CreatureAssembly a,SerpentineParameters p,SplineAnatomyMesh loft,int sectors,float size)
@@ -111,8 +109,10 @@ internal static class SerpentineAttachmentGenerator
             }
             var weights=mesh.Mesh.Vertices.Select(v=>
             {
-                var row=Enumerable.Range(0,unique.Length).MinBy(i=>MathF.Abs(unique[i].Center.Z-v.Z));
-                return BodySkinWeight.Rigid(bones[row]);
+                var row=0;
+                while(row<unique.Length-2&&v.Z>unique[row+1].Center.Z)row++;
+                var t=Math.Clamp((v.Z-unique[row].Center.Z)/(unique[row+1].Center.Z-unique[row].Center.Z),0,1);
+                return BodySkinWeight.Blend(BodySkinWeight.Rigid(bones[row]),BodySkinWeight.Rigid(bones[row+1]),t);
             }).ToArray();
             a.Section(label,mesh.Mesh,weights);
         }

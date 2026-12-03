@@ -106,7 +106,7 @@ public sealed class SerpentineGenerationControls
         {
             Identity=_identity,Length=b[0],Width=Math.Clamp(b[0]*b[1],.025f,Math.Min(2,b[0]*.35f)),
             Height=Math.Clamp(b[0]*b[2],.025f,Math.Min(2,b[0]*.35f)),
-            NeckFraction=b[3],NeckThickness=b[4],TailFraction=b[5],TailTaper=b[6],GirthPosition=min+(max-min)*b[7],
+            NeckFraction=b[3],NeckThickness=b[4],TailFraction=b[5],TailTaper=b[6],GirthPosition=Math.Clamp(min+(max-min)*b[7],min,max),
             BellyFlattening=b[8],SpineBones=(int)_bones.Value,Detail=(SerpentineDetail)_detail.GetSelectedId(),
             Head=new(){Shape=(SerpentineHeadShape)_headShape.GetSelectedId(),Pupil=(SerpentinePupil)_pupil.GetSelectedId(),
                 Length=h[0],Width=h[1],Height=h[2],Snout=h[3],EyeSize=h[4],EyeSpacing=h[5],EyeHeight=h[6],NostrilSize=h[7],

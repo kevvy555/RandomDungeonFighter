@@ -41,7 +41,7 @@ public partial class BodyGenerationValidation : Node
             var screen=BodyGenerationRoute.Create(()=>{});AddChild(screen);
             var tabs=screen.FindChild("BodyGenerationTabs",true,false) as TabContainer
                 ??throw new InvalidOperationException("Body Generation tabs missing.");
-            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Pelvis","Legs","Feet","Hair","Pose","Diagnostics","Arachnid","Anatomy","Attachments","Surface"};
+            var expectedTabs=new[]{"General","Head","Torso","Arms","Hands","Pelvis","Legs","Feet","Hair","Pose","Diagnostics","Arachnid","Anatomy","Attachments","Surface","Snake Body","Snake Head","Snake Skin","Snake Extras","Snake Pose"};
             if(tabs.GetTabCount()!=expectedTabs.Length||
                 expectedTabs.Where((name,i)=>tabs.GetTabTitle(i)!=name).Any())
                 throw new InvalidOperationException("Existing Body Generation controls not grouped correctly.");
@@ -60,12 +60,15 @@ public partial class BodyGenerationValidation : Node
                 throw new InvalidOperationException("Leg length slider did not change native rest pivot.");
             for(var i=0;i<tabs.GetTabCount();i++)if(!tabs.IsTabHidden(i))tabs.CurrentTab=i;
             VerifyPlanSwitch(screen,tabs);
+            VerifySerpentineSwitch(screen,tabs);
             VerifyMonsterSwitch(screen,tabs);
             RemoveChild(screen);screen.Free();
             await VerifyUpperBodyRig(false);
             await VerifyUpperBodyRig(true);
             await VerifyArachnidRig();
             await VerifyMonsterRig();
+            await VerifySerpentineRig();
+            await VerifySerpentineCrowd();
             await VerifyUpperBodyCrowd(false);
             await VerifyUpperBodyCrowd(true);
             var metric=model.Benchmark(200,42);
@@ -133,6 +136,98 @@ public partial class BodyGenerationValidation : Node
             GD.Print("ARACHNID_RIG_PASS");
         }
         finally{RemoveChild(spider.Root);spider.Root.Free();}
+    }
+
+    private static void VerifySerpentineSwitch(Control screen,TabContainer tabs)
+    {
+        var plan=screen.FindChild("BodyPlanSelector",true,false) as OptionButton
+            ??throw new InvalidOperationException("Body plan selector missing.");
+        void Select(OptionButton b,int i){b.Select(i);b.EmitSignal(OptionButton.SignalName.ItemSelected,i);}
+        Select(plan,2);
+        var snake=screen.FindChild("SerpentinePreview",true,false) as Node3D
+            ??throw new InvalidOperationException("Snake preview missing.");
+        if(!snake.Visible||Enumerable.Range(15,5).Any(tabs.IsTabHidden)||!tabs.IsTabHidden(11)||!tabs.IsTabHidden(1))
+            throw new InvalidOperationException("Snake tabs did not adapt.");
+        var skeleton=snake.FindChild("BodySkeleton",true,false) as Skeleton3D
+            ??throw new InvalidOperationException("Snake skeleton missing.");
+        if(skeleton.GetBoneCount()!=34)throw new InvalidOperationException("Default snake spine or face missing.");
+        var length=Descendants<HSlider>(tabs.GetChild(15)).First();
+        length.Value=6;
+        if(ReferenceEquals(skeleton,snake.FindChild("BodySkeleton",true,false)))
+            throw new InvalidOperationException("Snake morphology did not rebuild.");
+        Select(plan,0);Select(plan,2);
+        if(Math.Abs(length.Value-6)>.001)throw new InvalidOperationException("Snake settings were not retained.");
+        var species=screen.FindChild("SerpentineSpeciesPreset",true,false) as OptionButton
+            ??throw new InvalidOperationException("Snake preset selector missing.");
+        var cobra=Enumerable.Range(0,species.ItemCount).Single(i=>species.GetItemId(i)==(int)SerpentinePreset.Cobra);
+        Select(species,cobra);
+        skeleton=snake.FindChild("BodySkeleton",true,false) as Skeleton3D
+            ??throw new InvalidOperationException("Cobra skeleton missing.");
+        if(skeleton.GetBoneCount()<=34||skeleton.FindChild("Hood_L",true,false) is not MeshInstance3D)
+            throw new InvalidOperationException("Cobra preset hood missing.");
+        Select(plan,1);
+        if(snake.Visible||!tabs.IsTabHidden(15)||tabs.IsTabHidden(11))
+            throw new InvalidOperationException("Arachnid plan did not restore.");
+        GD.Print("SERPENTINE_UI_PASS");
+    }
+
+    private async Task VerifySerpentineRig()
+    {
+        var resources=new SerpentinePreviewResources();
+        var snake=new SerpentinePreview(new StandardMaterial3D(),resources);
+        var other=new SerpentinePreview(new StandardMaterial3D(),resources);
+        AddChild(snake.Root);AddChild(other.Root);
+        try
+        {
+            var p=SerpentinePresets.Create(SerpentinePreset.Cobra);
+            snake.Configure(p);other.Configure(p);
+            if(resources.Metrics.Hits<1||!ReferenceEquals(snake.Binding!.Instances[0].Mesh,other.Binding!.Instances[0].Mesh))
+                throw new InvalidOperationException("Shared snake rest meshes were not reused.");
+            var g=snake.Geometry!;
+            var arrays=snake.Binding.Instances[0].Mesh!.SurfaceGetArrays(0);
+            var count=g.Geometry.Section(0).Mesh.Vertices.Count;
+            if(arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array().Length!=count||
+                arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array().Length!=count*4)
+                throw new InvalidOperationException("Snake skin UV or tangent arrays missing.");
+            foreach(var motion in Enum.GetValues<SerpentineMotion>())
+            {
+                snake.Pose(motion,.37f,30,12,.4f);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                var skin=g.Geometry.Skeleton.SkinMatrices(SerpentinePoses.Rotations(g,motion,.37f,30,12,.4f));
+                foreach(var part in g.Geometry.Sections)
+                {
+                    var baked=snake.Binding.Instances[part.Index].BakeMeshFromCurrentSkeletonPose()
+                        ??throw new InvalidOperationException("Snake native skin bake failed.");
+                    var actual=baked.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    if(actual.Length!=part.Mesh.Vertices.Count)throw new InvalidOperationException("Snake skin count differs.");
+                    for(var i=0;i<actual.Length;i++)
+                    {
+                        var expected=part.Weights[i].Position(part.Mesh.Vertices[i],skin);
+                        if(actual[i].DistanceTo(new Vector3(expected.X,expected.Y,expected.Z))>.002f)
+                            throw new InvalidOperationException($"Snake native skin parity failed: {part.Name} {i}.");
+                    }
+                }
+            }
+            GD.Print("SERPENTINE_RIG_PASS");
+        }
+        finally{RemoveChild(snake.Root);snake.Root.Free();RemoveChild(other.Root);other.Root.Free();}
+    }
+
+    private async Task VerifySerpentineCrowd()
+    {
+        var crowd=new UpperBodyCrowdPreview();AddChild(crowd.Root);
+        crowd.Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        try
+        {
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            GD.Print("SERPENTINE_CROWD_PREPARE "+crowd.Prepare(10,42,HairDetail.Medium,true,CreatureCrowdKind.Serpentine));
+            var report=await crowd.Compare();
+            if(!report.Contains("Static serpentine")||!report.Contains("Animated serpentine"))
+                throw new InvalidOperationException("Snake crowd phases missing.");
+            GD.Print("SERPENTINE_CROWD_PASS "+report);
+        }
+        finally{RemoveChild(crowd.Root);crowd.Root.Free();}
     }
 
     private static void VerifyMonsterSwitch(Control screen,TabContainer tabs)

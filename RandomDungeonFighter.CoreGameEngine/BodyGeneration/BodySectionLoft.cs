@@ -11,8 +11,8 @@ public readonly record struct BodyMeshRing(Vector3 Center, Vector3 Width, Vector
     internal void Validate()
     {
         if(!MorphMesh.Finite(Center)||!MorphMesh.Finite(Width)||!MorphMesh.Finite(Depth)||
-           Width.LengthSquared()<1e-10f||Depth.LengthSquared()<1e-10f||
-           Vector3.Cross(Width,Depth).LengthSquared()<1e-12f)
+           Width.LengthSquared()<1e-16f||Depth.LengthSquared()<1e-16f||
+           Vector3.Cross(Vector3.Normalize(Width),Vector3.Normalize(Depth)).LengthSquared()<1e-8f)
             throw new ArgumentException("Invalid body mesh cross-section.");
     }
 }
@@ -37,11 +37,12 @@ public static class BodySectionLoft
         for(var i=1;i<rings.Count;i++)
         {
             var delta=rings[i].Center-rings[i-1].Center;
-            if(delta.LengthSquared()<1e-10f)
+            if(delta.LengthSquared()<1e-14f)
                 throw new ArgumentException("Adjacent cross-sections must have distinct centres.");
-            var a=Vector3.Dot(Vector3.Cross(rings[i-1].Width,rings[i-1].Depth),delta);
-            var b=Vector3.Dot(Vector3.Cross(rings[i].Width,rings[i].Depth),delta);
-            if(MathF.Abs(a)<1e-10f||MathF.Abs(b)<1e-10f||MathF.Sign(a)!=MathF.Sign(b))
+            var direction=Vector3.Normalize(delta);
+            var a=Vector3.Dot(Vector3.Normalize(Vector3.Cross(rings[i-1].Width,rings[i-1].Depth)),direction);
+            var b=Vector3.Dot(Vector3.Normalize(Vector3.Cross(rings[i].Width,rings[i].Depth)),direction);
+            if(MathF.Abs(a)<1e-5f||MathF.Abs(b)<1e-5f||MathF.Sign(a)!=MathF.Sign(b))
                 throw new ArgumentException("Cross-sections must consistently face along the loft.");
         }
         var vertices=new List<Vector3>(rings.Count*sectors+2);
@@ -68,8 +69,12 @@ public static class BodySectionLoft
 
         void Face(int a,int b,int c,Vector3 outward)
         {
-            var cross=Vector3.Cross(vertices[b]-vertices[a],vertices[c]-vertices[a]);
-            if(!MorphMesh.Finite(cross)||cross.LengthSquared()<1e-16f)
+            var ab=vertices[b]-vertices[a];var ac=vertices[c]-vertices[a];
+            var cross=Vector3.Cross(ab,ac);
+            // Angular degeneracy, not an absolute area cutoff: teeth and
+            // tapered tips can be valid at sub-millimetre scales.
+            if(!MorphMesh.Finite(cross)||ab.LengthSquared()==0||ac.LengthSquared()==0||
+                cross.LengthSquared()<=1e-10f*ab.LengthSquared()*ac.LengthSquared())
                 throw new ArgumentException("Degenerate body mesh triangle.");
             if(Vector3.Dot(cross,outward)>0)(b,c)=(c,b);
             indices.AddRange([a,b,c]);
