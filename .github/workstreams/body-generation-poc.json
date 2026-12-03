@@ -7,7 +7,7 @@
     "feature": 80,
     "pullRequest": 99
   },
-  "status": "lower-body-implementation-complete-validation-pending",
+  "status": "arachnid-implementation-in-progress",
   "stories": [
     {
       "id": "S01",
@@ -348,6 +348,81 @@
       "id": "L24",
       "issue": 180,
       "status": "validation-requested"
+    },
+    {
+      "id": "A01",
+      "issue": 181,
+      "status": "inspection-complete"
+    },
+    {
+      "id": "A02",
+      "issue": 182,
+      "status": "not-started"
+    },
+    {
+      "id": "A03",
+      "issue": 183,
+      "status": "not-started"
+    },
+    {
+      "id": "A04",
+      "issue": 184,
+      "status": "not-started"
+    },
+    {
+      "id": "A05",
+      "issue": 185,
+      "status": "not-started"
+    },
+    {
+      "id": "A06",
+      "issue": 186,
+      "status": "not-started"
+    },
+    {
+      "id": "A07",
+      "issue": 187,
+      "status": "not-started"
+    },
+    {
+      "id": "A08",
+      "issue": 188,
+      "status": "not-started"
+    },
+    {
+      "id": "A09",
+      "issue": 189,
+      "status": "not-started"
+    },
+    {
+      "id": "A10",
+      "issue": 190,
+      "status": "not-started"
+    },
+    {
+      "id": "A11",
+      "issue": 191,
+      "status": "not-started"
+    },
+    {
+      "id": "A12",
+      "issue": 192,
+      "status": "not-started"
+    },
+    {
+      "id": "A13",
+      "issue": 193,
+      "status": "not-started"
+    },
+    {
+      "id": "A14",
+      "issue": 194,
+      "status": "not-started"
+    },
+    {
+      "id": "A15",
+      "issue": 195,
+      "status": "not-started"
     }
   ],
   "pullRequest": 112,
@@ -372,11 +447,18 @@
     "status": "implementation-staged-validation-pending",
     "implementationCheckpoint": "788403e7627405cd11920658f82799ca448792cd",
     "decisions": "D01-D13 approved; see BodyGeneration/Plan.md",
-    "validation": "retry requested via PR #112 synchronize; prior gate 390aaca379dd8825c79f971d1c7e2d873284ce41 returned no workflow runs",
+    "validation": "baseline 8cdfad1: managed run 46930634915 and native run 46930635188 all three jobs successful; visual acceptance pending",
     "manualAcceptance": [
       "Inspect all body presets, joints, feet/toes and extreme morphs",
       "Measure full body 50/100/200 actors on representative GPU",
       "Realistic imported head fit requires supplied asset"
     ]
+  },
+  "arachnidPhase": {
+    "approved": "2026-12-03",
+    "baseCommit": "8cdfad1b93858d021fd5392a11b8bafd81ffd5ac",
+    "status": "implementation-in-progress",
+    "scope": "Arachnid only; other body plans deferred",
+    "validation": "deferred until A01-A14 implementation staged"
   }
 }
