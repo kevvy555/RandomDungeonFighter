@@ -18,9 +18,10 @@ public sealed record LegMesh(BodySectionMesh Upper,BodySectionMesh Lower,Vector3
 /// loop, deterministic phase and rest pivots derived from current proportions.</summary>
 public static class LegMeshGenerator
 {
-    public static LegMesh Create(PelvisMesh pelvis,int side,LegMorphParameters p)
+    public static LegMesh Create(PelvisMesh pelvis,int side,LegMorphParameters p,HumanoidStance stance=HumanoidStance.Plantigrade)
     {
         ArgumentNullException.ThrowIfNull(pelvis);p.Validate();
+        if(!Enum.IsDefined(stance))throw new ArgumentOutOfRangeException(nameof(stance));
         if(side is not (-1 or 1))throw new ArgumentOutOfRangeException(nameof(side));
         var socket=BodyBoundaryLoft.Boundary(pelvis.Mesh,side>0?pelvis.LeftHip:pelvis.RightHip);
         var hip=side>0?pelvis.LeftPivot:pelvis.RightPivot;
@@ -28,6 +29,11 @@ public static class LegMeshGenerator
             -.42f*LowerBodyMorphRange.Scale(p.UpperLength,.30f),.012f);
         var ankle=hip+new Vector3(side*.012f,
             knee.Y-hip.Y-.40f*LowerBodyMorphRange.Scale(p.LowerLength,.30f),-.008f);
+        if(stance==HumanoidStance.Digitigrade)
+        {
+            knee+=new Vector3(0,.045f,.070f);
+            ankle+=new Vector3(0,.17f,-.10f);
+        }
         var kr=.043f*LowerBodyMorphRange.Scale(p.KneeSize,.30f);
         var ar=.028f*LowerBodyMorphRange.Scale(p.AnkleThickness,.28f);
         var joint=Ring(knee,kr,kr*.92f);
