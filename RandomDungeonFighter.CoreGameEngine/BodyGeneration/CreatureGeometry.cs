@@ -5,8 +5,10 @@ namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 public sealed record IndexedBodySection(int Index,string Name,MorphMesh Mesh,
     IReadOnlyList<Vector3> Normals,IReadOnlyList<BodySkinWeight> Weights)
 {
+    public IReadOnlyList<int> DigitTips {get;init;}=[];
+
     public static IndexedBodySection FromHumanoid(SkinnedBodySection s)
-        =>new((int)s.Id,s.Id.ToString(),s.Mesh,s.Normals,s.Weights);
+        =>new((int)s.Id,s.Id.ToString(),s.Mesh,s.Normals,s.Weights) {DigitTips=s.DigitTips};
 }
 
 public sealed record IndexedBodySeam(int First,IReadOnlyList<int> FirstIndices,
@@ -38,7 +40,7 @@ public sealed class CreatureGeometry
         foreach(var s in parts)
         {
             if(s.Mesh.Vertices.Count!=s.Weights.Count||s.Mesh.Vertices.Count!=s.Normals.Count||
-                s.Normals.Any(n=>!MorphMesh.Finite(n))||
+                s.Normals.Any(n=>!MorphMesh.Finite(n))||s.DigitTips.Any(i=>i<0||i>=s.Mesh.Vertices.Count)||
                 s.Weights.Any(w=>w.Influences.Any(i=>i.BoneIndex<0||i.BoneIndex>=skeleton.Bones.Count)))
                 throw new ArgumentException("Creature section skin arrays do not match skeleton.",nameof(sections));
         }
