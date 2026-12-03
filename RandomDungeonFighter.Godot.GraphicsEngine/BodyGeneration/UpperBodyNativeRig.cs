@@ -1,6 +1,5 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
-using N=System.Numerics.Vector3;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.BodyGeneration;
 
@@ -90,49 +89,11 @@ public sealed class UpperBodyNativeRig
         if(Skeleton is null)return;
         if(!_showSkeleton&&!_showWire){_overlay.Mesh=null;_wire.Mesh=null;return;}
         var skin=Geometry.Skeleton.SkinMatrices(_pose.Rotations(Geometry.Skeleton));
-        if(_showSkeleton)
-        {
-            var lines=new List<Vector3>();
-            foreach(var bone in Geometry.Skeleton.Bones)
-            {
-                if(bone.Parent is not { } p)continue;
-                var parent=Geometry.Skeleton.Bones[(int)p];
-                lines.Add(V(N.Transform(parent.Pivot,skin[(int)p])));
-                lines.Add(V(N.Transform(bone.Pivot,skin[(int)bone.Id])));
-            }
-            _overlay.Mesh=Lines(lines);
-        }
-        else _overlay.Mesh=null;
-        if(_showWire)
-        {
-            var lines=new List<Vector3>();
-            foreach(var section in CurrentGeometry.Sections)
-            {
-                var points=section.Mesh.Vertices.Select((p,i)=>section.Weights[i].Position(p,skin)).ToArray();
-                var edges=new HashSet<(int,int)>();
-                for(var i=0;i<section.Mesh.Indices.Count;i+=3)
-                {
-                    var a=section.Mesh.Indices[i];var b=section.Mesh.Indices[i+1];var c=section.Mesh.Indices[i+2];
-                    edges.Add((Math.Min(a,b),Math.Max(a,b)));edges.Add((Math.Min(b,c),Math.Max(b,c)));
-                    edges.Add((Math.Min(c,a),Math.Max(c,a)));
-                }
-                foreach(var (a,b) in edges){lines.Add(V(points[a]));lines.Add(V(points[b]));}
-            }
-            _wire.Mesh=Lines(lines);
-        }
-        else _wire.Mesh=null;
+        _overlay.Mesh=_showSkeleton?CreatureInspectionMeshes.Skeleton(Geometry.Skeleton.Indexed,skin):null;
+        _wire.Mesh=_showWire?CreatureInspectionMeshes.Wire(CurrentGeometry.Sections.Select(IndexedBodySection.FromHumanoid),skin):null;
     }
 
     public static ArrayMesh Upload(SkinnedBodySection section)
         =>NativeCreatureBinding.Upload(IndexedBodySection.FromHumanoid(section));
 
-    private static ArrayMesh Lines(IEnumerable<Vector3> vertices)
-    {
-        var arrays=new global::Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex]=vertices.ToArray();
-        var mesh=new ArrayMesh();mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines,arrays);
-        return mesh;
-    }
-
-    private static Vector3 V(N p)=>new(p.X,p.Y,p.Z);
 }
