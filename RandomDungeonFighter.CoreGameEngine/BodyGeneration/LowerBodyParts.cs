@@ -11,12 +11,13 @@ public sealed record LowerBodyParameters(PelvisMorphParameters Pelvis,LegMorphPa
 
 internal sealed record LowerBodyParts(PelvisMesh Pelvis,LegMesh Left,LegMesh Right,FootMesh LeftFoot,FootMesh RightFoot)
 {
-    internal static LowerBodyParts Create(TorsoMesh torso,LowerBodyParameters p)
+    internal static LowerBodyParts Create(TorsoMesh torso,LowerBodyParameters p,HumanoidAnatomy? anatomy=null)
     {
+        anatomy??=HumanoidAnatomy.Human;anatomy.Validate();
         var pelvis=PelvisMeshGenerator.Create(torso,p.Pelvis);
-        var left=LegMeshGenerator.Create(pelvis,1,p.LeftLeg);
-        var right=LegMeshGenerator.Create(pelvis,-1,p.RightLeg);
-        return new(pelvis,left,right,FootMeshGenerator.Create(left,p.LeftFoot),FootMeshGenerator.Create(right,p.RightFoot));
+        var left=LegMeshGenerator.Create(pelvis,1,p.LeftLeg,anatomy.Left.Stance);
+        var right=LegMeshGenerator.Create(pelvis,-1,p.RightLeg,anatomy.Right.Stance);
+        return new(pelvis,left,right,FootMeshGenerator.Create(left,p.LeftFoot,anatomy.Left),FootMeshGenerator.Create(right,p.RightFoot,anatomy.Right));
     }
 
     internal IEnumerable<BodyBone> Bones()
