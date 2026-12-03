@@ -19,6 +19,12 @@ public partial class UpperBodyCrowdValidation : Node
             GD.Print("UPPER_BODY_CROWD_PREP "+crowd.Prepare(50,42,HairDetail.Combat));
             GD.Print("UPPER_BODY_CROWD_METRIC "+await crowd.Compare());
             GD.Print("UPPER_BODY_CROWD_PASS");
+            GD.Print("ARACHNID_CROWD_PREP "+crowd.Prepare(50,42,HairDetail.Combat,true,CreatureCrowdKind.Arachnid));
+            GD.Print("ARACHNID_CROWD_METRIC "+await crowd.Compare());
+            GD.Print("ARACHNID_CROWD_PASS");
+            GD.Print("MIXED_CROWD_PREP "+crowd.Prepare(10,42,HairDetail.Combat,true,CreatureCrowdKind.Mixed));
+            GD.Print("MIXED_CROWD_METRIC "+await crowd.Compare());
+            GD.Print("MIXED_CROWD_PASS");
             GetTree().Quit(0);
         }
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
