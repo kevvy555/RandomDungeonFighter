@@ -58,7 +58,7 @@ public static class CreatureGenerationKey
     public static string Humanoid(HumanoidMonsterParameters p,HeadLandmarks landmarks,bool eyes)
         =>JsonSerializer.Serialize(new
         {
-            Version=CreatureGenerationIdentity.CurrentVersion,
+            Version=CreatureGenerationIdentity.CurrentVersion,NoiseVersion=Noise.SurfaceNoiseSampler.Version,
             Body=new {Torso=p.Body.Torso.OrderBy(v=>v.Key).ToArray(),p.Body.Neck,p.Body.LeftArm,p.Body.RightArm,
                 p.Body.LeftHand,p.Body.RightHand,p.Body.Lower},
             p.Head,p.Shape,p.Anatomy,p.Attachments,p.Identity,landmarks,eyes,
@@ -66,7 +66,7 @@ public static class CreatureGenerationKey
         },Options);
 
     public static string Arachnid(ArachnidParameters p,CreatureVisualSettings surface)
-        =>JsonSerializer.Serialize(new {Version=CreatureGenerationIdentity.CurrentVersion,Parameters=p,
+        =>JsonSerializer.Serialize(new {Version=CreatureGenerationIdentity.CurrentVersion,NoiseVersion=Noise.SurfaceNoiseSampler.Version,Parameters=p,
             Surface=CanonicalSurface(surface)},Options);
 
     private static object CanonicalSurface(CreatureVisualSettings s)=>new
