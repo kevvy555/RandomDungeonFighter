@@ -13,7 +13,7 @@ internal sealed class SurfaceMaterialControls
     private readonly SpinBox _seed;
     private readonly BodySliderGroup _style=new(new[]{new BodySliderSpec("Roughness"),new BodySliderSpec("Metallic"),
         new BodySliderSpec("Detail frequency",.01f,100,12,.1f),new BodySliderSpec("Emission strength",0,12,0,.1f),
-        new BodySliderSpec("Crack width",0,1,.18f,.01f)});
+        new BodySliderSpec("Crack width",0,1,.18f,.01f),new BodySliderSpec("Surface relief",0,1,.35f,.01f)});
     private SurfaceMaterialStyle _default=SurfaceMaterialStyle.Clay;
     private readonly Dictionary<string,SurfaceMaterialStyle> _overrides=new(StringComparer.Ordinal);
     private IReadOnlyList<string> _regions=new[]{"*"};
@@ -71,7 +71,7 @@ internal sealed class SurfaceMaterialControls
             var region=CreatureControlChoices.Region(_region);
             var p=_overrides.GetValueOrDefault(region,_default);
             _kind.Select((int)p.Kind);_colour.Color=Colour(p.Colour);_emission.Color=Colour(p.EmissionColour);
-            _style.Set([p.Roughness,p.Metallic,p.DetailFrequency,p.EmissionStrength,p.CrackWidth]);
+            _style.Set([p.Roughness,p.Metallic,p.DetailFrequency,p.EmissionStrength,p.CrackWidth,p.ReliefStrength]);
         }
         finally{_editing=prior;}
     }
@@ -80,7 +80,7 @@ internal sealed class SurfaceMaterialControls
         if(_editing)return;
         var v=_style.Values;
         Store(new((CreatureSurfaceMaterial)_kind.GetSelectedId(),Vector(_colour.Color),v[0],v[1],v[2],
-            Vector(_emission.Color),v[3],v[4]));Publish();
+            Vector(_emission.Color),v[3],v[4],v[5]));Publish();
     }
     private void Publish(){if(!_editing)Changed?.Invoke();}
     private static Color Colour(N c)=>new(c.X,c.Y,c.Z);

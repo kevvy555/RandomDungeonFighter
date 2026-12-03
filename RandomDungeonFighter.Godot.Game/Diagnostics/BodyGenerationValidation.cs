@@ -189,6 +189,22 @@ public partial class BodyGenerationValidation : Node
             if(arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array().Length!=count||
                 arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array().Length!=count*4)
                 throw new InvalidOperationException("Snake skin UV or tangent arrays missing.");
+            var head=g.Geometry.Sections.Single(s=>s.Name=="Head");
+            var headInstance=snake.Binding.Instances[head.Index];
+            if(headInstance.MaterialOverride is not ShaderMaterial headMaterial||
+                snake.Binding.Instances[0].MaterialOverride is not ShaderMaterial bodyMaterial||
+                !ReferenceEquals(headMaterial.Shader,bodyMaterial.Shader))
+                throw new InvalidOperationException("Snake head and body do not use the shared procedural skin shader.");
+            if(headInstance.Mesh!.SurfaceGetArrays(0)[(int)Mesh.ArrayType.TexUV2].AsVector2Array().Length!=head.Mesh.Vertices.Count)
+                throw new InvalidOperationException("Snake head rest attributes are missing.");
+            var restMesh=snake.Binding.Instances[0].Mesh;
+            snake.Configure(p with {MaterialOverrides=new CreatureMaterialSettings(
+                SurfaceMaterialStyle.Preset(CreatureSurfaceMaterial.Chitin),[],42)});
+            if(!ReferenceEquals(restMesh,snake.Binding.Instances[0].Mesh)||
+                snake.Binding.Instances[0].MaterialOverride is not ShaderMaterial overrideMaterial||
+                !ReferenceEquals(overrideMaterial.Shader,bodyMaterial.Shader))
+                throw new InvalidOperationException("Regional snake material override changed geometry or shader ownership.");
+            snake.Configure(p);
             foreach(var motion in Enum.GetValues<SerpentineMotion>())
             {
                 snake.Pose(motion,.37f,30,12,.4f);

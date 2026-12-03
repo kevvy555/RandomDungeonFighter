@@ -10,7 +10,7 @@ public enum CreatureSurfaceMaterial { Clay,Organic,Reptilian,Stone,MoltenRock,Ic
 /// and surface field seeds remain independent of material colour changes.</summary>
 public sealed record SurfaceMaterialStyle(CreatureSurfaceMaterial Kind,Vector3 Colour,
     float Roughness=.75f,float Metallic=0,float DetailFrequency=12,
-    Vector3 EmissionColour=default,float EmissionStrength=0,float CrackWidth=.18f)
+    Vector3 EmissionColour=default,float EmissionStrength=0,float CrackWidth=.18f,float ReliefStrength=.35f)
 {
     public static SurfaceMaterialStyle Clay {get;}=new(CreatureSurfaceMaterial.Clay,new(.65f,.69f,.73f),.85f);
 
@@ -20,7 +20,7 @@ public sealed record SurfaceMaterialStyle(CreatureSurfaceMaterial Kind,Vector3 C
             !float.IsFinite(DetailFrequency)||DetailFrequency<.01f||DetailFrequency>100||
             !float.IsFinite(EmissionStrength)||EmissionStrength<0||EmissionStrength>12)
             throw new ArgumentOutOfRangeException(nameof(SurfaceMaterialStyle));
-        LowerBodyMorphRange.Validate(Roughness,Metallic,CrackWidth);
+        LowerBodyMorphRange.Validate(Roughness,Metallic,CrackWidth,ReliefStrength);
     }
 
     public static SurfaceMaterialStyle Preset(CreatureSurfaceMaterial kind)=>kind switch

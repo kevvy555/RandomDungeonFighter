@@ -21,6 +21,8 @@ public sealed class SerpentineGenerationControls
     private readonly CheckBox _fangs,_tongue,_belly,_horns,_spikeToggle,_crest,_fins,_rattle,_hood,_play;
     private readonly ColorPickerButton _primary,_secondary,_bellyColour;
     private readonly SurfaceNoiseControls _noise=new();
+    private readonly SurfaceMaterialControls _sharedMaterials=new();
+    private readonly CheckBox _useSharedMaterials;
     private readonly Label _status=GameControls.Text("",14,GameTheme.Muted);
     private readonly global::Godot.Timer _timer=new(){WaitTime=1.0/30};
     private CreatureGenerationIdentity _identity=new(0);
@@ -62,6 +64,11 @@ public sealed class SerpentineGenerationControls
         _skin.AddChild(_skinValues.Root);
         _belly=Toggle(_skin,"Belly plates",true);
         _primary=Colour(_skin,"Primary colour");_secondary=Colour(_skin,"Pattern colour");_bellyColour=Colour(_skin,"Belly colour");
+        _useSharedMaterials=Toggle(_skin,"Use shared regional skin materials",false);
+        _sharedMaterials.SetRegions(new[]{"*","SerpentineBody","Head","Jaw","Hood_*","Crest","Fins"});
+        _skin.AddChild(_sharedMaterials.Root);_sharedMaterials.Root.Hide();
+        _useSharedMaterials.Toggled+=on=>{_sharedMaterials.Root.Visible=on;Refresh();};
+        _sharedMaterials.Changed+=Refresh;
         _noise.SetRegions(new[]{"*","SerpentineBody","Head","Jaw","Hood_*"});_skin.AddChild(_noise.Root);
 
         _horns=Toggle(_extras,"Horns",false);_spikeToggle=Toggle(_extras,"Dorsal spikes",false);
@@ -117,7 +124,7 @@ public sealed class SerpentineGenerationControls
                 Primary=V(_primary.Color),Secondary=V(_secondary.Color),Belly=V(_bellyColour.Color)},
             Extras=new(_horns.ButtonPressed,_spikeToggle.ButtonPressed,_crest.ButtonPressed,_fins.ButtonPressed,
                 _rattle.ButtonPressed,_hood.ButtonPressed,_extraValues.Values[0],(int)_spikes.Value),
-            Noise=_noise.Settings
+            Noise=_noise.Settings,MaterialOverrides=_useSharedMaterials.ButtonPressed?_sharedMaterials.Settings:null
         };
     }
 
@@ -141,6 +148,9 @@ public sealed class SerpentineGenerationControls
             _horns.SetPressedNoSignal(e.Horns);_spikeToggle.SetPressedNoSignal(e.Spikes);_crest.SetPressedNoSignal(e.Crest);
             _fins.SetPressedNoSignal(e.Fins);_rattle.SetPressedNoSignal(e.Rattle);_hood.SetPressedNoSignal(e.Hood);
             _spikes.SetValueNoSignal(e.SpikeCount);_extraValues.Set([e.Size]);_noise.Set(p.Noise);
+            _useSharedMaterials.SetPressedNoSignal(p.MaterialOverrides is not null);
+            _sharedMaterials.Root.Visible=p.MaterialOverrides is not null;
+            _sharedMaterials.Set(p.MaterialOverrides??CreatureMaterialSettings.Clay);
         }
         finally{_editing=false;}
         Refresh();

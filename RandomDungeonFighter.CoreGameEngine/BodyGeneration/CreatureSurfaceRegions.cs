@@ -19,7 +19,7 @@ public static class CreatureSurfaceRegions
         }
         else if(topology.Plan==CreatureTopology.Serpentine.Plan)
         {
-            regions.AddRange(["SerpentineBody","Head","Jaw","Eye_*","Pupil_*","Nostril_*","Fangs","Teeth","Tongue*","Horns","Spikes","Crest","Fins","Rattle","Hood"]);
+            regions.AddRange(["SerpentineBody","Head","Jaw","Eye_*","Pupil_*","Nostril_*","Fangs","Teeth","Tongue*","Horns","Spikes","Crest","Fins","Rattle","Hood_*"]);
         }
         else
         {

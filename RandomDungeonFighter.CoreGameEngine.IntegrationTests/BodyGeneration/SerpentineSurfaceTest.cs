@@ -11,6 +11,7 @@ public sealed class SerpentineSurfaceTest
     {
         var p=new SerpentineParameters();
         Assert.That(SerpentineGenerationKey.For(p with {Skin=p.Skin with {Primary=Vector3.One}}),Is.EqualTo(SerpentineGenerationKey.For(p)));
+        Assert.That(SerpentineGenerationKey.For(p with {MaterialOverrides=new CreatureMaterialSettings(SurfaceMaterialStyle.Preset(CreatureSurfaceMaterial.Chitin),[],42)}),Is.EqualTo(SerpentineGenerationKey.For(p)));
         Assert.That(SerpentineGenerationKey.For(p with {Length=5}),Is.Not.EqualTo(SerpentineGenerationKey.For(p)));
         var changed=p with {Noise=new SurfaceNoiseSettings(true,[new("SerpentineBody",new SurfaceNoiseFieldSettings(42),.003f)])};
         Assert.That(SerpentineGenerationKey.For(changed),Is.Not.EqualTo(SerpentineGenerationKey.For(p)));

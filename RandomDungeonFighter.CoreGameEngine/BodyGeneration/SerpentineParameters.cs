@@ -20,6 +20,7 @@ public sealed record SerpentineParameters
     public SerpentineHeadSettings Head {get;init;}=new();
     public SerpentineExtras Extras {get;init;}=new();
     public SerpentineSkinSettings Skin {get;init;}=new();
+    public CreatureMaterialSettings? MaterialOverrides {get;init;}
     public SurfaceNoiseSettings Noise {get;init;}=SurfaceNoiseSettings.Disabled;
     public int SpineBones {get;init;}=32;
     public SerpentineDetail Detail {get;init;}=SerpentineDetail.Medium;
