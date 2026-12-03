@@ -4,7 +4,7 @@ namespace RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 
 internal static class ArachnidFaceGenerator
 {
-    internal static void Add(CreatureAssembly a,ArachnidBodyMesh body,ArachnidParameters p,int root,List<ArachnidChain> chains)
+    internal static void Add(CreatureAssembly a,ArachnidBodyMesh body,ArachnidParameters p,int root,List<ArachnidChain> chains,List<ArachnidFaceAnchor> anchors)
     {
         var front=body.Carapace.Vertices.Max(v=>v.Z);
         var width=body.Carapace.Vertices.Max(v=>v.X);
@@ -19,15 +19,18 @@ internal static class ArachnidFaceGenerator
             var z=front-.07f-.055f*t;
             // Snap to the actual morphed carapace (not the neutral head).
             var target=new Vector3(x,y,z);
-            var nearest=body.Carapace.Vertices.MinBy(v=>Vector3.DistanceSquared(v,target));
+            var vertex=Nearest(target);var nearest=body.Carapace.Vertices[vertex];
             var normal=Vector3.Normalize(nearest-new Vector3(0,.5f,front-.10f));
             var radius=(i==0?.020f:.013f)*Scale(f.EyeSize,.42f);
-            a.Rigid("Eye_"+(side>0?"L":"R")+(i+1),Oval(nearest+normal*radius*.45f,radius),root);
+            var name="Eye_"+(side>0?"L":"R")+(i+1);
+            var section=a.Rigid(name,Oval(nearest+normal*radius*.45f,radius),root);
+            anchors.Add(new(name,vertex,Array.AsReadOnly(new[]{section}),Array.Empty<int>()));
         }
         foreach(var side in new[]{1,-1})
         {
             var label=side>0?"Left":"Right";
-            var start=Anchor(side*.045f,.48f,front-.035f);
+            var startIndex=Anchor(side*.045f,.48f,front-.035f);
+            var start=body.Carapace.Vertices[startIndex];
             var fang=Scale(f.FangLength,.45f);
             var thickness=Scale(f.FangThickness,.35f);
             var curve=Scale(f.FangCurvature,.65f);
@@ -35,19 +38,26 @@ internal static class ArachnidFaceGenerator
                 start+new Vector3(-side*.012f*curve,-.11f*fang,.085f*fang),
                 start+new Vector3(-side*.024f*curve,-.145f*fang,.060f*fang)};
             var chain=Chain(points,new[]{.027f*thickness,.024f*thickness,.012f*thickness,.0025f});
+            var first=a.Sections.Count;
             var bones=a.Append(label+"Fang",chain,new[]{"Chelicera","FangBase","FangTip"},root);
+            anchors.Add(new(label+"Fang",startIndex,Array.AsReadOnly(Enumerable.Range(first,a.Sections.Count-first).ToArray()),Array.AsReadOnly(bones)));
             chains.Add(new(-1,side,label+"Fang",bones));
             if(!p.Topology.Pedipalps)continue;
-            var pal=Anchor(side*.095f,.48f,front-.07f);
+            var palIndex=Anchor(side*.095f,.48f,front-.07f);
+            var pal=body.Carapace.Vertices[palIndex];
             var length=Scale(f.PedipalpLength,.40f);var thick=Scale(f.PedipalpThickness,.40f);
             var pp=new[]{pal,pal+new Vector3(side*.045f,-.02f,.065f)*length,
                 pal+new Vector3(side*.06f,-.055f,.125f)*length,
                 pal+new Vector3(side*.04f,-.09f,.145f)*length};
+            first=a.Sections.Count;
             var pb=a.Append(label+"Pedipalp",Chain(pp,new[]{.021f*thick,.019f*thick,.022f*thick,.010f*thick}),
                 new[]{"Base","Middle","Tip"},root);
             chains.Add(new(-2,side,label+"Pedipalp",pb));
+            anchors.Add(new(label+"Pedipalp",palIndex,Array.AsReadOnly(Enumerable.Range(first,a.Sections.Count-first).ToArray()),Array.AsReadOnly(pb)));
         }
-        Vector3 Anchor(float x,float y,float z)=>body.Carapace.Vertices.MinBy(v=>Vector3.DistanceSquared(v,new Vector3(x*width/.17f,y,z)));
+        int Nearest(Vector3 target)=>Enumerable.Range(0,body.Carapace.Vertices.Count)
+            .MinBy(i=>Vector3.DistanceSquared(body.Carapace.Vertices[i],target));
+        int Anchor(float x,float y,float z)=>Nearest(new(x*width/.17f,y,z));
     }
 
     private static ArticulatedAppendage Chain(Vector3[] points,float[] radii)
