@@ -80,7 +80,7 @@ public sealed class HumanoidMonsterModel
             // Do not re-displace the skin when preparing attached anatomy.
             var fields=baked.Fields.ToDictionary(p=>p.Key,p=>p.Value);
             var names=decorated.Sections.Where(s=>!fields.ContainsKey(s.Index)).Select(s=>s.Name).ToHashSet(StringComparer.Ordinal);
-            var layers=p.Surface.Noise.Layers.Where(l=>l.Region!="*"&&names.Contains(l.Region)).ToArray();
+            var layers=p.Surface.Noise.Layers.Where(l=>l.Region!="*"&&names.Any(l.Matches)).ToArray();
             if(p.Surface.Noise.Enabled&&layers.Length>0)
             {
                 var attachmentBake=CreatureSurfaceBaker.Bake(decorated,new SurfaceNoiseSettings(true,layers,p.Surface.Noise.ProtectJoints));
