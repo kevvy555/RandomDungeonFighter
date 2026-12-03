@@ -74,22 +74,9 @@ public sealed class UpperBodyModel
 
     internal static SkinnedBodySection[] AlignNormals(IReadOnlyList<SkinnedBodySection> sections,IReadOnlyList<BodySeam> seams)
     {
-        var normals=sections.ToDictionary(s=>s.Id,s=>s.Normals.ToArray());
-        foreach(var seam in seams)
-        {
-            var a=sections.Single(s=>s.Id==seam.First);var b=sections.Single(s=>s.Id==seam.Second);
-            if(seam.FirstIndices.Count!=seam.SecondIndices.Count)throw new InvalidOperationException("Seam count differs.");
-            for(var i=0;i<seam.FirstIndices.Count;i++)
-            {
-                var x=seam.FirstIndices[i];var y=seam.SecondIndices[i];
-                if(a.Mesh.Vertices[x]!=b.Mesh.Vertices[y]||!a.Weights[x].Influences.SequenceEqual(b.Weights[y].Influences))
-                    throw new InvalidOperationException("Rest seam or skin weights differ.");
-                var n=normals[a.Id][x]+normals[b.Id][y];
-                var shared=n.LengthSquared()>1e-12f?Vector3.Normalize(n):normals[a.Id][x];
-                normals[a.Id][x]=shared;normals[b.Id][y]=shared;
-            }
-        }
-        return sections.Select(s=>s.Normals.SequenceEqual(normals[s.Id])?s:
-            s with {Normals=Array.AsReadOnly(normals[s.Id])}).ToArray();
+        var aligned=CreatureGeometry.AlignNormals(sections.Select(IndexedBodySection.FromHumanoid).ToArray(),
+            seams.Select(IndexedBodySeam.FromHumanoid).ToArray());
+        return sections.Select((s,i)=>ReferenceEquals(s.Normals,aligned[i].Normals)?s:
+            s with {Normals=aligned[i].Normals}).ToArray();
     }
 }
