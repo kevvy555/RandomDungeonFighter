@@ -128,7 +128,7 @@ public sealed class UpperBodyGenerationControls
 
     public void GenerateFromSeed(int seed)=>SetMorphology(UpperBodyMorphPresets.FromSeed(seed) with {Lower=LowerBodyMorphPresets.FromSeed(seed)});
 
-    private void SetMorphology(UpperBodyParameters p)
+    public void SetMorphology(UpperBodyParameters p)
     {
         _editing=true;
         try
