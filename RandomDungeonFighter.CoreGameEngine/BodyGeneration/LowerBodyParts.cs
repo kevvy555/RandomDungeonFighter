@@ -77,6 +77,7 @@ internal sealed record LowerBodyParts(PelvisMesh Pelvis,LegMesh Left,LegMesh Rig
                 Smooth(Vector3.Distance(p,leg.Ankle)/.06f))).ToArray();
             foreach(var i in foot.Ankle)f[i]=ankle;
             Add(thigh,leg.Upper.Mesh,u);Add(shin,leg.Lower.Mesh,l);Add(footId,foot.Mesh,f);
+            sections[^1]=sections[^1] with {DigitTips=Array.AsReadOnly(foot.Digits.Select(d=>d.FirstNewVertex+d.VertexCount-1).ToArray())};
             seams.Add(new(BodySectionId.Pelvis,hipLoop,thigh,leg.Upper.Start));
             seams.Add(new(thigh,leg.Upper.End,shin,leg.Lower.Start));
             seams.Add(new(shin,leg.Lower.End,footId,foot.Ankle));
