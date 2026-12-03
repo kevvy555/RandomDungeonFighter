@@ -22,9 +22,11 @@ public static class FootMeshGenerator
     private static readonly Lazy<int[]> LeftOrder=new(()=>ReferenceOrder(1));
     private static readonly Lazy<int[]> RightOrder=new(()=>ReferenceOrder(-1));
 
-    public static FootMesh Create(LegMesh leg,FootMorphParameters p)
+    public static FootMesh Create(LegMesh leg,FootMorphParameters p,HumanoidLimbTopology? topology=null)
     {
         ArgumentNullException.ThrowIfNull(leg);p.Validate();
+        var form=topology??HumanoidLimbTopology.Human;form.Validate();
+        if(form.Foot==HumanoidFootForm.Hoof)return AlternativeFootMesh.CreateHoof(leg,p,form.Stance);
         var ankle=BodyBoundaryLoft.Boundary(leg.Lower.Mesh,leg.Lower.End);
         if(ankle.Length!=Perimeter.Length)throw new ArgumentException("Unexpected ankle topology.");
         var order=leg.Side>0?LeftOrder.Value:RightOrder.Value;
@@ -34,13 +36,15 @@ public static class FootMeshGenerator
         var length=.175f*LowerBodyMorphRange.Scale(p.Length,.27f);
         var width=.101f*LowerBodyMorphRange.Scale(p.Width,.25f);
         var height=.065f*LowerBodyMorphRange.Scale(p.Height,.25f);
+        if(form.Foot==HumanoidFootForm.Paw){width*=1.3f;length*=.8f;height*=1.2f;}
+        var hock=form.Stance==HumanoidStance.Digitigrade?.17f:0;
         var heel=.045f*LowerBodyMorphRange.Scale(p.HeelSize,.35f);
         Vector3 Point(int x,int y,float t)
         {
             var theta=MathF.PI*.5f*Math.Clamp(t*2,0,1);
             var vertical=new Vector3(0,MathF.Sin(theta),MathF.Cos(theta));
             var z=length*t-heel*MathF.Sin(MathF.PI*MathF.Min(t*2,1));
-            var center=leg.Ankle+new Vector3(0,-height*.65f*MathF.Sin(MathF.PI*.5f*Math.Clamp(t*2,0,1)),z);
+            var center=leg.Ankle+new Vector3(0,-height*.65f*MathF.Sin(MathF.PI*.5f*Math.Clamp(t*2,0,1))-hock*Math.Clamp(t*2,0,1),z);
             var w=width*(.60f+.40f*MathF.Sin(MathF.PI*.5f*t));
             var h=height*(.85f-.43f*t);
             var q=center+across*((x/(float)WidthSteps-.5f)*w)+vertical*((y/(float)DepthSteps-.5f)*h);
@@ -55,7 +59,7 @@ public static class FootMeshGenerator
             var t=r/(float)Rows;
             // The first ring descends before turning forwards.
             var blend=Math.Clamp(t*5,0,1);
-            var shift=new Vector3(0,-height*t*2,length*t*.25f);
+            var shift=new Vector3(0,-height*t*2-hock*Math.Clamp(t*2,0,1),length*t*.25f);
             rows.Add(order.Select((c,i)=>
             {
                 var (x,y)=Perimeter[c];
@@ -71,13 +75,15 @@ public static class FootMeshGenerator
             if(points.TryGetValue((x,y),out var index))return index;
             index=vertices.Count;vertices.Add(Point(x,y,1));points.Add((x,y),index);return index;
         }
-        var digits=new List<FootDigit>(5);
-        for(var d=0;d<5;d++)
+        var count=form.Foot==HumanoidFootForm.Paw?4:5;
+        var digits=new List<FootDigit>(count);
+        for(var d=0;d<count;d++)
         {
-            var loop=Rectangle(d*4,(d+1)*4).Select(v=>EndPoint(v.X,v.Y)).ToArray();
+            var loop=Rectangle(d*WidthSteps/count,(d+1)*WidthSteps/count).Select(v=>EndPoint(v.X,v.Y)).ToArray();
             var size=(.046f-.0045f*d)*LowerBodyMorphRange.Scale(p.ToeLength,.30f);
             if(d==0)size*=LowerBodyMorphRange.Scale(p.BigToeSize,.30f);
-            var radius=width/5*.43f*LowerBodyMorphRange.Scale(p.ToeThickness,.25f);
+            if(form.Foot==HumanoidFootForm.Paw)size*=.7f;
+            var radius=width/count*.43f*LowerBodyMorphRange.Scale(p.ToeThickness,.25f);
             if(d==0)radius*=LowerBodyMorphRange.Scale(p.BigToeSize,.18f);
             var direction=Vector3.Normalize(Vector3.UnitZ+across*((d-2)*.055f*LowerBodyMorphRange.Scale(p.ToeSpacing,.85f)));
             AppendToe(loop,direction,size,radius,d==0);
