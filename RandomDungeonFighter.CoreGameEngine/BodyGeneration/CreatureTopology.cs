@@ -37,6 +37,11 @@ public static class CreaturePresets
     public static IReadOnlyList<CreaturePreset> Available {get;}=Array.AsReadOnly(new[]
     {
         new CreaturePreset("humanoid","Humanoid",CreatureTopology.Humanoid),
+        new CreaturePreset("orc","Orc",CreatureTopology.Humanoid),
+        new CreaturePreset("troll","Troll",CreatureTopology.Humanoid),
+        new CreaturePreset("lava-daemon","Lava daemon",CreatureTopology.Humanoid),
+        new CreaturePreset("ice-daemon","Ice daemon",CreatureTopology.Humanoid),
+        new CreaturePreset("gargoyle","Gargoyle",CreatureTopology.Humanoid),
         new CreaturePreset("giant-spider","Giant spider",CreatureTopology.Arachnid),
         new CreaturePreset("cave-spider","Cave spider",CreatureTopology.Arachnid with {EyeCount=0}),
         new CreaturePreset("long-legged-spider","Long-legged spider",CreatureTopology.Arachnid),
