@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.BodyGeneration;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.BodyGeneration.Hair;
 using RandomDungeonFighter.Godot.UI.Controls;
@@ -19,12 +20,13 @@ public sealed class BodyHairGenerationControls
     private readonly BodySliderGroup _style;
     private readonly Label _metrics=GameControls.Text("",14);
     private bool _editing;
+    private BodyHairRegion[] _activeRegions=Enum.GetValues<BodyHairRegion>().Where(r=>(int)r<(int)BodyHairRegion.SpiderCarapace).ToArray();
 
     public BodyHairGenerationControls(Func<BodyHairSettings,HairDetail,bool,string> apply)
     {
         _apply=apply;
         Root.AddChild(GameControls.Text("Body hair and fur",19,GameTheme.Gold));
-        foreach(var r in Enum.GetValues<BodyHairRegion>())
+        foreach(var r in _activeRegions)
             _region.AddItem(System.Text.RegularExpressions.Regex.Replace(r.ToString(),"(?<=[a-z])([A-Z])"," $1"),(int)r);
         Root.AddChild(_region);
         _region.ItemSelected+=_=>LoadRegion();
@@ -45,6 +47,22 @@ public sealed class BodyHairGenerationControls
 
     public BodyHairSettings Settings=>new(_regions,(int)_seed.Value);
     public HairDetail Detail=>(HairDetail)_detail.GetSelectedId();
+
+    public void SetTopology(CreatureTopology topology)
+    {
+        var old=_region.GetSelectedId();
+        _activeRegions=topology.Plan==CreatureTopology.Humanoid.Plan
+            ?Enum.GetValues<BodyHairRegion>().Where(r=>(int)r<(int)BodyHairRegion.SpiderCarapace).ToArray()
+            :Enum.GetValues<BodyHairRegion>().Where(r=>(int)r>=(int)BodyHairRegion.SpiderCarapace&&
+                (int)r<(int)BodyHairRegion.SpiderLeftLeg1+topology.WalkingLegCount).ToArray();
+        _region.Clear();
+        foreach(var region in _activeRegions)
+            _region.AddItem(System.Text.RegularExpressions.Regex.Replace(region.ToString(),"(?<=[a-z])([A-Z])"," $1"),(int)region);
+        var index=Array.FindIndex(_activeRegions,r=>(int)r==old);
+        _region.Select(Math.Max(0,index));LoadRegion();Refresh();
+    }
+
+    public void SetFurPreset(bool fur)=>Preset(fur);
 
     private void LoadRegion()
     {
@@ -69,14 +87,14 @@ public sealed class BodyHairGenerationControls
     private void Preset(bool fur)
     {
         var settings=BodyHairSettings.Preset(fur,(int)_seed.Value);
-        for(var i=0;i<_regions.Length;i++)_regions[i]=settings.Regions[i];
+        foreach(var region in _activeRegions)_regions[(int)region]=settings[region];
         LoadRegion();Refresh();
     }
 
     private void CopyAll()
     {
         var style=_regions[_region.GetSelectedId()];
-        for(var i=0;i<_regions.Length;i++)_regions[i]=style;
+        foreach(var region in _activeRegions)_regions[(int)region]=style;
         Refresh();
     }
 
