@@ -7,7 +7,7 @@
     "feature": 80,
     "pullRequest": 99
   },
-  "status": "arachnid-implementation-staged-validation-pending",
+  "status": "humanoid-monster-implementation-in-progress",
   "stories": [
     {
       "id": "S01",
@@ -352,77 +352,247 @@
     {
       "id": "A01",
       "issue": 181,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A02",
       "issue": 182,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A03",
       "issue": 183,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A04",
       "issue": 184,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A05",
       "issue": 185,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A06",
       "issue": 186,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A07",
       "issue": 187,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A08",
       "issue": 188,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A09",
       "issue": 189,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A10",
       "issue": 190,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A11",
       "issue": 191,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A12",
       "issue": 192,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A13",
       "issue": 193,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A14",
       "issue": 194,
-      "status": "implementation-staged-validation-pending"
+      "status": "automated-validation-passed-visual-acceptance-pending"
     },
     {
       "id": "A15",
       "issue": 195,
-      "status": "validation-requested"
+      "status": "automated-validation-passed-visual-acceptance-pending"
+    },
+    {
+      "id": "M01",
+      "issue": 196,
+      "status": "inspection-complete"
+    },
+    {
+      "id": "M02",
+      "issue": 197,
+      "status": "not-started"
+    },
+    {
+      "id": "M03",
+      "issue": 198,
+      "status": "not-started"
+    },
+    {
+      "id": "M04",
+      "issue": 199,
+      "status": "not-started"
+    },
+    {
+      "id": "M05",
+      "issue": 200,
+      "status": "not-started"
+    },
+    {
+      "id": "M06",
+      "issue": 201,
+      "status": "not-started"
+    },
+    {
+      "id": "M07",
+      "issue": 202,
+      "status": "not-started"
+    },
+    {
+      "id": "M08",
+      "issue": 203,
+      "status": "not-started"
+    },
+    {
+      "id": "M09",
+      "issue": 204,
+      "status": "not-started"
+    },
+    {
+      "id": "M10",
+      "issue": 205,
+      "status": "not-started"
+    },
+    {
+      "id": "M11",
+      "issue": 206,
+      "status": "not-started"
+    },
+    {
+      "id": "M12",
+      "issue": 207,
+      "status": "not-started"
+    },
+    {
+      "id": "M13",
+      "issue": 208,
+      "status": "not-started"
+    },
+    {
+      "id": "M14",
+      "issue": 209,
+      "status": "not-started"
+    },
+    {
+      "id": "M15",
+      "issue": 210,
+      "status": "not-started"
+    },
+    {
+      "id": "M16",
+      "issue": 211,
+      "status": "not-started"
+    },
+    {
+      "id": "M17",
+      "issue": 212,
+      "status": "not-started"
+    },
+    {
+      "id": "M18",
+      "issue": 213,
+      "status": "not-started"
+    },
+    {
+      "id": "M19",
+      "issue": 214,
+      "status": "not-started"
+    },
+    {
+      "id": "M20",
+      "issue": 215,
+      "status": "not-started"
+    },
+    {
+      "id": "M21",
+      "issue": 216,
+      "status": "not-started"
+    },
+    {
+      "id": "M22",
+      "issue": 217,
+      "status": "not-started"
+    },
+    {
+      "id": "M23",
+      "issue": 218,
+      "status": "not-started"
+    },
+    {
+      "id": "N01",
+      "issue": 219,
+      "status": "not-started"
+    },
+    {
+      "id": "N02",
+      "issue": 220,
+      "status": "not-started"
+    },
+    {
+      "id": "N03",
+      "issue": 221,
+      "status": "not-started"
+    },
+    {
+      "id": "N04",
+      "issue": 222,
+      "status": "not-started"
+    },
+    {
+      "id": "N05",
+      "issue": 223,
+      "status": "not-started"
+    },
+    {
+      "id": "N06",
+      "issue": 224,
+      "status": "not-started"
+    },
+    {
+      "id": "N07",
+      "issue": 225,
+      "status": "not-started"
+    },
+    {
+      "id": "N08",
+      "issue": 226,
+      "status": "not-started"
+    },
+    {
+      "id": "N09",
+      "issue": 227,
+      "status": "not-started"
+    },
+    {
+      "id": "N10",
+      "issue": 228,
+      "status": "not-started"
+    },
+    {
+      "id": "N11",
+      "issue": 229,
+      "status": "not-started"
     }
   ],
   "pullRequest": 112,
@@ -457,14 +627,22 @@
   "arachnidPhase": {
     "approved": "2026-12-03",
     "baseCommit": "8cdfad1b93858d021fd5392a11b8bafd81ffd5ac",
-    "status": "implementation-staged-validation-pending",
+    "status": "automated-validation-passed-visual-acceptance-pending",
     "scope": "Arachnid only; other body plans deferred",
-    "validation": "requested via final non-skip PR #112 synchronize",
+    "validation": "b26bafe: native 47051433354 and managed 47051433373 all three jobs successful",
     "implementationCheckpoint": "978634077b4484e895a03730422ea2872d38e141",
     "next": "A15",
     "manualAcceptance": [
       "Inspect spider proportions, face attachments, extreme morphs and gait",
       "Compare hair and 50/100/200 spider/mixed crowds on representative hardware"
     ]
+  },
+  "monsterPhase": {
+    "approved": "2026-12-03",
+    "baseCommit": "b26bafec49c423f38c0a491191dc5aac8ac0fe05",
+    "scope": "Humanoid fantasy anatomy, attachments, surfaces and optional shared baked noise",
+    "status": "inspection-complete",
+    "next": "M02",
+    "validation": "deferred until M01-M22 and N01-N11 implemented"
   }
 }
