@@ -8,6 +8,8 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.BodyGeneration;
 
 /// <summary>Actual full-body crowd rendering harness. Identical seeded actors,
 /// fixed camera, static/posed and hair off/on; no campaign objects or saves.</summary>
+public enum CreatureCrowdKind { Humanoid,Arachnid,Mixed }
+
 public sealed class UpperBodyCrowdPreview
 {
     public SubViewportContainer Root {get;}=new(){Stretch=true,CustomMinimumSize=new Vector2(360,300),
@@ -19,6 +21,7 @@ public sealed class UpperBodyCrowdPreview
     private readonly StandardMaterial3D _skin=new(){AlbedoColor=new Color(.65f,.69f,.73f),Roughness=.85f};
     private readonly HairMeshAdapter _adapter=new();
     private readonly List<Actor> _actors=new();
+    private readonly List<ArachnidPreview> _spiders=new();
     private bool _running;
 
     private sealed record Actor(UpperBodyNativeRig Rig,Node3D Head,AttachedHeadMesh Fit,
@@ -37,12 +40,13 @@ public sealed class UpperBodyCrowdPreview
     {
         if(_running)throw new InvalidOperationException("Finish the current benchmark first.");
         foreach(var child in _crowd.GetChildren()){_crowd.RemoveChild(child);child.QueueFree();}
-        _actors.Clear();
+        _actors.Clear();_spiders.Clear();
     }
 
-    public string Prepare(int count,int seed,HairDetail detail,bool fullBody=true)
+    public string Prepare(int count,int seed,HairDetail detail,bool fullBody=true,CreatureCrowdKind kind=CreatureCrowdKind.Humanoid)
     {
         if(count is not(1 or 10 or 25 or 50 or 100 or 200))throw new ArgumentOutOfRangeException(nameof(count));
+        if(!Enum.IsDefined(kind))throw new ArgumentOutOfRangeException(nameof(kind));
         Clear();
         var timer=Stopwatch.StartNew();
         var allocated=GC.GetTotalAllocatedBytes(false);
@@ -53,17 +57,34 @@ public sealed class UpperBodyCrowdPreview
         var columns=(int)Math.Ceiling(Math.Sqrt(count*1.5));
         var rows=(int)Math.Ceiling(count/(double)columns);
         int bodyTriangles=0,hairTriangles=0,bodyVertices=0,bones=0;
-        var rowSpacing=fullBody?2.85f:1.65f;
+        var rowSpacing=kind==CreatureCrowdKind.Humanoid?(fullBody?2.85f:1.65f):3.2f;
+        var columnSpacing=kind==CreatureCrowdKind.Humanoid?2.15f:3.2f;
+        var spiderReference=kind==CreatureCrowdKind.Humanoid?null:new BodyHairSurface(ArachnidModel.Generate(ArachnidParameters.Neutral));
         try
         {
             for(var i=0;i<count;i++)
             {
                 var id=unchecked(seed+i);
+                var position=new Vector3((i%columns-(columns-1)*.5f)*columnSpacing,
+                    ((rows-1)*.5f-i/columns)*rowSpacing+(fullBody ? .15f : -.35f),0);
+                if(kind==CreatureCrowdKind.Arachnid||kind==CreatureCrowdKind.Mixed&&i%2==1)
+                {
+                    var spider=new ArachnidPreview(_skin,_adapter);
+                    spider.Root.Position=position+new Vector3(0,-.40f,0);
+                    spider.Root.RotationDegrees=new Vector3(24,0,0);_crowd.AddChild(spider.Root);
+                    spider.Configure(ArachnidPresets.FromSeed(id,CreatureTopology.Arachnid),spiderReference);
+                    spider.ConfigureHair(BodyHairSettings.Preset(true,id),detail,false);
+                    foreach(var mesh in spider.Binding!.Instances.Values)mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+                    _spiders.Add(spider);
+                    var g=spider.Geometry!.Geometry;
+                    bodyTriangles+=g.TriangleCount;bodyVertices+=g.Sections.Sum(s=>s.Mesh.Vertices.Count);
+                    bones+=g.Skeleton.Bones.Count;hairTriangles+=spider.Hair.TriangleCount;
+                    continue;
+                }
                 var geometry=model.Generate(UpperBodyMorphPresets.FromSeed(id) with {Lower=fullBody?LowerBodyMorphPresets.FromSeed(id):null});
                 var hp=HeadParameters.FromSeed(id);
                 var fit=ProceduralHeadAttachment.Create(headModel,hp,geometry);
-                var actor=new Node3D{Position=new Vector3((i%columns-(columns-1)*.5f)*2.15f,
-                    ((rows-1)*.5f-i/columns)*rowSpacing+(fullBody ? .15f : -.35f),0)};
+                var actor=new Node3D{Position=position};
                 _crowd.AddChild(actor);
                 var rig=new UpperBodyNativeRig(_skin);actor.AddChild(rig.Root);rig.Rebuild(geometry);
                 foreach(var mesh in rig.Instances.Values)mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
@@ -90,9 +111,9 @@ public sealed class UpperBodyCrowdPreview
         }
         catch{Clear();throw;}
         var aspect=Math.Clamp(_viewport.Size.X/(float)Math.Max(1,_viewport.Size.Y),.5f,1.25f);
-        var extent=Math.Max(rows*rowSpacing,columns*2.15f/aspect);
+        var extent=Math.Max(rows*rowSpacing,columns*columnSpacing/aspect);
         _camera.Position=new Vector3(0,0,Math.Max(3,extent*.5f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f))+1.5f));
-        return $"{count} seeded {(fullBody?"full bodies":"upper bodies")} | {bodyVertices:N0} skin vertices | {bodyTriangles:N0} skin triangles | {bones:N0} bones | {hairTriangles:N0} hair triangles\n"+
+        return $"{count} seeded {kind} creatures ({_actors.Count} humanoids, {_spiders.Count} arachnids) | {bodyVertices:N0} skin vertices | {bodyTriangles:N0} skin triangles | {bones:N0} bones | {hairTriangles:N0} hair triangles\n"+
             $"Preparation + upload: {timer.Elapsed.TotalMilliseconds:F1} ms | {(GC.GetTotalAllocatedBytes(false)-allocated)/1048576.0:F2} MiB managed allocations | {GC.GetTotalMemory(false)/1048576.0:F2} MiB total managed heap. Full-fur test settings.";
     }
 
@@ -107,18 +128,21 @@ public sealed class UpperBodyCrowdPreview
         actor.Head.Scale=Vector3.One*actor.Fit.Scale;
     }
 
-    private void ApplyPose(UpperBodyPose pose,bool hair)
+    private void ApplyPose(UpperBodyPose pose,bool hair,float? motionTime=null)
     {
         foreach(var actor in _actors)
         {
             actor.Rig.SetPose(pose);PlaceHead(actor,pose);
             if(hair)actor.BodyHair.Refresh(actor.Rig.CurrentGeometry,pose);
         }
+        foreach(var spider in _spiders)spider.Pose(motionTime.HasValue?ArachnidMotion.Walking:ArachnidMotion.Standing,
+            motionTime??0,updateHair:hair);
     }
 
     private void SetHairVisible(bool visible)
     {
         foreach(var a in _actors){a.BodyHair.Visible=visible;a.HeadHair.Visible=visible;}
+        foreach(var spider in _spiders)spider.Hair.Visible=visible;
     }
 
     private sealed record Metric(double Frame,double Calls,double Primitives,double Submit,double RenderCpu,double RenderGpu)
@@ -132,7 +156,7 @@ public sealed class UpperBodyCrowdPreview
     public async Task<string> Compare()
     {
         if(_running)throw new InvalidOperationException("Benchmark already running.");
-        if(_actors.Count==0)throw new InvalidOperationException("Prepare body crowd first.");
+        if(_actors.Count+_spiders.Count==0)throw new InvalidOperationException("Prepare body crowd first.");
         CheckVisible();_running=true;
         RenderingServer.ViewportSetMeasureRenderTime(_viewport.GetViewportRid(),true);
         try
@@ -144,7 +168,7 @@ public sealed class UpperBodyCrowdPreview
             var flowingFur=await Measure(true,false,true);
             if(staticBare.Calls<=0||staticBare.Primitives<=0||staticFur.Primitives<=staticBare.Primitives||
                 posedBare.Calls<=0||posedBare.Primitives<=0||posedFur.Primitives<=posedBare.Primitives)
-                throw new InvalidOperationException("Expected visible upper-body/hair geometry was not rendered.");
+                throw new InvalidOperationException("Expected visible creature/hair geometry was not rendered.");
             return string.Join("\n",staticBare.Report("Static hairless"),staticFur.Report("Static fur"),
                 posedBare.Report("Posed hairless"),posedFur.Report("Posed fur"),flowingFur.Report("Static pose, flowing body fur"),
                 "Frame wall time includes pacing/rendering; CPU submit includes corrective mesh updates and posed hair upload. Flowing phase includes capped body guide motion; head hair stays static. Viewport rendering times exclude scripts; unavailable counters are labelled.");
@@ -156,6 +180,7 @@ public sealed class UpperBodyCrowdPreview
             {
                 RenderingServer.ViewportSetMeasureRenderTime(_viewport.GetViewportRid(),false);
                 foreach(var actor in _actors)actor.BodyHair.SetMoving(false);
+                foreach(var spider in _spiders)spider.Hair.SetMoving(false);
                 SetHairVisible(true);ApplyPose(UpperBodyPose.Neutral,true);
             }
         }
@@ -165,6 +190,7 @@ public sealed class UpperBodyCrowdPreview
     {
         SetHairVisible(hair);ApplyPose(UpperBodyPose.Neutral,hair);
         foreach(var actor in _actors)actor.BodyHair.SetMoving(flowing);
+        foreach(var spider in _spiders)spider.Hair.SetMoving(flowing);
         double frames=0,calls=0,primitives=0,submit=0,cpu=0,gpu=0;
         const int warmup=4,samples=12;
         for(var i=0;i<warmup+samples;i++)
@@ -176,13 +202,14 @@ public sealed class UpperBodyCrowdPreview
                 var arm=new ArmPoseParameters(ShoulderLift:30+wave*35,ElbowBend:25+wave*90,
                     ForearmTwist:wave*30);
                 var pose=LowerBodyPoses.Sample(LowerBodyMotion.Walking,i*.08f) with {Left=arm,Right=arm,SpineTwist=(wave-.5f)*20};
-                var work=Stopwatch.StartNew();ApplyPose(pose,hair);
+                var work=Stopwatch.StartNew();ApplyPose(pose,hair,i*.08f);
                 if(i>=warmup)submit+=work.Elapsed.TotalMilliseconds;
             }
             if(flowing)
             {
                 var work=Stopwatch.StartNew();
                 foreach(var actor in _actors)actor.BodyHair.Tick();
+                foreach(var spider in _spiders)spider.Hair.Tick();
                 if(i>=warmup)submit+=work.Elapsed.TotalMilliseconds;
             }
             await Root.ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -200,6 +227,6 @@ public sealed class UpperBodyCrowdPreview
     private void CheckVisible()
     {
         if(!GodotObject.IsInstanceValid(Root)||!Root.IsInsideTree()||!Root.IsVisibleInTree())
-            throw new InvalidOperationException("Show the upper-body crowd preview first.");
+            throw new InvalidOperationException("Show the creature crowd preview first.");
     }
 }
