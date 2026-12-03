@@ -58,6 +58,7 @@ public static class CreatureSurfaceBaker
         var selected=layers.Where(l=>l.Settings.Matches(s.Name)).ToArray();
         if(selected.Length==0||s.Name.StartsWith("Eye_",StringComparison.Ordinal))return new(positions,offsets,cracks);
         var limit=LocalLimits(s.Mesh);
+        var min=positions.Aggregate(Vector3.Min);var max=positions.Aggregate(Vector3.Max);
         for(var i=0;i<positions.Length;i++)
         {
             var p=positions[i];float displacement=0,crack=0;
@@ -69,6 +70,7 @@ public static class CreatureSurfaceBaker
                     crack=Math.Max(crack,Math.Clamp(1-(value+1)*6,0,1));
             }
             var mask=protect?Protection(skeleton,s,i):1;
+            if(protect&&s.Name=="Head")mask*=FaceProtection(p,min,max);
             offsets[i]=s.Normals[i]*Math.Clamp(displacement,-limit[i],limit[i])*mask;
             cracks[i]=crack*mask;
         }
@@ -91,7 +93,21 @@ public static class CreatureSurfaceBaker
         if(s.Name.Contains("Hand",StringComparison.Ordinal)||s.Name.Contains("Foot",StringComparison.Ordinal)||
            s.Name=="Head"||s.Name.Contains("Fang",StringComparison.Ordinal))
             mask*=.35f;
+        if(s.DigitTips.Contains(i))return 0;
         return mask;
+    }
+
+    private static float FaceProtection(Vector3 p,Vector3 min,Vector3 max)
+    {
+        // Protect front facial sockets and mouth with a smooth mask, rather
+        // than trying to infer detailed eyelid topology from a generic mesh.
+        var span=Vector3.Max(max-min,new Vector3(.0001f));
+        var q=(p-min)/span;
+        var front=Math.Clamp((q.Z-.55f)*3,0,1);
+        var eye=Math.Clamp(1-Math.Abs(q.Y-.62f)/.16f,0,1);
+        var mouth=Math.Clamp(1-Math.Abs(q.Y-.30f)/.15f,0,1);
+        var protectedAmount=front*Math.Max(eye,mouth);
+        return 1-protectedAmount*protectedAmount*(3-2*protectedAmount);
     }
 
     private static float[] LocalLimits(MorphMesh mesh)
