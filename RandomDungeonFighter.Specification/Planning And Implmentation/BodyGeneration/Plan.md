@@ -181,3 +181,47 @@ Checkpoint 978634077b4484e895a03730422ea2872d38e141. A01–A14 staged; all accep
 - A13–A14: same renderer and measurement loop supports 1/10/25/50/100/200 humanoid/arachnid/mixed actors, hairless/fur, static/posed/flowing body fur. Authored managed geometry/skin/pose/hair tests and native switching/skin bake plus renderer smoke of 50 humanoids, 50 spiders and 10 mixed actors. CI requires new ARACHNID_RIG_PASS, ARACHNID_CROWD_PASS and MIXED_CROWD_PASS markers in addition to existing markers. Representative GPU measurements and visual acceptance are manual.
 
 No compile/test execution occurred during the implementation batch. Request existing managed and native workflows via final non-skip commit on PR #112. Do not claim validation success until exact SHA results confirmed. Remaining risks: extreme proportions and appendage intersections, embedded face joints, visually approximate gait, no skin texture or gameplay integration (outside scope), hardware performance and visual acceptance.
+
+
+## Humanoid monster and seeded surface phase (approved 2026-12-03)
+D01-D15 approved: extend Humanoid, keep human defaults, opt-in fantasy ranges and interchangeable anatomy, shared morph-aware attachment contract, horns/tail/claws/fangs/tusks, spikes/plates, plantigrade/digitigrade/hoof configurations, regional materials, symmetric or independent editing, Anatomy/Attachments/Surface tabs, deterministic species presets, shared skeleton/hair/pose, no wings/flight, isolated POC only, implementation before automated validation. Optional N01-N11 approved: seeded 3D surface displacement baked into rest geometry, region/layer controls, seam/normal and joint protection, coherent noise-driven material and final surface anchors, bounded cache and diagnostics. Retain original smooth body when disabled. The reference molten horned daemon is an artistic target, not a guarantee of reference fidelity.
+
+Refined into 23 monster stories and 11 noise stories (34 total), consolidating earlier provisional 59 monster estimates where one coherent owner can implement/review related changes. Ordered dependencies: M01-M08; N01-N06 (before final surface anchors); M09-M14; N07-N08 with M13-M15; M15-M20 and N09; M21 with N10; M22 and N11; M23 final gate. Independent contracts may be staged earlier; no tests run until implementation batch staged. All acceptance checkboxes open.
+
+- [ ] #196 M01 Inspect and design humanoid monster extension
+- [ ] #197 M02 Define fantasy anatomy and versioned species configuration
+- [ ] #198 M03 Extend humanoid torso and spine proportions
+- [ ] #199 M04 Extend neck skull and facial morphology
+- [ ] #200 M05 Extend arm hand and lower-body fantasy proportions
+- [ ] #201 M06 Interchangeable hands and digit topology
+- [ ] #202 M07 Interchangeable plantigrade digitigrade and hoofed anatomy
+- [ ] #203 M08 Shared morphed anatomical attachment contract
+- [ ] #204 M09 Generate reusable horns
+- [ ] #205 M10 Generate articulated tails
+- [ ] #206 M11 Generate claws fangs and tusks
+- [ ] #207 M12 Generate seeded surface spikes and plates
+- [ ] #208 M13 Integrate extended humanoid geometry into shared skin and pose
+- [ ] #209 M14 Define regional procedural surface materials
+- [ ] #210 M15 Implement native procedural surface shaders
+- [ ] #211 M16 Add Anatomy tab and expanded morphology controls
+- [ ] #212 M17 Add Attachments tab
+- [ ] #213 M18 Add Surface tab and integrate material controls
+- [ ] #214 M19 Add deterministic humanoid monster presets
+- [ ] #215 M20 Integrate animation and deformation demonstrations
+- [ ] #216 M21 Extend existing crowd performance benchmark
+- [ ] #217 M22 Author integrated monster regression and native UI validation
+- [ ] #218 M23 Execute final validation and record acceptance
+- [ ] #219 N01 Shared deterministic noise generation service
+- [ ] #220 N02 Regional surface noise configuration
+- [ ] #221 N03 Compose multiple noise layers
+- [ ] #222 N04 Bake noise into generated rest vertices
+- [ ] #223 N05 Preserve surface seams and normals
+- [ ] #224 N06 Protect joints and constrain displacement
+- [ ] #225 N07 Share seeded field between displacement and material
+- [ ] #226 N08 Anchor hair and attachments to displaced surfaces
+- [ ] #227 N09 Expose regional noise layers in Surface tab
+- [ ] #228 N10 Cache generated rest meshes and track performance
+- [ ] #229 N11 Author noise determinism geometry and pose regressions
+
+### M01 inspection baseline
+PR #112 head b26bafec49c423f38c0a491191dc5aac8ac0fe05. Native run 47051433354 (body-generation-renderer, skeleton-runtime) and managed run 47051433373 all successful. Previous arachnid implementation validated automatically; visual/hardware acceptance remains pending. Root AGENTS.md read in full; no scoped Core/BodyGeneration AGENTS files found. Existing indexed CreatureGeometry, IndexedBodySkeleton, BodySkinWeight, NativeCreatureBinding, CreatureInspectionMeshes and shared BodyHairSurface are the canonical reuse points. No new daemon body plan. Existing CreatureTopology.Humanoid is fixed and typed UpperBodyGeometry assumes enum sections; preserve those public contracts for existing human preview, adapt extended anatomy through indexed assembly rather than renumber legacy bones. Head is separately fitted by ProceduralHeadAttachment (local normalized head geometry, scale, rest center, exact neck ring; imported GLBs use separate path); add a shared rest-space head section/adapter before surface displacement and horn/face anchors, rather than treating head local coordinates as metres. Human torso morph offsets and arms/hands/feet/leg dimensions use bounded [0,1] controls; default profile unchanged, extend via opt-in generation parameters and actual socket-aware geometry, not naive per-section scaling which tears seams. Hand/foot generators currently assume fixed perimeter/digit counts; alternative topology needs explicit stable structural configuration and reference rebuild. Separate stance (plantigrade/digitigrade) from terminal foot module (hoof/paw/toes). Human fingers/toes currently rigid relative to hand/foot bone, no independent finger joints; attachment weights should reflect this. Existing ArticulatedAppendageGenerator and CreatureAssembly reused for tails/curved features where appropriate. Hair uses stable reference triangle indices and pose matrices: keep sampling identity; evaluate roots on displaced positions. Surface displacement operates on CreatureGeometry in common metre coordinates; all seam-connected vertices must receive one shared displacement and recomputed normals, preserve skin weights/indices/UVs; apply joint protection and bounds, no promise of global self-intersection elimination. Material coordinate must be explicit pre-displacement rest position or baked attributes, not world coordinates; avoid frame-time geometric noise. Code search on default branch found no FastNoiseLite/Perlin/Simplex/Voronoi/NoiseGenerator implementation; N01 must verify suitable engine-independent dependency/license or justify local implementation, no Godot types in Core. Existing seed mixing in HeadParameters.FromSeed is deterministic integer hashing; define stable independent versioned subsystem seed derivation for new configuration, preserve existing seed behavior. Cache keyed on complete canonical configuration and algorithm version; bounded ownership and separate native resource lifecycle. No gameplay/domain species/DAL/save changes. All remaining implementation and validation risks recorded on individual stories.
