@@ -89,7 +89,7 @@ public static class CreatureSurfaceMaterials
             var field=baked.Fields.GetValueOrDefault(section.Index)??new BakedSurfaceSection(
                 section.Mesh.Vertices,Array.AsReadOnly(new float[section.Mesh.Vertices.Count]));
             var style=settings.Materials.For(section.Name);
-            var hasCellular=settings.Noise.Active&&settings.Noise.Layers.Any(l=>l.Enabled&&l.AmplitudeMetres>0&&
+            var hasCellular=baked.Fields.ContainsKey(section.Index)&&settings.Noise.Active&&settings.Noise.Layers.Any(l=>l.Enabled&&l.AmplitudeMetres>0&&
                 l.Matches(section.Name)&&l.Field.Algorithm==SurfaceNoiseAlgorithm.Cellular);
             if(style.Kind==CreatureSurfaceMaterial.MoltenRock&&!hasCellular)
             {
