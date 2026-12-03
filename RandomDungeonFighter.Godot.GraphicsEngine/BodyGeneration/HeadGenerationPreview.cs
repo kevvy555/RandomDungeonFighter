@@ -26,6 +26,14 @@ public sealed class HeadGenerationPreview
     private readonly UpperBodyNativeRig _body;
     private readonly BodyHairPreviewLayer _bodyHair;
     public ArachnidPreview Arachnid {get;}
+    public HumanoidMonsterPreview Monster {get;}
+    private HumanoidMonsterParameters _monsterSettings=HumanoidMonsterParameters.Human;
+    private UpperBodyParameters _lastBody=UpperBodyParameters.Neutral with {Lower=LowerBodyParameters.Neutral};
+    private BodyHairSettings _lastBodyHair=BodyHairSettings.Preset(false);
+    private HairDetail _bodyHairDetail=HairDetail.Inspection;
+    private bool _bodyHairMoving,_monsterVisible,_showEyes=true;
+    private float _tailPose,_toePose;
+    public bool MonsterActive=>!_arachnid&&_monsterVisible;
     private bool _arachnid;
     private (Vector3 Target,float Yaw,float Pitch,float Distance) _humanoidCamera;
     private (Vector3 Target,float Yaw,float Pitch,float Distance)? _arachnidCamera;
@@ -42,10 +50,12 @@ public sealed class HeadGenerationPreview
         var world=new Node3D();viewport.AddChild(world);world.AddChild(_camera);world.AddChild(_head);
         _body=new UpperBodyNativeRig(_skin);world.AddChild(_body.Root);_body.Root.Hide();
         _bodyHair=new BodyHairPreviewLayer(_body.Root);
-        Arachnid=new ArachnidPreview(_skin);world.AddChild(Arachnid.Root);Arachnid.Root.Hide();
+        var materials=new CreatureSurfaceMaterialAdapter();
+        Arachnid=new ArachnidPreview(_skin,materials:materials);world.AddChild(Arachnid.Root);Arachnid.Root.Hide();
+        Monster=new HumanoidMonsterPreview(_skin,materials:materials);world.AddChild(Monster.Root);Monster.Root.Hide();
         _head.AddChild(_surface);_surface.MaterialOverride=_skin;
         _hair=new HairPreviewLayer(_head);
-        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree()){if(_arachnid)Arachnid.Hair.Tick();else{_hair.Tick();_bodyHair.Tick();}}};
+        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree()){if(_arachnid)Arachnid.Hair.Tick();else if(_monsterVisible)Monster.Hair.Tick();else{_hair.Tick();_bodyHair.Tick();}}};
         _head.AddChild(_wire);_wire.MaterialOverride=new StandardMaterial3D{
             AlbedoColor=new Color(.12f,.24f,.32f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             NoDepthTest=false};
@@ -90,7 +100,8 @@ public sealed class HeadGenerationPreview
         {
             _model=new HeadMorphModel(_model.Source,landmarks,_model.Imported);_native=null;
         }
-        _useNative=native;_lastParameters=p;_showWire=wire;
+        _useNative=native;_lastParameters=p;_showWire=wire;_showEyes=showEyes;
+        if(_monsterVisible){Monster.Inspect(_showSkeleton,wire);return RefreshMonster();}
         RefreshHeadSurface();
         PlaceHead();
         for(var i=0;i<2;i++)
@@ -126,6 +137,8 @@ public sealed class HeadGenerationPreview
 
     public string ConfigureBody(UpperBodyParameters parameters)
     {
+        _lastBody=parameters;
+        if(_monsterVisible&&!_arachnid)return RefreshMonster();
         var timer=System.Diagnostics.Stopwatch.StartNew();
         var geometry=_bodyModel.Generate(parameters);
         if(_body.Geometry is null||_body.Geometry.Sections.Count!=geometry.Sections.Count)
@@ -143,11 +156,15 @@ public sealed class HeadGenerationPreview
 
     public void ConfigurePose(UpperBodyPose pose)
     {
-        _body.SetPose(pose);_pose=pose;_bodyHair.Refresh(_body.CurrentGeometry,pose);PlaceHead();
+        _pose=pose;
+        if(_monsterVisible&&!_arachnid){Monster.Pose(pose,_tailPose,_toePose);return;}
+        _body.SetPose(pose);_bodyHair.Refresh(_body.CurrentGeometry,pose);PlaceHead();
     }
 
     public string ConfigureBodyHair(BodyHairSettings settings,HairDetail detail,bool moving)
     {
+        _lastBodyHair=settings;_bodyHairDetail=detail;_bodyHairMoving=moving;
+        if(_monsterVisible&&!_arachnid)return Monster.ConfigureHair(settings,detail,moving);
         _bodyHair.Configure(settings,detail,moving);
         return _bodyHair.Refresh(_body.CurrentGeometry,_pose);
     }
@@ -155,7 +172,7 @@ public sealed class HeadGenerationPreview
     public void ShowSkeleton(bool visible)
     {
         _showSkeleton=visible;
-        if(_arachnid)Arachnid.Inspect(visible,_showWire);else _body.Inspect(visible,_showWire);
+        if(_arachnid)Arachnid.Inspect(visible,_showWire);else if(_monsterVisible)Monster.Inspect(visible,_showWire);else _body.Inspect(visible,_showWire);
     }
 
     public void SelectArachnid(bool active)
@@ -164,13 +181,14 @@ public sealed class HeadGenerationPreview
         if(active)
         {
             _humanoidCamera=(_cameraTarget,_yaw,_pitch,_distance);
-            _head.Hide();_body.Root.Hide();Arachnid.Root.Show();
+            _head.Hide();_body.Root.Hide();Monster.Root.Hide();Arachnid.Root.Show();
             (_cameraTarget,_yaw,_pitch,_distance)=_arachnidCamera??(new Vector3(0,.45f,0),.48f,.32f,4.4f);
         }
         else
         {
             _arachnidCamera=(_cameraTarget,_yaw,_pitch,_distance);
-            Arachnid.Root.Hide();_head.Show();_body.Root.Visible=_showBody;
+            Arachnid.Root.Hide();Monster.Root.Visible=_monsterVisible;_head.Visible=!_monsterVisible;
+            _body.Root.Visible=!_monsterVisible&&_showBody;
             (_cameraTarget,_yaw,_pitch,_distance)=_humanoidCamera;
         }
         _arachnid=active;UpdateCamera();
@@ -197,10 +215,79 @@ public sealed class HeadGenerationPreview
     {
         if(_showBody==visible)return;
         if(_arachnid){_showBody=visible;return;}
+        if(_monsterVisible){_showBody=visible;FrameMonster(true);UpdateCamera();return;}
         _showBody=visible;_body.Root.Visible=visible;
         if(visible)FrameBody(true);
         else{_cameraTarget=Vector3.Zero;_distance=4.4f;}
         RefreshHeadSurface();RefreshHeadHair();PlaceHead();UpdateCamera();
+    }
+
+    public string ConfigureMonster(HumanoidMonsterParameters options)
+    {
+        ArgumentNullException.ThrowIfNull(options);options.Validate();
+        var previous=_monsterSettings;_monsterSettings=options;
+        try{return ApplyMonsterOptions();}
+        catch{_monsterSettings=previous;throw;}
+    }
+
+    public string ConfigureSurface(CreatureVisualSettings surface)
+    {
+        if(_arachnid)return Arachnid.ConfigureSurface(surface);
+        return ConfigureMonster(_monsterSettings with {Surface=surface});
+    }
+
+    public void ConfigureMonsterPose(float tail,float toe)
+    {
+        _tailPose=tail;_toePose=toe;
+        if(MonsterActive)Monster.Pose(_pose,tail,toe);
+    }
+
+    private string ApplyMonsterOptions()
+    {
+        if(_arachnid)return "Humanoid options retained.";
+        var active=_monsterSettings.Anatomy.Profile==HumanoidMorphologyProfile.Fantasy||
+            _monsterSettings.Attachments!=HumanoidAttachments.None||!_monsterSettings.Surface.IsDefault;
+        if(active)
+        {
+            var first=!_monsterVisible;
+            var result=RefreshMonster();
+            _monsterVisible=true;Monster.Root.Show();_body.Root.Hide();_head.Hide();
+            if(first){FrameMonster(true);UpdateCamera();}
+            return result;
+        }
+        var wasActive=_monsterVisible;
+        _monsterVisible=false;Monster.Root.Hide();_head.Show();_body.Root.Visible=_showBody;
+        if(wasActive)
+        {
+            ConfigureBody(_lastBody);ConfigurePose(_pose);
+            ConfigureBodyHair(_lastBodyHair,_bodyHairDetail,_bodyHairMoving);
+            if(_showBody)FrameBody(true);else{_cameraTarget=Vector3.Zero;_distance=4.4f;}
+            UpdateCamera();
+        }
+        return "Standard humanoid preview.";
+    }
+
+    private string RefreshMonster()
+    {
+        var options=_monsterSettings with {Body=_lastBody,Head=_lastParameters};
+        var result=Monster.Configure(options,_model,_showEyes);
+        Monster.Pose(_pose,_tailPose,_toePose);
+        Monster.ConfigureHair(_lastBodyHair,_bodyHairDetail,_bodyHairMoving);
+        Monster.Inspect(_showSkeleton,_showWire);
+        if(_monsterVisible){FrameMonster(false);UpdateCamera();}
+        return result;
+    }
+
+    private void FrameMonster(bool resetDistance)
+    {
+        if(Monster.Geometry is null)return;
+        var sections=Monster.Geometry.Geometry.Sections;
+        var points=(_showBody?sections.SelectMany(s=>s.Mesh.Vertices):
+            sections.Where(s=>s.Name is "Head" or "Horns").SelectMany(s=>s.Mesh.Vertices)).ToArray();
+        if(points.Length==0)return;
+        var min=points.Aggregate(N.Min);var max=points.Aggregate(N.Max);var centre=(min+max)*.5f;
+        _cameraTarget=new Vector3(centre.X,centre.Y,centre.Z);
+        if(resetDistance)_distance=Math.Clamp(N.Distance(min,max)*.70f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f)),.45f,10);
     }
 
     private void FrameBody(bool resetDistance)
