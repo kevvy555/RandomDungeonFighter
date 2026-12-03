@@ -12,7 +12,7 @@ public sealed record SurfaceNoiseLayer(string Region,SurfaceNoiseFieldSettings F
             throw new ArgumentOutOfRangeException(nameof(AmplitudeMetres));
     }
 
-    public bool Matches(string section)=>Region=="*"||string.Equals(Region,section,StringComparison.Ordinal);
+    public bool Matches(string section)=>CreatureSurfaceRegions.Matches(Region,section);
 }
 
 public sealed class SurfaceNoiseSettings
