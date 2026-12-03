@@ -30,9 +30,10 @@ public static class HandMeshGenerator
     private static readonly Lazy<int[]> LeftOrder=new(()=>ReferenceOrder(1));
     private static readonly Lazy<int[]> RightOrder=new(()=>ReferenceOrder(-1));
 
-    public static HandMesh Create(ArmMesh arm,HandMorphParameters p)
+    public static HandMesh Create(ArmMesh arm,HandMorphParameters p,int digits=5)
     {
         ArgumentNullException.ThrowIfNull(arm);p.Validate();
+        if(digits is <3 or >5)throw new ArgumentOutOfRangeException(nameof(digits));
         var wrist=BodyBoundaryLoft.Boundary(arm.Forearm.Mesh,arm.Forearm.End);
         if(wrist.Length!=Perimeter.Length)throw new ArgumentException("Unexpected wrist topology.");
         var axis=arm.Axis;
@@ -78,7 +79,7 @@ public static class HandMeshGenerator
             for(var j=0;j<6;j++)indices.Add(palm.Indices[start+j]);
         }
 
-        var digits=new List<HandDigit>(5);
+        var generatedDigits=new List<HandDigit>(digits);
         var endPoints=new Dictionary<(int,int),int>();
         for(var i=0;i<Perimeter.Length;i++)endPoints.Add(Perimeter[i],At(Rows,i));
         int EndPoint(int x,int z)
@@ -88,11 +89,12 @@ public static class HandMeshGenerator
         }
 
         var lengths=new[]{.056f,.072f,.078f,.068f};
-        for(var digit=0;digit<4;digit++)
+        for(var digit=0;digit<digits-1;digit++)
         {
-            var loop=Rectangle(digit*3,(digit+1)*3).Select(v=>EndPoint(v.X,v.Z)).ToArray();
-            var size=lengths[digit]*Scale(p.FingerLength,.25f);
-            var radius=Math.Min(width*.86f/4*.43f,.009f*Scale(p.FingerThickness,.25f));
+            var lo=digit*WidthSteps/(digits-1);var hi=(digit+1)*WidthSteps/(digits-1);
+            var loop=Rectangle(lo,hi).Select(v=>EndPoint(v.X,v.Z)).ToArray();
+            var size=lengths[digit*3/Math.Max(1,digits-2)]*Scale(p.FingerLength,.25f);
+            var radius=Math.Min(width*.86f/(digits-1)*.43f,.009f*Scale(p.FingerThickness,.25f)*4/(digits-1));
             AppendDigit(loop,axis,size,radius,false);
         }
         var thumb=new List<int>();
@@ -112,7 +114,7 @@ public static class HandMeshGenerator
         }
         return new HandMesh(new MorphMesh(compact,indices.Select(i=>remap[i])),
             Array.AsReadOnly(Enumerable.Range(0,wrist.Length).Select(i=>remap[i]).ToArray()),
-            digits.AsReadOnly());
+            generatedDigits.AsReadOnly());
 
         void AppendDigit(int[] loop,Vector3 direction,float size,float radius,bool isThumb)
         {
@@ -136,7 +138,7 @@ public static class HandMeshGenerator
             vertices.AddRange(mesh.Vertices.Skip(loop.Length));
             foreach(var i in mesh.Indices)
                 indices.Add(i<loop.Length?loop[i]:first+i-loop.Length);
-            digits.Add(new HandDigit(isThumb,origin,origin+direction*size));
+            generatedDigits.Add(new HandDigit(isThumb,origin,origin+direction*size));
         }
     }
 
