@@ -31,6 +31,7 @@ public sealed class BodyHairPreviewLayer
     public int TriangleCount=>_roots.Length*HairSettings.Budget(_detail).Segments*2;
 
     public void SetReference(UpperBodyGeometry reference)=>SetReference(new BodyHairSurface(reference));
+    public void SetReference(ArachnidGeometry reference)=>SetReference(new BodyHairSurface(reference));
 
     public void SetReference(BodyHairSurface surface)
     {
@@ -48,6 +49,13 @@ public sealed class BodyHairPreviewLayer
     {
         _cards=geometry is null||_surface is null||_roots.Length==0?[]:
             _surface.Cards(geometry,pose,_roots,_settings,_detail);
+        Upload();
+        return $"Body hair: {RootCount} cards | {TriangleCount:N0} triangles";
+    }
+
+    public string Refresh(ArachnidGeometry geometry,IReadOnlyDictionary<int,System.Numerics.Quaternion> rotations)
+    {
+        _cards=_surface is null||_roots.Length==0?[]:_surface.Cards(geometry,rotations,_roots,_settings,_detail);
         Upload();
         return $"Body hair: {RootCount} cards | {TriangleCount:N0} triangles";
     }
