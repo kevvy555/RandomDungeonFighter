@@ -15,7 +15,10 @@ public readonly record struct HandMorphParameters(float PalmLength,float PalmWid
 }
 
 public sealed record HandDigit(bool IsThumb,Vector3 Base,Vector3 Tip);
-public sealed record HandMesh(MorphMesh Mesh,IReadOnlyList<int> Wrist,IReadOnlyList<HandDigit> Digits);
+public sealed record HandMesh(MorphMesh Mesh,IReadOnlyList<int> Wrist,IReadOnlyList<HandDigit> Digits)
+{
+    public IReadOnlyList<int> DigitTips {get;init;}=[];
+}
 
 /// <summary>One connected hand surface, with four tapered fingers and one
 /// opposed thumb. All digits are part of the rigid hand; no finger joints,
@@ -80,6 +83,7 @@ public static class HandMeshGenerator
         }
 
         var generatedDigits=new List<HandDigit>(digits);
+        var tips=new List<int>(digits);
         var endPoints=new Dictionary<(int,int),int>();
         for(var i=0;i<Perimeter.Length;i++)endPoints.Add(Perimeter[i],At(Rows,i));
         int EndPoint(int x,int z)
@@ -114,7 +118,7 @@ public static class HandMeshGenerator
         }
         return new HandMesh(new MorphMesh(compact,indices.Select(i=>remap[i])),
             Array.AsReadOnly(Enumerable.Range(0,wrist.Length).Select(i=>remap[i]).ToArray()),
-            generatedDigits.AsReadOnly());
+            generatedDigits.AsReadOnly()) {DigitTips=Array.AsReadOnly(tips.Select(i=>remap[i]).ToArray())};
 
         void AppendDigit(int[] loop,Vector3 direction,float size,float radius,bool isThumb)
         {
@@ -138,6 +142,7 @@ public static class HandMeshGenerator
             vertices.AddRange(mesh.Vertices.Skip(loop.Length));
             foreach(var i in mesh.Indices)
                 indices.Add(i<loop.Length?loop[i]:first+i-loop.Length);
+            tips.Add(vertices.Count-1);
             generatedDigits.Add(new HandDigit(isThumb,origin,origin+direction*size));
         }
     }
