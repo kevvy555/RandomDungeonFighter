@@ -26,7 +26,7 @@ public sealed class BodyGenerationScreen
     private bool _editing;
 
     public BodyGenerationScreen(Control preview,Func<HeadParameters,HeadLandmarks,bool,bool,bool,string> update,
-        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back,Control? hairControls=null,UpperBodyGenerationControls? upper=null,ArachnidGenerationControls? arachnid=null,Action<bool>? selectArachnid=null,MonsterGenerationControls? monster=null,SurfaceGenerationControls? surface=null)
+        Func<string,int,string> load,Func<string> resetSource,Func<int,string> benchmark,Action back,Control? hairControls=null,UpperBodyGenerationControls? upper=null,ArachnidGenerationControls? arachnid=null,Action<bool>? selectArachnid=null,MonsterGenerationControls? monster=null,SurfaceGenerationControls? surface=null,SerpentineGenerationControls? serpentine=null,Action<int>? selectPlan=null)
     {
         _update=update;_load=load;_resetSource=resetSource;_benchmark=benchmark;
         Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -60,7 +60,8 @@ public sealed class BodyGenerationScreen
         if(upper is not null)pose!.AddChild(upper.Pose);
         var diagnostics=AddTab(tabs,"Diagnostics");
         if(upper is not null)diagnostics.AddChild(upper.Diagnostics);
-        var spiderActive=false;
+        var spiderActive=false;var snakeActive=false;
+        var snakeTabs=new List<int>();
         var monsterTabs=new List<int>();
         var headBenchmark=GameControls.ActionButton("Benchmark 200 heads",RunBenchmark);
         if(arachnid is not null)
@@ -69,20 +70,20 @@ public sealed class BodyGenerationScreen
             general.AddChild(arachnid.General);pose?.AddChild(arachnid.PoseRoot);
             var selector=new OptionButton{Name="BodyPlanSelector"};
             selector.AddItem("Humanoid",0);selector.AddItem("Arachnid",1);
+            if(serpentine is not null)selector.AddItem("Serpentine",2);
             general.AddChild(selector);general.MoveChild(selector,0);
             var spiderTab=tabs.GetTabCount()-1;
-            void Select(bool spider)
+            void Select(int plan)
             {
-                spiderActive=spider;tabs.CurrentTab=0;
-                for(var i=1;i<8;i++)tabs.SetTabHidden(i,spider);
-                tabs.SetTabHidden(spiderTab,!spider);
-                foreach(var i in monsterTabs)tabs.SetTabHidden(i,spider);
-                monster?.Activate(!spider);
-                if(upper is not null){upper.General.Visible=!spider;upper.Pose.Visible=!spider;}
-                headBenchmark.Visible=!spider;_benchmarkText.Visible=!spider;
-                selectArachnid?.Invoke(spider);arachnid.Activate(spider);Refresh();
+                spiderActive=plan==1;snakeActive=plan==2;var human=plan==0;
+                SetPlanTabs(tabs,plan,spiderTab,monsterTabs,snakeTabs);
+                monster?.Activate(human);
+                if(upper is not null){upper.General.Visible=human;upper.Pose.Visible=human;}
+                headBenchmark.Visible=human;_benchmarkText.Visible=human;
+                if(selectPlan is not null)selectPlan(plan);else selectArachnid?.Invoke(spiderActive);
+                arachnid.Activate(spiderActive);serpentine?.Activate(snakeActive);Refresh();
             }
-            selector.ItemSelected+=i=>Select(i==1);
+            selector.ItemSelected+=i=>Select((int)i);
             arachnid.Activate(false);tabs.SetTabHidden(spiderTab,true);
         }
         if(monster is not null)
@@ -94,6 +95,15 @@ public sealed class BodyGenerationScreen
             monster.PresetApplied+=p=>{upper?.SetMorphology(p.Body);SetMorph(p.Head);};
         }
         if(surface is not null)AddTab(tabs,"Surface").AddChild(surface.Root);
+        if(serpentine is not null)
+        {
+            general.AddChild(serpentine.General);
+            foreach(var (name,panel) in serpentine.Tabs)
+            {
+                var index=tabs.GetTabCount();snakeTabs.Add(index);AddTab(tabs,name).AddChild(panel);tabs.SetTabHidden(index,true);
+            }
+            serpentine.Activate(false);
+        }
         general.AddChild(GameControls.Text("Drag left mouse to orbit | Wheel to zoom",14,GameTheme.Muted));
         controls.AddChild(_source);
         controls.AddChild(GameControls.Text("Morphology",19,GameTheme.Gold));
@@ -108,7 +118,7 @@ public sealed class BodyGenerationScreen
         foreach(var box in new[]{_native,_wire,_eyes})box.Toggled+=_=>Refresh();
         general.AddChild(GameControls.Text("Seed",16));general.AddChild(_seed);
         general.AddChild(GameControls.ActionButton("Generate from seed",()=>{
-            var seed=(int)_seed.Value;if(spiderActive)arachnid?.GenerateFromSeed(seed);else if(monster is not null)monster.GenerateFromSeed(seed);else{SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}}));
+            var seed=(int)_seed.Value;if(snakeActive)serpentine?.GenerateFromSeed(seed);else if(spiderActive)arachnid?.GenerateFromSeed(seed);else if(monster is not null)monster.GenerateFromSeed(seed);else{SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}}));
         general.AddChild(GameControls.ActionButton("Randomise",()=>{
             _seed.Value=Random.Shared.Next();var seed=(int)_seed.Value;
             if(spiderActive)arachnid?.GenerateFromSeed(seed);else if(monster is not null)monster.GenerateFromSeed(seed);else{SetMorph(HeadParameters.FromSeed(seed));upper?.GenerateFromSeed(seed);}}));
@@ -143,6 +153,19 @@ public sealed class BodyGenerationScreen
             label.AutowrapMode=TextServer.AutowrapMode.WordSmart;
         tabs.CurrentTab=upper is null?1:0;
         Refresh();
+    }
+
+    private static void SetPlanTabs(TabContainer tabs,int plan,int spiderTab,IReadOnlyList<int> monsterTabs,IReadOnlyList<int> snakeTabs)
+    {
+        tabs.CurrentTab=0;
+        for(var i=1;i<tabs.GetTabCount();i++)
+        {
+            var name=tabs.GetTabTitle(i);
+            var hidden=snakeTabs.Contains(i)?plan!=2:i==spiderTab?plan!=1:
+                monsterTabs.Contains(i)||name is "Head" or "Torso" or "Arms" or "Hands" or "Pelvis" or "Legs" or "Feet"?plan!=0:
+                name is "Hair" or "Pose" or "Surface"?plan==2:false;
+            tabs.SetTabHidden(i,hidden);
+        }
     }
 
     private static VBoxContainer AddTab(TabContainer tabs,string name)

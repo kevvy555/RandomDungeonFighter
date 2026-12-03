@@ -9,7 +9,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.BodyGeneration;
 
 /// <summary>Actual full-body crowd rendering harness. Identical seeded actors,
 /// fixed camera, static/posed and hair off/on; no campaign objects or saves.</summary>
-public enum CreatureCrowdKind { Humanoid,Arachnid,Mixed,ExtremeHumanoid,DaemonAttachments,DaemonMaterial,DaemonWithoutNoise,DaemonFull,MixedMonsters }
+public enum CreatureCrowdKind { Humanoid,Arachnid,Mixed,ExtremeHumanoid,DaemonAttachments,DaemonMaterial,DaemonWithoutNoise,DaemonFull,MixedMonsters,Serpentine }
 
 public sealed class UpperBodyCrowdPreview
 {
@@ -24,6 +24,7 @@ public sealed class UpperBodyCrowdPreview
     private readonly List<Actor> _actors=new();
     private readonly List<ArachnidPreview> _spiders=new();
     private readonly List<HumanoidMonsterPreview> _monsters=new();
+    private readonly List<SerpentinePreview> _snakes=new();
     private readonly CreatureSurfaceMaterialAdapter _materials=new();
     private bool _running;
 
@@ -43,7 +44,7 @@ public sealed class UpperBodyCrowdPreview
     {
         if(_running)throw new InvalidOperationException("Finish the current benchmark first.");
         foreach(var child in _crowd.GetChildren()){_crowd.RemoveChild(child);child.QueueFree();}
-        _actors.Clear();_spiders.Clear();_monsters.Clear();
+        _actors.Clear();_spiders.Clear();_monsters.Clear();_snakes.Clear();
     }
 
     public string Prepare(int count,int seed,HairDetail detail,bool fullBody=true,CreatureCrowdKind kind=CreatureCrowdKind.Humanoid)
@@ -51,6 +52,7 @@ public sealed class UpperBodyCrowdPreview
         if(count is not(1 or 10 or 25 or 50 or 100 or 200))throw new ArgumentOutOfRangeException(nameof(count));
         if(!Enum.IsDefined(kind))throw new ArgumentOutOfRangeException(nameof(kind));
         Clear();
+        if(kind==CreatureCrowdKind.Serpentine)return PrepareSerpentine(count,seed,detail);
         var timer=Stopwatch.StartNew();
         var allocated=GC.GetTotalAllocatedBytes(false);
         var model=new UpperBodyModel();
@@ -135,6 +137,42 @@ public sealed class UpperBodyCrowdPreview
             $"Preparation + upload: {timer.Elapsed.TotalMilliseconds:F1} ms | {(GC.GetTotalAllocatedBytes(false)-allocated)/1048576.0:F2} MiB managed allocations | {GC.GetTotalMemory(false)/1048576.0:F2} MiB total managed heap | monster cache {monsterModel.CacheMetrics.Hits}/{monsterModel.CacheMetrics.Misses} hits/misses. Full-fur test settings.";
     }
 
+    private string PrepareSerpentine(int count,int seed,HairDetail detail)
+    {
+        var timer=Stopwatch.StartNew();var allocated=GC.GetTotalAllocatedBytes(false);
+        var resources=new SerpentinePreviewResources();
+        var resolution=detail switch
+        {
+            HairDetail.Inspection=>SerpentineDetail.Ultra,HairDetail.Combat=>SerpentineDetail.High,
+            HairDetail.Medium=>SerpentineDetail.Medium,_=>SerpentineDetail.Low
+        };
+        var p=SerpentinePresets.FromSeed(SerpentinePreset.Constrictor,seed) with {Detail=resolution,SpineBones=32};
+        var columns=(int)Math.Ceiling(Math.Sqrt(count*1.5));var rows=(int)Math.Ceiling(count/(double)columns);
+        var spacing=p.Length*1.3f;long triangles=0,vertices=0,bones=0;
+        try
+        {
+            for(var i=0;i<count;i++)
+            {
+                var snake=new SerpentinePreview(_skin,resources);_crowd.AddChild(snake.Root);
+                snake.Configure(p);
+                snake.Root.RotationDegrees=new Vector3(0,90,0);
+                snake.Root.Position=new Vector3((i%columns-(columns-1)*.5f)*spacing-p.Length*.5f,
+                    ((rows-1)*.5f-i/columns)*spacing*.55f,0);
+                snake.Root.RotationDegrees=new Vector3(25,90,0);
+                foreach(var mesh in snake.Binding!.Instances.Values)mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+                _snakes.Add(snake);
+                var g=snake.Geometry!.Geometry;triangles+=g.TriangleCount;
+                vertices+=g.Sections.Sum(s=>s.Mesh.Vertices.Count);bones+=g.Skeleton.Bones.Count;
+            }
+        }
+        catch{Clear();throw;}
+        var aspect=Math.Clamp(_viewport.Size.X/(float)Math.Max(1,_viewport.Size.Y),.5f,1.25f);
+        var extent=Math.Max(rows*spacing*.55f,columns*spacing/aspect);
+        _camera.Position=new Vector3(0,0,Math.Max(3,extent*.55f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f))+2));
+        return $"{count} serpentine creatures | {vertices:N0} submitted vertices | {triangles:N0} triangles | {bones:N0} bones\n"+
+            $"Preparation/upload {timer.Elapsed.TotalMilliseconds:F1} ms | {(GC.GetTotalAllocatedBytes(false)-allocated)/1048576.0:F2} MiB allocated | shared rest cache {resources.Metrics.Hits}/{resources.Metrics.Misses} hits/misses";
+    }
+
     private static HumanoidMonsterParameters MonsterParameters(CreatureCrowdKind kind,int seed)
     {
         var p=HumanoidMonsterPresets.FromSeed("lava-daemon",new CreatureGenerationIdentity(seed));
@@ -170,6 +208,7 @@ public sealed class UpperBodyCrowdPreview
         }
         foreach(var spider in _spiders)spider.Pose(motionTime.HasValue?ArachnidMotion.Walking:ArachnidMotion.Standing,
             motionTime??0,updateHair:hair);
+        foreach(var snake in _snakes)snake.Pose(motionTime.HasValue?SerpentineMotion.Slither:SerpentineMotion.Idle,motionTime??0);
         foreach(var monster in _monsters)monster.Pose(pose,motionTime.HasValue?MathF.Sin(motionTime.Value*4)*20:0,
             motionTime.HasValue?MathF.Sin(motionTime.Value*5)*12:0,hair);
     }
@@ -192,11 +231,18 @@ public sealed class UpperBodyCrowdPreview
     public async Task<string> Compare()
     {
         if(_running)throw new InvalidOperationException("Benchmark already running.");
-        if(_actors.Count+_spiders.Count+_monsters.Count==0)throw new InvalidOperationException("Prepare body crowd first.");
+        if(_actors.Count+_spiders.Count+_monsters.Count+_snakes.Count==0)throw new InvalidOperationException("Prepare body crowd first.");
         CheckVisible();_running=true;
         RenderingServer.ViewportSetMeasureRenderTime(_viewport.GetViewportRid(),true);
         try
         {
+            if(_snakes.Count>0)
+            {
+                var still=await Measure(false,false);var moving=await Measure(false,true);
+                if(still.Calls<=0||still.Primitives<=0||moving.Calls<=0||moving.Primitives<=0)
+                    throw new InvalidOperationException("Expected visible serpentine geometry was not rendered.");
+                return still.Report("Static serpentine")+"\n"+moving.Report("Animated serpentine")+"\nShared immutable rest meshes; independent skeletal pose submission.";
+            }
             var staticBare=await Measure(false,false);
             var staticFur=await Measure(true,false);
             var posedBare=await Measure(false,true);

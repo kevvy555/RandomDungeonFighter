@@ -26,7 +26,7 @@ public sealed class UpperBodyCrowdControls
             try{_status.Text=prepare(_count.GetSelectedId(),(int)_seed.Value,(HairDetail)_detail.GetSelectedId());}
             catch(Exception ex){_status.Text=ex.Message;GD.PushWarning(ex.ToString());}
         }));
-        Root.AddChild(GameControls.ActionButton("Compare static / posed / flowing fur",async ()=>
+        Root.AddChild(GameControls.ActionButton("Compare crowd performance",async ()=>
         {
             if(_busy)return;_busy=true;
             try

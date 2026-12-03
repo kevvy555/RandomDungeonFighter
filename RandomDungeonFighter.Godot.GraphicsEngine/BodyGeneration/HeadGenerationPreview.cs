@@ -27,14 +27,16 @@ public sealed class HeadGenerationPreview
     private readonly BodyHairPreviewLayer _bodyHair;
     public ArachnidPreview Arachnid {get;}
     public HumanoidMonsterPreview Monster {get;}
+    public SerpentinePreview Serpentine {get;}
     private HumanoidMonsterParameters _monsterSettings=HumanoidMonsterParameters.Human;
     private UpperBodyParameters _lastBody=UpperBodyParameters.Neutral with {Lower=LowerBodyParameters.Neutral};
     private BodyHairSettings _lastBodyHair=BodyHairSettings.Preset(false);
     private HairDetail _bodyHairDetail=HairDetail.Inspection;
     private bool _bodyHairMoving,_monsterVisible,_showEyes=true;
     private float _tailPose,_toePose;
-    public bool MonsterActive=>!_arachnid&&_monsterVisible;
-    private bool _arachnid;
+    public bool MonsterActive=>!_arachnid&&!_serpentine&&_monsterVisible;
+    private bool _arachnid,_serpentine;
+    private (Vector3 Target,float Yaw,float Pitch,float Distance)? _serpentineCamera;
     private (Vector3 Target,float Yaw,float Pitch,float Distance) _humanoidCamera;
     private (Vector3 Target,float Yaw,float Pitch,float Distance)? _arachnidCamera;
     private UpperBodyPose _pose=UpperBodyPose.Neutral;
@@ -52,10 +54,11 @@ public sealed class HeadGenerationPreview
         _bodyHair=new BodyHairPreviewLayer(_body.Root);
         var materials=new CreatureSurfaceMaterialAdapter();
         Arachnid=new ArachnidPreview(_skin,materials:materials);world.AddChild(Arachnid.Root);Arachnid.Root.Hide();
+        Serpentine=new SerpentinePreview(_skin);world.AddChild(Serpentine.Root);Serpentine.Root.Hide();
         Monster=new HumanoidMonsterPreview(_skin,materials:materials);world.AddChild(Monster.Root);Monster.Root.Hide();
         _head.AddChild(_surface);_surface.MaterialOverride=_skin;
         _hair=new HairPreviewLayer(_head);
-        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree()){if(_arachnid)Arachnid.Hair.Tick();else if(_monsterVisible)Monster.Hair.Tick();else{_hair.Tick();_bodyHair.Tick();}}};
+        var motionTimer=new global::Godot.Timer{WaitTime=1.0/30,Autostart=true};Root.AddChild(motionTimer);motionTimer.Timeout+=()=>{if(Root.IsVisibleInTree()&&!_serpentine){if(_arachnid)Arachnid.Hair.Tick();else if(_monsterVisible)Monster.Hair.Tick();else{_hair.Tick();_bodyHair.Tick();}}};
         _head.AddChild(_wire);_wire.MaterialOverride=new StandardMaterial3D{
             AlbedoColor=new Color(.12f,.24f,.32f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             NoDepthTest=false};
@@ -94,6 +97,7 @@ public sealed class HeadGenerationPreview
 
     public string Refresh(HeadParameters p,HeadLandmarks landmarks,bool native,bool wire,bool showEyes)
     {
+        if(_serpentine){_showWire=wire;Serpentine.Inspect(_showSkeleton,wire);return "Serpentine morphology and pose controls are active.";}
         if(_arachnid){_showWire=wire;Arachnid.Inspect(_showSkeleton,wire);return "Arachnid morphology and pose controls are active.";}
         p.Validate();landmarks.Validate();
         var timer=System.Diagnostics.Stopwatch.StartNew();
@@ -139,6 +143,7 @@ public sealed class HeadGenerationPreview
     public string ConfigureBody(UpperBodyParameters parameters)
     {
         _lastBody=parameters;
+        if(_serpentine)return "Humanoid morphology retained.";
         if(_monsterVisible&&!_arachnid)return RefreshMonster();
         var timer=System.Diagnostics.Stopwatch.StartNew();
         var geometry=_bodyModel.Generate(parameters);
@@ -158,6 +163,7 @@ public sealed class HeadGenerationPreview
     public void ConfigurePose(UpperBodyPose pose)
     {
         _pose=pose;
+        if(_serpentine)return;
         if(_monsterVisible&&!_arachnid){Monster.Pose(pose,_tailPose,_toePose);return;}
         _body.SetPose(pose);_bodyHair.Refresh(_body.CurrentGeometry,pose);PlaceHead();
     }
@@ -173,11 +179,12 @@ public sealed class HeadGenerationPreview
     public void ShowSkeleton(bool visible)
     {
         _showSkeleton=visible;
-        if(_arachnid)Arachnid.Inspect(visible,_showWire);else if(_monsterVisible)Monster.Inspect(visible,_showWire);else _body.Inspect(visible,_showWire);
+        if(_serpentine)Serpentine.Inspect(visible,_showWire);else if(_arachnid)Arachnid.Inspect(visible,_showWire);else if(_monsterVisible)Monster.Inspect(visible,_showWire);else _body.Inspect(visible,_showWire);
     }
 
     public void SelectArachnid(bool active)
     {
+        if(active&&_serpentine)SelectSerpentine(false);
         if(_arachnid==active)return;
         if(active)
         {
@@ -193,6 +200,42 @@ public sealed class HeadGenerationPreview
             (_cameraTarget,_yaw,_pitch,_distance)=_humanoidCamera;
         }
         _arachnid=active;UpdateCamera();
+    }
+
+    public void SelectSerpentine(bool active)
+    {
+        if(_serpentine==active)return;
+        if(active)
+        {
+            if(_arachnid)SelectArachnid(false);
+            _humanoidCamera=(_cameraTarget,_yaw,_pitch,_distance);
+            _head.Hide();_body.Root.Hide();Monster.Root.Hide();Arachnid.Root.Hide();Serpentine.Root.Show();
+            (_cameraTarget,_yaw,_pitch,_distance)=_serpentineCamera??(new Vector3(0,.2f,2),1.0f,.55f,8f);
+        }
+        else
+        {
+            _serpentineCamera=(_cameraTarget,_yaw,_pitch,_distance);
+            Serpentine.Root.Hide();Monster.Root.Visible=_monsterVisible;_head.Visible=!_monsterVisible;
+            _body.Root.Visible=!_monsterVisible&&_showBody;
+            (_cameraTarget,_yaw,_pitch,_distance)=_humanoidCamera;
+        }
+        _serpentine=active;UpdateCamera();
+    }
+
+    public string ConfigureSerpentine(SerpentineParameters parameters)
+    {
+        var previous=Serpentine.Geometry?.Parameters.Length;
+        var result=Serpentine.Configure(parameters);
+        if(_serpentine&&(previous is null||Math.Abs(previous.Value-parameters.Length)>.01f))
+        {
+            var points=Serpentine.Geometry!.Geometry.Sections.SelectMany(s=>s.Mesh.Vertices);
+            var min=points.Aggregate(N.Min);var max=points.Aggregate(N.Max);var center=(min+max)*.5f;
+            _cameraTarget=new Vector3(center.X,center.Y,center.Z);
+            _distance=Math.Clamp(N.Distance(min,max)*.75f/MathF.Tan(Mathf.DegToRad(_camera.Fov*.5f)),.6f,50f);
+            UpdateCamera();
+        }
+        Serpentine.Inspect(_showSkeleton,_showWire);
+        return result;
     }
 
     public string ConfigureArachnid(ArachnidParameters parameters)
@@ -215,7 +258,7 @@ public sealed class HeadGenerationPreview
     public void SetBodyView(bool visible)
     {
         if(_showBody==visible)return;
-        if(_arachnid){_showBody=visible;return;}
+        if(_arachnid||_serpentine){_showBody=visible;return;}
         if(_monsterVisible){_showBody=visible;FrameMonster(true);UpdateCamera();return;}
         _showBody=visible;_body.Root.Visible=visible;
         if(visible)FrameBody(true);
@@ -233,6 +276,7 @@ public sealed class HeadGenerationPreview
 
     public string ConfigureSurface(CreatureVisualSettings surface)
     {
+        if(_serpentine)return "Use Snake Skin to edit the serpentine surface.";
         if(_arachnid)return Arachnid.ConfigureSurface(surface);
         return ConfigureMonster(_monsterSettings with {Surface=surface});
     }
@@ -245,7 +289,7 @@ public sealed class HeadGenerationPreview
 
     private string ApplyMonsterOptions()
     {
-        if(_arachnid)return "Humanoid options retained.";
+        if(_arachnid||_serpentine)return "Humanoid options retained.";
         var active=_monsterSettings.Anatomy.Profile==HumanoidMorphologyProfile.Fantasy||
             _monsterSettings.Attachments!=HumanoidAttachments.None||!_monsterSettings.Surface.IsDefault;
         if(active)
@@ -360,7 +404,7 @@ public sealed class HeadGenerationPreview
             _pitch=Math.Clamp(_pitch+motion.Relative.Y*.01f,-1.4f,1.4f);
         }
         else if(input is InputEventMouseButton {Pressed:true} mouse&&mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-            _distance=Math.Clamp(_distance*(mouse.ButtonIndex==MouseButton.WheelUp?.84f:1.19f),_showBody?.35f:1.25f,10);
+            _distance=Math.Clamp(_distance*(mouse.ButtonIndex==MouseButton.WheelUp?.84f:1.19f),(_showBody||_serpentine) ? .35f : 1.25f,_serpentine?50f:10);
         else return;
         UpdateCamera();
         Root.AcceptEvent();

@@ -32,3 +32,8 @@ Core owns pure reference geometry, validated parameters, seed identities, spline
 - #258: articulated hood surface bones and expansion pose; requires visual/native validation. #260: six species registered in shared preset list; UI routing next.
 - #263: owner-bounded rest geometry and uploaded mesh sharing, cached body material; cache key excludes pigment and animation. Native actor poses remain independent. Shared native binding accepts optional mesh resources; existing paths retain defaults. No hair reference constructed for snake preview.
 - Added authored cache, deterministic noise, tangent and hood tests. No execution. Shader appearance, joint deformation, resource lifetimes, and approximate attachment follow remain risks.
+
+## Fourth implementation checkpoint
+- #259–#262: native body-plan selection and retained snake settings, dedicated Body/Head/Skin/Extras/Pose tabs, shared seed actions, orbit/zoom and wire/skeleton inspection. Unrelated tabs are hidden; existing humanoid and arachnid selection retained. Shared noise editor is reused inside Snake Skin.
+- #264: actual snake crowd path in existing viewport harness with 1/10/25/50/100/200 visible actors, shared immutable rest meshes and independent skeletal poses, static/animated frame measurements. No benchmarks executed. Snake crowd uses same seeded profile to measure shared-resource path; distinct-profile workload remains a follow-up benchmark variant.
+- No new oversized method or extra engine dependency in Core. UI constructor remains presentation composition; no gameplay/save wiring. Native validation still to author.

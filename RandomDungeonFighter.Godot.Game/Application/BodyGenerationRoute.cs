@@ -21,7 +21,7 @@ public static class BodyGenerationRoute
             var result=crowd.Prepare(count,seed,detail,settings);
             preview.Root.Hide();crowd.Root.Show();return result;
         },crowd.Compare,()=>{crowd.Clear();crowd.Root.Hide();preview.Root.Show();},crowd.SetHairVisible);
-        var spiderActive=false;
+        var spiderActive=false;var snakeActive=false;
         var bodyHair=new BodyHairGenerationControls((settings,detail,moving)=>spiderActive?
             preview.Arachnid.ConfigureHair(settings,detail,moving):preview.ConfigureBodyHair(settings,detail,moving));
         hair.Root.AddChild(bodyHair.Root);
@@ -29,7 +29,7 @@ public static class BodyGenerationRoute
         var extendedHair=false;
         void RefreshHumanoidHair()
         {
-            if(spiderActive)return;
+            if(spiderActive||snakeActive)return;
             var active=preview.MonsterActive;
             foreach(var child in hair.Root.GetChildren().OfType<Control>())
                 if(child!=bodyHair.Root)child.Visible=!active;
@@ -52,6 +52,7 @@ public static class BodyGenerationRoute
             (motion,time,left,right)=>preview.Arachnid.Pose(motion,time,left,right),preview.ShowSkeleton);
         arachnid.TopologyChanged+=topology=>{bodyHair.SetTopology(topology);surface.SetTopology(topology);};
         arachnid.FurPreset+=bodyHair.SetFurPreset;
+        var snake=new SerpentineGenerationControls(preview.ConfigureSerpentine,preview.Serpentine.Pose,preview.ShowSkeleton);
         var crowdMode=new OptionButton();
         foreach(var kind in Enum.GetValues<CreatureCrowdKind>())crowdMode.AddItem(kind.ToString(),(int)kind);
         upper.Diagnostics.AddChild(crowdMode);
@@ -62,14 +63,22 @@ public static class BodyGenerationRoute
             preview.Root.Hide();bodies.Root.Show();return result;
         },bodies.Compare,()=>{bodies.Clear();bodies.Root.Hide();preview.Root.Show();});
         upper.Diagnostics.AddChild(bodyCrowd.Root);
-        return new BodyGenerationScreen(views,preview.Refresh,preview.Load,preview.ResetSource,preview.Benchmark,back,hair.Root,upper,arachnid,active=>
+        void SelectPlan(int plan)
         {
             bodies.Clear();crowd.Clear();bodies.Root.Hide();crowd.Root.Hide();preview.Root.Show();
-            spiderActive=active;preview.SelectArachnid(active);
+            spiderActive=plan==1;snakeActive=plan==2;
+            if(snakeActive){preview.SelectArachnid(false);preview.SelectSerpentine(true);}
+            else{preview.SelectSerpentine(false);preview.SelectArachnid(spiderActive);}
             foreach(var child in hair.Root.GetChildren().OfType<Control>())
-                if(child!=bodyHair.Root)child.Visible=!active&&!preview.MonsterActive;
-            crowdMode.Select(active?1:0);
-            if(!active){extendedHair=preview.MonsterActive;bodyHair.SetTopology(CreatureTopology.Humanoid,extendedHair);surface.SetTopology(CreatureTopology.Humanoid);}
-        },monster,surface).Root;
+                if(child!=bodyHair.Root)child.Visible=!spiderActive&&!snakeActive&&!preview.MonsterActive;
+            crowdMode.Select(snakeActive?(int)CreatureCrowdKind.Serpentine:spiderActive?1:0);
+            if(plan==0)
+            {
+                extendedHair=preview.MonsterActive;bodyHair.SetTopology(CreatureTopology.Humanoid,extendedHair);
+                surface.SetTopology(CreatureTopology.Humanoid);
+            }
+        }
+        return new BodyGenerationScreen(views,preview.Refresh,preview.Load,preview.ResetSource,preview.Benchmark,back,
+            hair.Root,upper,arachnid,null,monster,surface,snake,SelectPlan).Root;
     }
 }
