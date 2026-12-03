@@ -14,7 +14,7 @@ public sealed class BodyHairGenerationControls
     private readonly BodyHairStyle[] _regions=Enum.GetValues<BodyHairRegion>().Select(_=>BodyHairStyle.Neutral).ToArray();
     private readonly OptionButton _region=new();
     private readonly OptionButton _detail=new();
-    private readonly SpinBox _seed=new(){MinValue=0,MaxValue=int.MaxValue,Step=1,Value=42};
+    private readonly SpinBox _seed=new(){MinValue=int.MinValue,MaxValue=int.MaxValue,Step=1,Value=42};
     private readonly CheckBox _moving=new(){Text="Flowing body hair"};
     private readonly ColorPickerButton _colour=new(){EditAlpha=false};
     private readonly BodySliderGroup _style;
@@ -48,11 +48,12 @@ public sealed class BodyHairGenerationControls
     public BodyHairSettings Settings=>new(_regions,(int)_seed.Value);
     public HairDetail Detail=>(HairDetail)_detail.GetSelectedId();
 
-    public void SetTopology(CreatureTopology topology)
+    public void SetTopology(CreatureTopology topology,bool extendedHumanoid=false)
     {
         var old=_region.GetSelectedId();
         _activeRegions=topology.Plan==CreatureTopology.Humanoid.Plan
-            ?Enum.GetValues<BodyHairRegion>().Where(r=>(int)r<(int)BodyHairRegion.SpiderCarapace).ToArray()
+            ?Enum.GetValues<BodyHairRegion>().Where(r=>(int)r<(int)BodyHairRegion.SpiderCarapace||
+                extendedHumanoid&&r is BodyHairRegion.HumanoidHead or BodyHairRegion.HumanoidTail).ToArray()
             :Enum.GetValues<BodyHairRegion>().Where(r=>(int)r>=(int)BodyHairRegion.SpiderCarapace&&
                 (int)r<(int)BodyHairRegion.SpiderLeftLeg1+topology.WalkingLegCount).ToArray();
         _region.Clear();
@@ -63,6 +64,7 @@ public sealed class BodyHairGenerationControls
     }
 
     public void SetFurPreset(bool fur)=>Preset(fur);
+    public void SetSeed(int seed){_seed.SetValueNoSignal(seed);Refresh();}
 
     private void LoadRegion()
     {
