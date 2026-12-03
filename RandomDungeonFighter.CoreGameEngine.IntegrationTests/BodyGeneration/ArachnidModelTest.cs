@@ -62,7 +62,7 @@ public sealed class ArachnidModelTest
             var g=ArachnidModel.Generate(parameters);
             Assert.That(surface.Pose(g,ArachnidPoses.Rotations(g,ArachnidMotion.Walking,.5f)).Positions.All(MorphMesh.Finite),Is.True);
         }
-        foreach(var preset in CreaturePresets.Available.Where(x=>x.Id!="humanoid"))
+        foreach(var preset in CreaturePresets.Available.Where(x=>x.Topology.Plan==CreatureTopology.Arachnid.Plan))
             Assert.That(ArachnidModel.Generate(ArachnidPresets.Create(preset.Id)).Topology,Is.EqualTo(preset.Topology));
     }
 
