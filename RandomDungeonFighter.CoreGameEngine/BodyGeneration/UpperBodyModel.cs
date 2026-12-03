@@ -15,7 +15,10 @@ public sealed record UpperBodyParameters(IReadOnlyDictionary<TorsoMorph,float> T
 }
 
 public sealed record SkinnedBodySection(BodySectionId Id,MorphMesh Mesh,
-    IReadOnlyList<Vector3> Normals,IReadOnlyList<BodySkinWeight> Weights);
+    IReadOnlyList<Vector3> Normals,IReadOnlyList<BodySkinWeight> Weights)
+{
+    public IReadOnlyList<int> DigitTips {get;init;}=[];
+}
 
 public sealed record BodySeam(BodySectionId First,IReadOnlyList<int> FirstIndices,
     BodySectionId Second,IReadOnlyList<int> SecondIndices);
@@ -68,6 +71,7 @@ public sealed class UpperBodyModel
             var hand=HandMeshGenerator.Create(arm,hp,topology.HandDigits);
             var skin=UpperBodyWeights.Arm(arm,hand,socket.Select(i=>torsoWeights[i]).ToArray());
             Add(upper,arm.Upper.Mesh,skin.Upper);Add(lower,arm.Forearm.Mesh,skin.Forearm);Add(handId,hand.Mesh,skin.Hand);
+            sections[^1]=sections[^1] with {DigitTips=hand.DigitTips};
             seams.Add(new(BodySectionId.Torso,socket,upper,arm.Upper.Start));
             seams.Add(new(upper,arm.Upper.End,lower,arm.Forearm.Start));
             seams.Add(new(lower,arm.Forearm.End,handId,hand.Wrist));
