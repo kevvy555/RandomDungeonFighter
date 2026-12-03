@@ -8,6 +8,7 @@ public readonly record struct CreatureTopology(BodyPlan Plan,int LegPairs,int Ey
 {
     public static CreatureTopology Humanoid=>new(BodyPlan.Humanoid,1,2,false);
     public static CreatureTopology Arachnid=>new(BodyPlan.Spider,4,8,true);
+    public static CreatureTopology Serpentine=>new(BodyPlan.Serpentine,0,2,false);
     public int WalkingLegCount=>checked(LegPairs*2);
 
     public void Validate()
@@ -21,6 +22,9 @@ public readonly record struct CreatureTopology(BodyPlan Plan,int LegPairs,int Ey
                 if(LegPairs is <2 or >8||EyeCount is <0 or >8||EyeCount%2!=0)
                     throw new ArgumentOutOfRangeException(nameof(CreatureTopology),
                         "Arachnids support 4-16 walking legs in pairs and 0-8 eyes in pairs.");
+                break;
+            case BodyPlan.Serpentine:
+                if(this!=Serpentine)throw new ArgumentException("Serpentine topology has no walking legs and two eyes.");
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(Plan),"Body plan is not implemented in this POC.");

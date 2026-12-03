@@ -13,5 +13,8 @@ public enum BodyPlan
     Quadruped = 1,
 
     /// <summary>Eight-legged arachnid body plan. Future.</summary>
-    Spider = 2
+    Spider = 2,
+
+    /// <summary>Limbless continuous-spine POC; not a campaign species.</summary>
+    Serpentine = 3
 }
