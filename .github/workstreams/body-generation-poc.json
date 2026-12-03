@@ -432,7 +432,7 @@
     {
       "id": "M02",
       "issue": 197,
-      "status": "not-started"
+      "status": "implementation-in-progress"
     },
     {
       "id": "M03",
@@ -542,7 +542,7 @@
     {
       "id": "N01",
       "issue": 219,
-      "status": "not-started"
+      "status": "implementation-staged-validation-pending"
     },
     {
       "id": "N02",
@@ -641,8 +641,10 @@
     "approved": "2026-12-03",
     "baseCommit": "b26bafec49c423f38c0a491191dc5aac8ac0fe05",
     "scope": "Humanoid fantasy anatomy, attachments, surfaces and optional shared baked noise",
-    "status": "inspection-complete",
-    "next": "M02",
-    "validation": "deferred until M01-M22 and N01-N11 implemented"
+    "status": "foundations-in-progress",
+    "next": "M02/M03",
+    "validation": "deferred until M01-M22 and N01-N11 implemented",
+    "implementationCheckpoint": "e4100f61e928345d2c968f984e5e47dc01b895bb",
+    "noiseLibrary": "FastNoiseLite C# v1.1.1, pinned MIT vendor source, wrapper version 1"
   }
 }
