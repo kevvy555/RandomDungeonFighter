@@ -24,6 +24,7 @@ public sealed class MonsterGenerationControls
     private readonly Label _status=GameControls.Text("",14,GameTheme.Muted);
     private readonly CreaturePreset[] _presets=CreaturePresets.Available.Where(p=>p.Topology==CreatureTopology.Humanoid).ToArray();
     private CreatureGenerationIdentity _identity=new(42);
+    private readonly Dictionary<CreatureSeedStream,(CheckBox Enable,SpinBox Seed)> _overrides=new();
     private bool _editing,_active=true;
     public event Action<HumanoidMonsterParameters>? PresetApplied;
 
@@ -31,7 +32,7 @@ public sealed class MonsterGenerationControls
     {
         _apply=apply;General.AddChild(GameControls.Text("Humanoid species preset",16));
         foreach(var p in _presets)_preset.AddItem(p.DisplayName);
-        General.AddChild(_preset);General.AddChild(_status);_status.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        General.AddChild(_preset);AddSeedControls();General.AddChild(_status);_status.AutowrapMode=TextServer.AutowrapMode.WordSmart;
         _preset.ItemSelected+=_=>LoadPreset(false,_identity.MasterSeed);
         _profile=CreatureControlChoices.EnumChoice<HumanoidMorphologyProfile>(Anatomy,"Morphology profile");
         Anatomy.AddChild(_shape.Root);Anatomy.AddChild(_left.Root);Anatomy.AddChild(_right.Root);
@@ -59,12 +60,30 @@ public sealed class MonsterGenerationControls
 
     private void LoadPreset(bool seeded,int seed)
     {
-        _identity=_identity with {MasterSeed=seed};
+        _identity=new CreatureGenerationIdentity(seed,new CreatureSeedOverrides(Override(CreatureSeedStream.Morphology),
+            Override(CreatureSeedStream.Attachments),Override(CreatureSeedStream.Surface),Override(CreatureSeedStream.Hair),Override(CreatureSeedStream.Material)));
         var id=_presets[_preset.Selected].Id;
         var p=seeded?HumanoidMonsterPresets.FromSeed(id,_identity):HumanoidMonsterPresets.Create(id,_identity);
         SetAnatomy(p.Anatomy,p.Shape);_attachments.Set(p.Attachments);
         PresetApplied?.Invoke(p);Refresh();
     }
+    private void AddSeedControls()
+    {
+        General.AddChild(GameControls.Text("Optional seed overrides (apply on preset or Generate from seed)",14,GameTheme.Muted));
+        foreach(var stream in Enum.GetValues<CreatureSeedStream>())
+        {
+            var row=new HBoxContainer();var enable=new CheckBox{Text=stream.ToString()};
+            var seed=new SpinBox{MinValue=int.MinValue,MaxValue=int.MaxValue,Step=1,Value=42,Editable=false};
+            row.AddChild(enable);row.AddChild(seed);General.AddChild(row);
+            enable.Toggled+=on=>seed.Editable=on;
+            _overrides.Add(stream,(enable,seed));
+        }
+    }
+    private int? Override(CreatureSeedStream stream)
+    {
+        var pair=_overrides[stream];return pair.Enable.ButtonPressed?(int)pair.Seed.Value:null;
+    }
+
     private void SetAnatomy(HumanoidAnatomy a,FantasyHumanoidMorph s)
     {
         _editing=true;
