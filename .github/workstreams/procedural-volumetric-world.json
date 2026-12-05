@@ -3,7 +3,7 @@
   "branch": "feature/procedural-volumetric-world",
   "base": "Development",
   "baselineSha": "c659d7fe849fd45eddf5125839a936dcc4330d6d",
-  "status": "cut1-partial-implementation-unvalidated",
+  "status": "cut1-bounded-lab-implementation-pending-local-validation",
   "stories": [
     {
       "id": "W01",
@@ -187,6 +187,33 @@
     "generationContentFiles": 9
   },
   "implementationCompletePendingValidation": [],
-  "cut1Status": "Continuation committed: imported tuning, planet globe, oriented edits, camera continuity, equal-resolution collar, shallow source diagnostics, solar-system frame subtree, CPU timing series. Native renderer seams, sparse streaming, bedrock and physical diagnostics remain.",
-  "implementationCheckpointSha": "4f92192056f2529e4d2ae819f34186c46926ef9b"
+  "cut1Status": "Bounded Cut 1 lab controls implemented; pending local compilation/runtime and approved binary assets. Full native seam/LOD, production streaming, cross-region editing, absolute galaxy placement and full parity not accepted.",
+  "implementationCheckpointSha": "2012397295572775c5a91fa24a3f1ac77caad42a",
+  "cut1ImplementationCompletePendingValidation": [
+    "W01",
+    "W02",
+    "W03",
+    "W04",
+    "W05",
+    "W06",
+    "W07",
+    "W08",
+    "W09",
+    "W10",
+    "W11",
+    "W13",
+    "W14",
+    "W15",
+    "W16",
+    "W17",
+    "W18",
+    "W22",
+    "W23",
+    "W24",
+    "W25",
+    "W26",
+    "W31",
+    "W35"
+  ],
+  "cut1ScopeNote": "List refers to bounded laboratory portions only; full issue acceptance remains open."
 }
