@@ -6,6 +6,7 @@
     <OutputType>Library</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../WorldEngine/WorldEngine.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.CoreGameEngine/RandomDungeonFighter.CoreGameEngine.csproj" />
   </ItemGroup>
 </Project>
