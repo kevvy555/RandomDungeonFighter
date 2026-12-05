@@ -1,0 +1,70 @@
+{
+  "universeNamePrefixes": [
+    "Astra", "Omni", "Eterna", "Vasta", "Nova", "Aether", "Celest", "Infinite", "Orion", "Eldra",
+    "Primor", "Cosma", "Luma", "Umbra", "Seraph", "Archa", "Nyra", "Solara", "Veyra", "Kairo",
+    "Zyra", "Mythra", "Elara", "Thessa", "Vaela", "Orryn", "Aure", "Nexa", "Ithra", "Vorna",
+    "Caldris", "Eon", "Halcy", "Velora", "Draxen", "Sylara", "Ophir", "Ravena", "Quorra", "Zenith"
+  ],
+  "universeNameMiddles": [
+    "ion", "ara", "eth", "ael", "oris", "ulon", "eon", "aris", "yr", "omar",
+    "ath", "ir", "os", "un", "ivar", "esh", "an", "or", "elis", "oth",
+    "aryn", "ovar", "amir", "elos", "aeth", "omir", "ulor", "evar", "ith", "onar",
+    "aion", "eshar", "avon", "orium", "yrian", "astra", "iveth", "oreth", "unor", "elys"
+  ],
+  "universeNameSuffixes": [
+    "Continuum", "Creation", "Expanse", "Infinity", "Abyss", "Origin", "Dominion", "Horizon", "Cradle", "Vault",
+    "Crown", "Halo", "Reach", "Veil", "Field", "Dream", "Sanctum", "Beyond", "Tapestry", "Sea",
+    "Eternity", "Genesis", "Silence", "Shroud", "Arc", "Throne", "Depths", "Bloom", "Forge", "Spiral",
+    "Web", "Nexus", "Void", "Light", "Echo", "Legacy", "Frontier", ""
+  ],
+  "ageRangeWeights": {
+    "Young": 15,
+    "Mature": 50,
+    "Ancient": 25,
+    "Dying": 10
+  },
+  "sizeClassWeights": {
+    "Tiny": 5,
+    "Small": 15,
+    "Medium": 45,
+    "Large": 25,
+    "Huge": 8,
+    "Vast": 2
+  },
+  "ageBandRangesGa": {
+    "Young": { "min": 0.1, "max": 5.0 },
+    "Mature": { "min": 5.0, "max": 14.0 },
+    "Ancient": { "min": 14.0, "max": 50.0 },
+    "Dying": { "min": 50.0, "max": 100.0 }
+  },
+  "sizeClassVolatilityModifiers": {
+    "Tiny": -0.05,
+    "Small": 0.0,
+    "Medium": 0.03,
+    "Large": 0.08,
+    "Huge": 0.12,
+    "Vast": 0.15
+  },
+  "ageVolatileModifiers": {
+    "Young": 0.10,
+    "Mature": 0.0,
+    "Ancient": -0.05,
+    "Dying": -0.10
+  },
+  "ageChemistryModifiers": {
+    "Young": -0.08,
+    "Mature": 0.0,
+    "Ancient": 0.10,
+    "Dying": 0.05
+  },
+  "volatilityBaseRange": { "min": 0.2, "max": 0.8 },
+  "galaxyCountBiasRange": { "min": 0.0, "max": 1.0 },
+  "galaxyGroupCountRanges": {
+    "Tiny": { "min": 1, "max": 1 },
+    "Small": { "min": 2, "max": 5 },
+    "Medium": { "min": 5, "max": 20 },
+    "Large": { "min": 20, "max": 100 },
+    "Huge": { "min": 100, "max": 500 },
+    "Vast": { "min": 500, "max": 1000 }
+  }
+}

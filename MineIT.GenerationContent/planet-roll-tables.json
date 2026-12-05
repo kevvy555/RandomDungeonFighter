@@ -1,0 +1,112 @@
+{
+  "constrainedBranches": [
+    {
+      "property": "Hydrology.LiquidAmount",
+      "condition": "ThermalClass=Cold",
+      "range": { "min": 25, "max": 55 },
+      "skewSource": "PlanetVolatileBias",
+      "skewScale": 0.20
+    },
+    {
+      "property": "Hydrology.LiquidAmount",
+      "condition": "ThermalClass=Temperate",
+      "range": { "min": 35, "max": 95 },
+      "skewSource": "PlanetVolatileBias",
+      "skewScale": 0.35
+    },
+    {
+      "property": "Hydrology.LiquidAmount",
+      "condition": "ThermalClass=Hot",
+      "range": { "min": 0, "max": 20 },
+      "skewSource": "PlanetVolatileBias",
+      "skewScale": 0.20
+    },
+    {
+      "property": "Biology.BiosphereVigor",
+      "condition": "ThermalClass=Temperate",
+      "range": { "min": 0, "max": 100 }
+    },
+    {
+      "property": "Geology.Volcanism",
+      "condition": "ThermalClass=Cold",
+      "range": { "min": 0, "max": 25 },
+      "skewSource": "OrbitZoneVolcanism",
+      "skewScale": 0.15
+    },
+    {
+      "property": "Geology.Volcanism",
+      "condition": "ThermalClass=Temperate",
+      "range": { "min": 0, "max": 45 },
+      "skewSource": "OrbitZoneVolcanism",
+      "skewScale": 0.15
+    },
+    {
+      "property": "Geology.Volcanism",
+      "condition": "ThermalClass=Hot,LiquidAmount<DryHot",
+      "range": { "min": 0, "max": 35 },
+      "skewSource": "OrbitZoneVolcanism",
+      "skewScale": 0.25
+    },
+    {
+      "property": "Geology.Volcanism",
+      "condition": "ThermalClass=Hot,LiquidAmount>=DryHot",
+      "range": { "min": 50, "max": 100 },
+      "skewSource": "OrbitZoneVolcanism",
+      "skewScale": 0.25
+    },
+    {
+      "property": "Chemistry.SulphurAbundance",
+      "condition": "ThermalClass=Hot",
+      "range": { "min": 25, "max": 100 },
+      "skewSource": "PlanetSulphurBias",
+      "skewScale": 0.30
+    },
+    {
+      "property": "Chemistry.SulphurAbundance",
+      "condition": "ThermalClass=Temperate",
+      "range": { "min": 0, "max": 35 },
+      "skewSource": "PlanetSulphurBias",
+      "skewScale": 0.20
+    },
+    {
+      "property": "Chemistry.CarbonAbundance",
+      "condition": "ThermalClass=Cold,HydrocarbonBand",
+      "range": { "min": 0, "max": 65 },
+      "skewSource": "PlanetCarbonBias",
+      "skewScale": 0.20
+    },
+    {
+      "property": "Chemistry.CarbonAbundance",
+      "condition": "ThermalClass=Cold",
+      "range": { "min": 0, "max": 25 },
+      "skewSource": "PlanetCarbonBias",
+      "skewScale": 0.20
+    },
+    {
+      "property": "Chemistry.CarbonAbundance",
+      "condition": "ThermalClass=Hot",
+      "range": { "min": 0, "max": 30 },
+      "skewSource": "PlanetCarbonBias",
+      "skewScale": 0.20
+    },
+    {
+      "property": "Chemistry.CarbonAbundance",
+      "condition": "ThermalClass=Temperate",
+      "range": { "min": 0, "max": 90 },
+      "skewSource": "PlanetCarbonBias",
+      "skewScale": 0.35
+    }
+  ],
+  "constrainedRolls": [],
+  "randomRolls": [
+    { "property": "Elevation.BaseHeightBias", "range": { "min": 0, "max": 100 } },
+    { "property": "Elevation.ContinentalHeightVariation", "range": { "min": 0, "max": 100 } },
+    { "property": "Elevation.TerrainRoughness", "range": { "min": 0, "max": 100 } },
+    { "property": "Elevation.BasinStrength", "range": { "min": 0, "max": 100 } },
+    { "property": "Elevation.LandmassCoherence", "range": { "min": 0, "max": 100 } },
+    { "property": "Geology.DensityGcm3", "range": { "min": 0.5, "max": 8.0 } },
+    { "property": "Geology.InternalHeatPotential", "range": { "min": 0, "max": 100 } },
+    { "property": "Geology.MetalRichness", "range": { "min": 0, "max": 100 } },
+    { "property": "Atmosphere.AtmosphericDensity", "range": { "min": 0, "max": 100 } }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "galaxyNamePrefixes": [
+    "An", "Vor", "Kel", "Sar", "Nor", "Eli", "Zen", "Mar", "Tor", "Vel",
+    "Oth", "Ryn", "Cal", "Dra", "Sol", "Ari", "Nex", "Vir", "Kor", "Tal",
+    "Or", "Fen", "Lyr", "Ael", "Mor", "Ser", "Kael", "Thal", "Vex", "Iri",
+    "Zor", "Mal", "Quen", "Esh", "Rav", "Nyx", "Tarn", "Orr", "Syl", "Varn"
+  ],
+  "galaxyNameCores": [
+    "ara", "ion", "eth", "oris", "ael", "ovar", "yra", "ulon", "evar", "axis",
+    "anth", "eron", "alor", "iris", "onir", "avor", "esh", "oth", "uun", "aryn",
+    "elos", "ivar", "orus", "amir", "yss", "evan", "ulor", "aris", "omir", "evarn",
+    "ithar", "onar", "aion", "eshar", "astra", "elys", "orion", "irith", "athor", "varis"
+  ],
+  "galaxyNameSuffixes": [
+    "Spiral", "Reach", "Expanse", "Drift", "Veil", "Halo", "Crown", "Rift", "Cloud", "Cluster",
+    "Stream", "Arm", "Basin", "Void", "Cradle", "Depths", "Forge", "Bloom", "Web", "Sea",
+    "Belt", "Arc", "Shell", "Crest", "Haven", "Frontier", "Abyss", "Wreath", "Sanctum", "Horizon",
+    "Shroud", "Anchor", "Dominion", "Cairn", "Chain", "Vault", "Bastion", ""
+  ],
+  "galaxyTypeWeights": {
+    "Spiral": 40,
+    "Elliptical": 20,
+    "Irregular": 15,
+    "Dwarf": 20,
+    "Unknown": 5
+  },
+  "sectorGalaxyCountWeights": {
+    "0": 40,
+    "1": 35,
+    "2": 20,
+    "3": 5
+  },
+  "ageBandWeights": {
+    "Young": 20,
+    "Mature": 45,
+    "Ancient": 25,
+    "Dying": 10
+  },
+  "typeDiameterLightYearsRanges": {
+    "Dwarf": { "min": 1000, "max": 15000 },
+    "Irregular": { "min": 5000, "max": 50000 },
+    "Spiral": { "min": 10000, "max": 120000 },
+    "Elliptical": { "min": 15000, "max": 200000 },
+    "Unknown": { "min": 5000, "max": 50000 }
+  },
+  "sectorGalaxyCountBySizeClass": {
+    "Tiny": { "0": 80, "1": 20, "2": 0, "3": 0 },
+    "Small": { "0": 70, "1": 25, "2": 5, "3": 0 },
+    "Medium": { "0": 55, "1": 35, "2": 8, "3": 2 },
+    "Large": { "0": 40, "1": 40, "2": 15, "3": 5 },
+    "Huge": { "0": 30, "1": 45, "2": 20, "3": 5 },
+    "Vast": { "0": 25, "1": 45, "2": 22, "3": 8 }
+  },
+  "sectorCountRange": { "min": 10, "max": 10000 },
+  "habitabilityBiasRange": { "min": 0.25, "max": 0.85 },
+  "richnessBlendFactor": 0.35
+}

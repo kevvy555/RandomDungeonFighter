@@ -1,0 +1,581 @@
+{
+  "profiles": [
+    {
+      "categoryId": "reactive-metal-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "conductive-metal-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "magnetic-metal-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "structural-metal-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "silica-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "silicate",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "clay-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "silicate",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "stone-aggregate",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "silicate",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "insulating-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "silicate",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "carbon-rich-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "carbon",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "solid-fuel-deposit",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "carbon",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "lubricant-capable-liquid",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "carbon",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "liquid-fuel-deposit",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "carbon",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "saltwater-brine",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "acidic-liquid",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "alkaline-liquid",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "gas-fuel-deposit",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "woody-plant-material",
+      "structure": "matrixReinforced",
+      "componentArchetypes": [
+        "organic",
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "refined-reactive-metal",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "refined-conductive-metal",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "refined-magnetic-metal",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "refined-structural-metal",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "glass",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "refined-ceramic",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "refined-insulator",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "refined-graphite",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "refined-lubricant",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "fresh-water",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "water"
+      ]
+    },
+    {
+      "categoryId": "electrolyte-solution",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "light-metal-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "heavy-metal-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "rare-metal-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "radioactive-ore",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "crystalline-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "silicate",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "abrasive-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "silicate",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "high-density-solid-fuel",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "carbon",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "fibrous-plant-material",
+      "structure": "matrixReinforced",
+      "componentArchetypes": [
+        "organic",
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "organic-biomass",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "organic",
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "mineral-rich-water",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "chemical-reagent",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "concentrated-acid",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "concentrated-alkali",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "water",
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "sulfurous-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "salt",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "phosphate-mineral",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "salt",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "high-energy-combustible-gas",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "inert-gas-deposit",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "breathable-atmospheric-gas",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "oxidizer-gas-deposit",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "corrosive-gas-deposit",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "toxic-gas-deposit",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "reactive-liquid",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "gas-propellant",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "breathable-air-mix",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "volatile",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "refined-light-metal",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "refined-heavy-metal",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "refined-rare-metal",
+      "structure": "fundamental",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "structural-alloy",
+      "structure": "homogeneousBlend",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "conductive-alloy",
+      "structure": "homogeneousBlend",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "heat-resistant-alloy",
+      "structure": "homogeneousBlend",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "lightweight-alloy",
+      "structure": "homogeneousBlend",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "magnetic-alloy",
+      "structure": "homogeneousBlend",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "corrosion-resistant-alloy",
+      "structure": "homogeneousBlend",
+      "componentArchetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "catalytic-compound",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "structural-composite",
+      "structure": "matrixReinforced",
+      "componentArchetypes": [
+        "silicate",
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "thermal-composite",
+      "structure": "matrixReinforced",
+      "componentArchetypes": [
+        "silicate",
+        "metal"
+      ]
+    },
+    {
+      "categoryId": "refined-liquid-fuel",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "carbon",
+        "silicate"
+      ]
+    },
+    {
+      "categoryId": "polymer",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "adhesive-compound",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "explosive-compound",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "chemical-solvent",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "carbon"
+      ]
+    },
+    {
+      "categoryId": "liquid-propellant",
+      "structure": "looseMixture",
+      "componentArchetypes": [
+        "carbon",
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "coolant",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "water"
+      ]
+    },
+    {
+      "categoryId": "fertilizer-compound",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "salt"
+      ]
+    },
+    {
+      "categoryId": "refined-combustible-gas",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "compressed-inert-gas",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "volatile"
+      ]
+    },
+    {
+      "categoryId": "refined-oxidizer-gas",
+      "structure": "chemicallyBonded",
+      "componentArchetypes": [
+        "volatile"
+      ]
+    }
+  ]
+}

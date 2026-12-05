@@ -1,0 +1,7 @@
+{
+  "boundaryTypeWeights": {
+    "Convergent": 40,
+    "Divergent": 30,
+    "Transform": 30
+  }
+}

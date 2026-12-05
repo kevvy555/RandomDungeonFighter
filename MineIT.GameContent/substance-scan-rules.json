@@ -1,0 +1,108 @@
+{
+  "rules": [
+    {
+      "geologyProfileId": "None",
+      "archetypes": [
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "SedimentaryBasin",
+      "archetypes": [
+        "carbon",
+        "silicate",
+        "organic"
+      ]
+    },
+    {
+      "geologyProfileId": "OldSeabed",
+      "archetypes": [
+        "water",
+        "salt",
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "CarbonBasin",
+      "archetypes": [
+        "carbon",
+        "organic",
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "VolcanicProvince",
+      "archetypes": [
+        "metal",
+        "silicate",
+        "volatile"
+      ]
+    },
+    {
+      "geologyProfileId": "HydrothermalProvince",
+      "archetypes": [
+        "metal",
+        "water",
+        "volatile"
+      ]
+    },
+    {
+      "geologyProfileId": "ImpactProvince",
+      "archetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "MetalRichProvince",
+      "archetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "SilicaRichProvince",
+      "archetypes": [
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "SaltRichProvince",
+      "archetypes": [
+        "salt",
+        "water",
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "SulphurRichProvince",
+      "archetypes": [
+        "salt",
+        "volatile"
+      ]
+    },
+    {
+      "geologyProfileId": "AncientCrust",
+      "archetypes": [
+        "metal",
+        "silicate"
+      ]
+    },
+    {
+      "geologyProfileId": "FaultZone",
+      "archetypes": [
+        "metal",
+        "silicate",
+        "volatile"
+      ]
+    },
+    {
+      "geologyProfileId": "ToxicChemicalProvince",
+      "archetypes": [
+        "water",
+        "volatile",
+        "salt"
+      ]
+    }
+  ]
+}

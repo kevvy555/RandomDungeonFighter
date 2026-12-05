@@ -1,0 +1,4318 @@
+{
+  "categories": [
+    {
+      "categoryId": "reactive-metal-ore",
+      "name": "Reactive Metal Ore",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "bondStrength": {
+          "min": 0.35,
+          "max": 0.8
+        },
+        "reactivity": {
+          "min": 0.65,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "toughness": {
+          "min": 0.25,
+          "max": 0.75
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.15
+        },
+        "purity": {
+          "min": 0.25,
+          "max": 0.8
+        },
+        "toxicity": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "corrosiveness": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "nuclearStability": {
+          "min": 0.75,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "conductive-metal-ore",
+      "name": "Conductive Metal Ore",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.45,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "reactivity": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "electricalConductivity": {
+          "min": 0.7,
+          "max": 1
+        },
+        "thermalConductivity": {
+          "min": 0.5,
+          "max": 1
+        },
+        "toughness": {
+          "min": 0.25,
+          "max": 0.8
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.5
+        },
+        "nuclearStability": {
+          "min": 0.8,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "magnetic-metal-ore",
+      "name": "Magnetic Metal Ore",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.55,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "electricalConductivity": {
+          "min": 0.4,
+          "max": 0.9
+        },
+        "thermalConductivity": {
+          "min": 0.4,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.55
+        },
+        "nuclearStability": {
+          "min": 0.8,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "structural-metal-ore",
+      "name": "Structural Metal Ore",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.45,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.6,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "electricalConductivity": {
+          "min": 0.25,
+          "max": 0.8
+        },
+        "thermalConductivity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.6,
+          "max": 1
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.95
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.45
+        },
+        "nuclearStability": {
+          "min": 0.8,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "silica-mineral",
+      "name": "Silica Mineral",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "silicate",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 0.55
+        },
+        "bondStrength": {
+          "min": 0.65,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0.1,
+          "max": 0.45
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.45
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.2
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "clay-mineral",
+      "name": "Clay Mineral",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "silicate",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.55
+        },
+        "bondStrength": {
+          "min": 0.35,
+          "max": 0.75
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.35
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.45
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "stone-aggregate",
+      "name": "Stone Aggregate",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "silicate",
+      "form": "Aggregate",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.35,
+          "max": 0.8
+        },
+        "bondStrength": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0.15,
+          "max": 0.6
+        },
+        "toughness": {
+          "min": 0.3,
+          "max": 0.75
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "insulating-mineral",
+      "name": "Insulating Mineral",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "silicate",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "bondStrength": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.6
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "carbon-rich-mineral",
+      "name": "Carbon-Rich Mineral",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "carbon",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "reactivity": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "electricalConductivity": {
+          "min": 0.05,
+          "max": 0.7
+        },
+        "thermalConductivity": {
+          "min": 0.1,
+          "max": 0.75
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "energyContent": {
+          "min": 0.35,
+          "max": 0.95
+        },
+        "purity": {
+          "min": 0.25,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.4
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "solid-fuel-deposit",
+      "name": "Solid Fuel Deposit",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "carbon",
+      "form": "Deposit",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "burns",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "reactivity": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "toughness": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "energyContent": {
+          "min": 0.65,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.2,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "lubricant-capable-liquid",
+      "name": "Lubricant-Capable Liquid",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "carbon",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "decomposes",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.45
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.15,
+          "max": 0.75
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0.35,
+          "max": 0.9
+        }
+      }
+    },
+    {
+      "categoryId": "liquid-fuel-deposit",
+      "name": "Liquid Fuel Deposit",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "carbon",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "burns",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.15,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.5
+        },
+        "reactivity": {
+          "min": 0.2,
+          "max": 0.85
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.65,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.25,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0.05,
+          "max": 0.85
+        }
+      }
+    },
+    {
+      "categoryId": "saltwater-brine",
+      "name": "Saltwater / Brine",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 0.45
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.35
+        },
+        "electricalConductivity": {
+          "min": 0.3,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.35,
+          "max": 0.75
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "corrosiveness": {
+          "min": 0.2,
+          "max": 0.6
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.2
+        }
+      }
+    },
+    {
+      "categoryId": "acidic-liquid",
+      "name": "Acidic Liquid",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.6
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.45
+        },
+        "reactivity": {
+          "min": 0.6,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.95
+        },
+        "toxicity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "corrosiveness": {
+          "min": 0.65,
+          "max": 1
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.35
+        }
+      }
+    },
+    {
+      "categoryId": "alkaline-liquid",
+      "name": "Alkaline Liquid",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.6
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.45
+        },
+        "reactivity": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "electricalConductivity": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.15
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.95
+        },
+        "toxicity": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "corrosiveness": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.4
+        }
+      }
+    },
+    {
+      "categoryId": "gas-fuel-deposit",
+      "name": "Gas Fuel Deposit",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "burns",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.2
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.25
+        },
+        "reactivity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.65,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.95
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.65
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "woody-plant-material",
+      "name": "Woody Plant Material",
+      "tier": "p0",
+      "origin": "raw",
+      "dominantArchetype": "organic",
+      "form": "Material",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "burns",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.45
+        },
+        "bondStrength": {
+          "min": 0.25,
+          "max": 0.65
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "toughness": {
+          "min": 0.25,
+          "max": 0.75
+        },
+        "energyContent": {
+          "min": 0.35,
+          "max": 0.75
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.2
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-reactive-metal",
+      "name": "Refined Reactive Metal",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.7,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "thermalConductivity": {
+          "min": 0.4,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "corrosiveness": {
+          "min": 0.15,
+          "max": 0.65
+        },
+        "nuclearStability": {
+          "min": 0.8,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-conductive-metal",
+      "name": "Refined Conductive Metal",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "electricalConductivity": {
+          "min": 0.8,
+          "max": 1
+        },
+        "thermalConductivity": {
+          "min": 0.6,
+          "max": 1
+        },
+        "toughness": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.4
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-magnetic-metal",
+      "name": "Refined Magnetic Metal",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.55,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "electricalConductivity": {
+          "min": 0.45,
+          "max": 0.95
+        },
+        "thermalConductivity": {
+          "min": 0.45,
+          "max": 0.95
+        },
+        "toughness": {
+          "min": 0.4,
+          "max": 0.9
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.45
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-structural-metal",
+      "name": "Refined Structural Metal",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.65,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0.3,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.65,
+          "max": 1
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "glass",
+      "name": "Glass",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "silicate",
+      "form": "Compound",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.3,
+          "max": 0.6
+        },
+        "bondStrength": {
+          "min": 0.75,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.1
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.35
+        },
+        "toughness": {
+          "min": 0.15,
+          "max": 0.5
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.15
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-ceramic",
+      "name": "Refined Ceramic",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "silicate",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 0.65
+        },
+        "bondStrength": {
+          "min": 0.55,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "toughness": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.2
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-insulator",
+      "name": "Refined Insulator",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "silicate",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.65
+        },
+        "bondStrength": {
+          "min": 0.5,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.08
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.2
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-graphite",
+      "name": "Refined Graphite",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "burns",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.15,
+          "max": 0.55
+        },
+        "bondStrength": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.5
+        },
+        "electricalConductivity": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "thermalConductivity": {
+          "min": 0.15,
+          "max": 0.7
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "energyContent": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-lubricant",
+      "name": "Refined Lubricant",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "decomposes",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.4
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.1,
+          "max": 0.5
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0.4,
+          "max": 0.85
+        }
+      }
+    },
+    {
+      "categoryId": "fresh-water",
+      "name": "Fresh Water",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.35
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.3
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "thermalConductivity": {
+          "min": 0.4,
+          "max": 0.7
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.1
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.1
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.1
+        }
+      }
+    },
+    {
+      "categoryId": "electrolyte-solution",
+      "name": "Electrolyte Solution",
+      "tier": "p0",
+      "origin": "processed",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.6
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.4
+        },
+        "reactivity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "electricalConductivity": {
+          "min": 0.65,
+          "max": 1
+        },
+        "thermalConductivity": {
+          "min": 0.25,
+          "max": 0.75
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.55,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "corrosiveness": {
+          "min": 0.25,
+          "max": 0.8
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.35
+        }
+      }
+    },
+    {
+      "categoryId": "light-metal-ore",
+      "name": "Light Metal Ore",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.15,
+          "max": 0.5
+        },
+        "bondStrength": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "electricalConductivity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "thermalConductivity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.45
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "heavy-metal-ore",
+      "name": "Heavy Metal Ore",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.7,
+          "max": 1
+        },
+        "bondStrength": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.7
+        },
+        "electricalConductivity": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "toughness": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.15
+        },
+        "purity": {
+          "min": 0.25,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.2,
+          "max": 0.9
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.55
+        },
+        "nuclearStability": {
+          "min": 0.7,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "rare-metal-ore",
+      "name": "Rare Metal Ore",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 1
+        },
+        "bondStrength": {
+          "min": 0.35,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.75
+        },
+        "electricalConductivity": {
+          "min": 0.2,
+          "max": 1
+        },
+        "thermalConductivity": {
+          "min": 0.2,
+          "max": 1
+        },
+        "toughness": {
+          "min": 0.2,
+          "max": 1
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.25
+        },
+        "purity": {
+          "min": 0.2,
+          "max": 0.95
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.75
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.65
+        },
+        "nuclearStability": {
+          "min": 0.7,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "radioactive-ore",
+      "name": "Radioactive Ore",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "metal",
+      "form": "Ore",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.55,
+          "max": 1
+        },
+        "bondStrength": {
+          "min": 0.35,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0.1,
+          "max": 0.75
+        },
+        "electricalConductivity": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "thermalConductivity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "toughness": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "energyContent": {
+          "min": 0.1,
+          "max": 0.6
+        },
+        "purity": {
+          "min": 0.2,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.4,
+          "max": 1
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.6
+        },
+        "nuclearStability": {
+          "min": 0,
+          "max": 0.45
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "crystalline-mineral",
+      "name": "Crystalline Mineral",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "silicate",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.85
+        },
+        "bondStrength": {
+          "min": 0.55,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.7
+        },
+        "thermalConductivity": {
+          "min": 0.1,
+          "max": 0.8
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.65,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "abrasive-mineral",
+      "name": "Abrasive Mineral",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "silicate",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "bondStrength": {
+          "min": 0.75,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "thermalConductivity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "toughness": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.45,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "high-density-solid-fuel",
+      "name": "High-Density Solid Fuel",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "carbon",
+      "form": "Deposit",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "burns",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.6,
+          "max": 1
+        },
+        "bondStrength": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "reactivity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "thermalConductivity": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "energyContent": {
+          "min": 0.7,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.45
+        },
+        "nuclearStability": {
+          "min": 0.8,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "fibrous-plant-material",
+      "name": "Fibrous Plant Material",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "organic",
+      "form": "Material",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "decomposes",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.05,
+          "max": 0.35
+        },
+        "bondStrength": {
+          "min": 0.2,
+          "max": 0.6
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "toughness": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "energyContent": {
+          "min": 0.2,
+          "max": 0.65
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.2
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "organic-biomass",
+      "name": "Organic Biomass",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "organic",
+      "form": "Material",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "decomposes",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "bondStrength": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "reactivity": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "toughness": {
+          "min": 0,
+          "max": 0.5
+        },
+        "energyContent": {
+          "min": 0.3,
+          "max": 0.8
+        },
+        "purity": {
+          "min": 0.2,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "mineral-rich-water",
+      "name": "Mineral-Rich Water",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.45
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "electricalConductivity": {
+          "min": 0.2,
+          "max": 0.65
+        },
+        "thermalConductivity": {
+          "min": 0.35,
+          "max": 0.75
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.2
+        }
+      }
+    },
+    {
+      "categoryId": "chemical-reagent",
+      "name": "Chemical Reagent",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "reactivity": {
+          "min": 0.55,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.75
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.8
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.2,
+          "max": 0.9
+        },
+        "corrosiveness": {
+          "min": 0.2,
+          "max": 0.9
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "categoryId": "concentrated-acid",
+      "name": "Concentrated Acid",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "reactivity": {
+          "min": 0.75,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0.3,
+          "max": 0.95
+        },
+        "thermalConductivity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.25
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.5,
+          "max": 1
+        },
+        "corrosiveness": {
+          "min": 0.8,
+          "max": 1
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.6
+        }
+      }
+    },
+    {
+      "categoryId": "concentrated-alkali",
+      "name": "Concentrated Alkali",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "reactivity": {
+          "min": 0.65,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0.3,
+          "max": 0.95
+        },
+        "thermalConductivity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.4,
+          "max": 0.9
+        },
+        "corrosiveness": {
+          "min": 0.7,
+          "max": 1
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.65
+        }
+      }
+    },
+    {
+      "categoryId": "sulfurous-mineral",
+      "name": "Sulfurous Mineral",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "salt",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "reactivity": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.65
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.65
+        },
+        "energyContent": {
+          "min": 0.1,
+          "max": 0.6
+        },
+        "purity": {
+          "min": 0.25,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "corrosiveness": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "phosphate-mineral",
+      "name": "Phosphate Mineral",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "salt",
+      "form": "Mineral",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "bondStrength": {
+          "min": 0.3,
+          "max": 0.75
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "toughness": {
+          "min": 0.1,
+          "max": 0.6
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "high-energy-combustible-gas",
+      "name": "High-Energy Combustible Gas",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "burns",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.25
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.25
+        },
+        "reactivity": {
+          "min": 0.5,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.5
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.8,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.75
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "inert-gas-deposit",
+      "name": "Inert Gas Deposit",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.3
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.3
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.1
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.1
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "breathable-atmospheric-gas",
+      "name": "Breathable Atmospheric Gas",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.25
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.6,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.15
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "oxidizer-gas-deposit",
+      "name": "Oxidizer Gas Deposit",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.35
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.65,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.25
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "corrosiveness": {
+          "min": 0.1,
+          "max": 0.8
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "corrosive-gas-deposit",
+      "name": "Corrosive Gas Deposit",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.4
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.55,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.3
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "corrosiveness": {
+          "min": 0.65,
+          "max": 1
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "toxic-gas-deposit",
+      "name": "Toxic Gas Deposit",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.4
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.2,
+          "max": 0.9
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.6
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.7,
+          "max": 1
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.8
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "reactive-liquid",
+      "name": "Reactive Liquid",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Liquid",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "decomposes",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.75
+        },
+        "bondStrength": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "reactivity": {
+          "min": 0.7,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.9
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.75
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.85
+        },
+        "purity": {
+          "min": 0.3,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.2,
+          "max": 0.9
+        },
+        "corrosiveness": {
+          "min": 0.2,
+          "max": 0.95
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.75
+        }
+      }
+    },
+    {
+      "categoryId": "gas-propellant",
+      "name": "Gas Propellant",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "burns",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.3
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.3
+        },
+        "reactivity": {
+          "min": 0.35,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.5,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.1,
+          "max": 0.8
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.6
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "breathable-air-mix",
+      "name": "Breathable Air Mix",
+      "tier": "p1",
+      "origin": "raw",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": true,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.25
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.1
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.1
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-light-metal",
+      "name": "Refined Light Metal",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.55
+        },
+        "bondStrength": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "electricalConductivity": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "thermalConductivity": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "toughness": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-heavy-metal",
+      "name": "Refined Heavy Metal",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.75,
+          "max": 1
+        },
+        "bondStrength": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.55
+        },
+        "electricalConductivity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "thermalConductivity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.15,
+          "max": 0.8
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.45
+        },
+        "nuclearStability": {
+          "min": 0.75,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-rare-metal",
+      "name": "Refined Rare Metal",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Metal",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.3,
+          "max": 1
+        },
+        "bondStrength": {
+          "min": 0.4,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.65
+        },
+        "electricalConductivity": {
+          "min": 0.25,
+          "max": 1
+        },
+        "thermalConductivity": {
+          "min": 0.25,
+          "max": 1
+        },
+        "toughness": {
+          "min": 0.25,
+          "max": 1
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.65
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.55
+        },
+        "nuclearStability": {
+          "min": 0.75,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "structural-alloy",
+      "name": "Structural Alloy",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Alloy",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.65,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "electricalConductivity": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "thermalConductivity": {
+          "min": 0.3,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.65,
+          "max": 1
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "conductive-alloy",
+      "name": "Conductive Alloy",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Alloy",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "electricalConductivity": {
+          "min": 0.75,
+          "max": 1
+        },
+        "thermalConductivity": {
+          "min": 0.55,
+          "max": 1
+        },
+        "toughness": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "heat-resistant-alloy",
+      "name": "Heat-Resistant Alloy",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Alloy",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.55,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.7,
+          "max": 1
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "thermalConductivity": {
+          "min": 0.15,
+          "max": 0.6
+        },
+        "toughness": {
+          "min": 0.55,
+          "max": 0.95
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "lightweight-alloy",
+      "name": "Lightweight Alloy",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Alloy",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.15,
+          "max": 0.55
+        },
+        "bondStrength": {
+          "min": 0.5,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "electricalConductivity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "thermalConductivity": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "toughness": {
+          "min": 0.4,
+          "max": 0.9
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "magnetic-alloy",
+      "name": "Magnetic Alloy",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Alloy",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.55,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "electricalConductivity": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "thermalConductivity": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "toughness": {
+          "min": 0.4,
+          "max": 0.9
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.35
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "corrosion-resistant-alloy",
+      "name": "Corrosion-Resistant Alloy",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Alloy",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "bondStrength": {
+          "min": 0.55,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "electricalConductivity": {
+          "min": 0.25,
+          "max": 0.8
+        },
+        "thermalConductivity": {
+          "min": 0.25,
+          "max": 0.8
+        },
+        "toughness": {
+          "min": 0.45,
+          "max": 0.9
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.4,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.2
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "catalytic-compound",
+      "name": "Catalytic Compound",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "metal",
+      "form": "Compound",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "bondStrength": {
+          "min": 0.35,
+          "max": 0.9
+        },
+        "reactivity": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "electricalConductivity": {
+          "min": 0.15,
+          "max": 0.75
+        },
+        "thermalConductivity": {
+          "min": 0.15,
+          "max": 0.75
+        },
+        "toughness": {
+          "min": 0.15,
+          "max": 0.7
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.55
+        },
+        "corrosiveness": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "nuclearStability": {
+          "min": 0.8,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "structural-composite",
+      "name": "Structural Composite",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "silicate",
+      "form": "Composite",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "decomposes",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.8
+        },
+        "bondStrength": {
+          "min": 0.45,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "toughness": {
+          "min": 0.45,
+          "max": 0.95
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.15
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "thermal-composite",
+      "name": "Thermal Composite",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "silicate",
+      "form": "Composite",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "bondStrength": {
+          "min": 0.5,
+          "max": 0.95
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "electricalConductivity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "toughness": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.1
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-liquid-fuel",
+      "name": "Refined Liquid Fuel",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Liquid",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "burns",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.15,
+          "max": 0.7
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.5
+        },
+        "reactivity": {
+          "min": 0.15,
+          "max": 0.75
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.7,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.05,
+          "max": 0.5
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0.05,
+          "max": 0.75
+        }
+      }
+    },
+    {
+      "categoryId": "polymer",
+      "name": "Polymer",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Compound",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "decomposes",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "bondStrength": {
+          "min": 0.2,
+          "max": 0.65
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "toughness": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "adhesive-compound",
+      "name": "Adhesive Compound",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Compound",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "decomposes",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.15,
+          "max": 0.65
+        },
+        "bondStrength": {
+          "min": 0.15,
+          "max": 0.6
+        },
+        "reactivity": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "toughness": {
+          "min": 0.15,
+          "max": 0.6
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.15
+        },
+        "purity": {
+          "min": 0.85,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "explosive-compound",
+      "name": "Explosive Compound",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Compound",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "burns",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.55
+        },
+        "reactivity": {
+          "min": 0.4,
+          "max": 0.95
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "toughness": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "energyContent": {
+          "min": 0.75,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.35,
+          "max": 0.85
+        },
+        "toxicity": {
+          "min": 0.1,
+          "max": 0.75
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.4
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "chemical-solvent",
+      "name": "Chemical Solvent",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Liquid",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "decomposes",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "bondStrength": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "reactivity": {
+          "min": 0.2,
+          "max": 0.75
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.4
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "corrosiveness": {
+          "min": 0.05,
+          "max": 0.55
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0.05,
+          "max": 0.7
+        }
+      }
+    },
+    {
+      "categoryId": "liquid-propellant",
+      "name": "Liquid Propellant",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "carbon",
+      "form": "Liquid",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "burns",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.1,
+          "max": 0.7
+        },
+        "bondStrength": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "reactivity": {
+          "min": 0.45,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.45
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.7,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.55,
+          "max": 0.9
+        },
+        "toxicity": {
+          "min": 0.2,
+          "max": 0.9
+        },
+        "corrosiveness": {
+          "min": 0.1,
+          "max": 0.8
+        },
+        "nuclearStability": {
+          "min": 0.85,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.4
+        }
+      }
+    },
+    {
+      "categoryId": "coolant",
+      "name": "Coolant",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "water",
+      "form": "Liquid",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "liquid",
+      "properties": {
+        "density": {
+          "min": 0.2,
+          "max": 0.5
+        },
+        "bondStrength": {
+          "min": 0.1,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.25
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0.5,
+          "max": 0.9
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.15
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": {
+          "min": 0,
+          "max": 0.25
+        }
+      }
+    },
+    {
+      "categoryId": "fertilizer-compound",
+      "name": "Fertilizer Compound",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "salt",
+      "form": "Compound",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "solid",
+      "properties": {
+        "density": {
+          "min": 0.15,
+          "max": 0.65
+        },
+        "bondStrength": {
+          "min": 0.2,
+          "max": 0.7
+        },
+        "reactivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.3
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "toughness": {
+          "min": 0.05,
+          "max": 0.45
+        },
+        "energyContent": {
+          "min": 0,
+          "max": 0.15
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.4
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.3
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-combustible-gas",
+      "name": "Refined Combustible Gas",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "burns",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.2
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.25
+        },
+        "reactivity": {
+          "min": 0.3,
+          "max": 0.85
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "thermalConductivity": {
+          "min": 0.05,
+          "max": 0.4
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0.7,
+          "max": 1
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.55
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.25
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "compressed-inert-gas",
+      "name": "Compressed Inert Gas",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.3
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.3
+        },
+        "reactivity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.1
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.35
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.05
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0,
+          "max": 0.15
+        },
+        "corrosiveness": {
+          "min": 0,
+          "max": 0.1
+        },
+        "nuclearStability": {
+          "min": 0.95,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    },
+    {
+      "categoryId": "refined-oxidizer-gas",
+      "name": "Refined Oxidizer Gas",
+      "tier": "p1",
+      "origin": "processed",
+      "dominantArchetype": "volatile",
+      "form": "Gas",
+      "canSpawnInWorld": false,
+      "thermalBehaviour": "changesState",
+      "standardState": "gas",
+      "properties": {
+        "density": {
+          "min": 0,
+          "max": 0.35
+        },
+        "bondStrength": {
+          "min": 0,
+          "max": 0.35
+        },
+        "reactivity": {
+          "min": 0.6,
+          "max": 1
+        },
+        "electricalConductivity": {
+          "min": 0,
+          "max": 0.2
+        },
+        "thermalConductivity": {
+          "min": 0,
+          "max": 0.5
+        },
+        "toughness": null,
+        "energyContent": {
+          "min": 0,
+          "max": 0.2
+        },
+        "purity": {
+          "min": 0.9,
+          "max": 1
+        },
+        "toxicity": {
+          "min": 0.05,
+          "max": 0.6
+        },
+        "corrosiveness": {
+          "min": 0.05,
+          "max": 0.7
+        },
+        "nuclearStability": {
+          "min": 0.9,
+          "max": 1
+        },
+        "viscosity": null
+      }
+    }
+  ]
+}

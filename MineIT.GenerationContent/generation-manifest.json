@@ -1,0 +1,12 @@
+{
+  "contentVersion": "1.0.0",
+  "sections": [
+    "universe-tables.json",
+    "galaxy-tables.json",
+    "solar-system-tables.json",
+    "planet-roll-tables.json",
+    "planet-type-centroids.json",
+    "elevation-tables.json",
+    "surface-enums.json"
+  ]
+}

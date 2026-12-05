@@ -1,0 +1,14 @@
+{
+  "landforms": [
+    { "id": "Plains", "displayName": "Plains" },
+    { "id": "Hills", "displayName": "Hills" },
+    { "id": "Mountains", "displayName": "Mountains" },
+    { "id": "Basin", "displayName": "Basin" }
+  ],
+  "biomes": [
+    { "id": "Grassland", "displayName": "Grassland" },
+    { "id": "Forest", "displayName": "Forest" },
+    { "id": "Desert", "displayName": "Desert" },
+    { "id": "ToxicWasteland", "displayName": "Toxic Wasteland", "notes": "Ready — placeholder derived from ToxicLake; see Phase7b-TerrainTextureRequirements.md" }
+  ]
+}

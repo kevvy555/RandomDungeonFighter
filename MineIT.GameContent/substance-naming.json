@@ -1,0 +1,158 @@
+{
+  "archetypes": [
+    {
+      "archetype": "metal",
+      "roots": [
+        "Xenth",
+        "Veyron",
+        "Noxal",
+        "Aethar",
+        "Quorin"
+      ],
+      "textures": [
+        "Rough",
+        "Smooth",
+        "Pitted",
+        "Jagged"
+      ],
+      "visuals": [
+        "Crimson",
+        "Azure",
+        "Obsidian",
+        "Silvery"
+      ]
+    },
+    {
+      "archetype": "silicate",
+      "roots": [
+        "Lytha",
+        "Quorel",
+        "Zeyran",
+        "Phael",
+        "Vitrin"
+      ],
+      "textures": [
+        "Crystalline",
+        "Glassy",
+        "Flaky",
+        "Granular"
+      ],
+      "visuals": [
+        "Translucent",
+        "Opaque",
+        "Pale",
+        "Veined"
+      ]
+    },
+    {
+      "archetype": "carbon",
+      "roots": [
+        "Anther",
+        "Velkin",
+        "Noxen",
+        "Tyrral",
+        "Keryx"
+      ],
+      "textures": [
+        "Powdery",
+        "Porous",
+        "Brittle",
+        "Viscous"
+      ],
+      "visuals": [
+        "Pitch-Black",
+        "Ashen",
+        "Smoky",
+        "Umber"
+      ]
+    },
+    {
+      "archetype": "organic",
+      "roots": [
+        "Mycor",
+        "Xylen",
+        "Phyris",
+        "Virdan",
+        "Sporax"
+      ],
+      "textures": [
+        "Fibrous",
+        "Spongy",
+        "Fleshy",
+        "Woody"
+      ],
+      "visuals": [
+        "Verdant",
+        "Sallow",
+        "Ochre",
+        "Sepia"
+      ]
+    },
+    {
+      "archetype": "water",
+      "roots": [
+        "Cryol",
+        "Thalen",
+        "Nerith",
+        "Velune",
+        "Aqualis"
+      ],
+      "textures": [
+        "Murky",
+        "Swirling",
+        "Clear",
+        "Bubbling"
+      ],
+      "visuals": [
+        "Cerulean",
+        "Emerald",
+        "Phosphorescent",
+        "Opalescent"
+      ]
+    },
+    {
+      "archetype": "salt",
+      "roots": [
+        "Halyx",
+        "Natrix",
+        "Kalyne",
+        "Vorell",
+        "Salyth"
+      ],
+      "textures": [
+        "Crusty",
+        "Granular",
+        "Powdery",
+        "Crystalline"
+      ],
+      "visuals": [
+        "Alabaster",
+        "Ivory",
+        "Rosy",
+        "Luminous"
+      ]
+    },
+    {
+      "archetype": "volatile",
+      "roots": [
+        "Aethon",
+        "Pnevar",
+        "Nebrix",
+        "Xyphor",
+        "Vaphel"
+      ],
+      "textures": [
+        "Diffuse",
+        "Dense",
+        "Swirling",
+        "Hazy"
+      ],
+      "visuals": [
+        "Neon",
+        "Violet",
+        "Crimson",
+        "Colorless"
+      ]
+    }
+  ]
+}

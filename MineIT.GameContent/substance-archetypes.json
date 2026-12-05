@@ -1,0 +1,74 @@
+{
+  "archetypes": [
+    {
+      "archetype": "metal",
+      "thermalRange": {
+        "minimumMeltingPointCelsius": 400,
+        "maximumMeltingPointCelsius": 1800,
+        "minimumBoilingPointCelsius": 1400,
+        "maximumBoilingPointCelsius": 4000,
+        "minimumTransitionGapCelsius": 1
+      }
+    },
+    {
+      "archetype": "silicate",
+      "thermalRange": {
+        "minimumMeltingPointCelsius": 500,
+        "maximumMeltingPointCelsius": 2000,
+        "minimumBoilingPointCelsius": 1800,
+        "maximumBoilingPointCelsius": 4000,
+        "minimumTransitionGapCelsius": 1
+      }
+    },
+    {
+      "archetype": "carbon",
+      "thermalRange": {
+        "minimumMeltingPointCelsius": -50,
+        "maximumMeltingPointCelsius": 1000,
+        "minimumBoilingPointCelsius": 200,
+        "maximumBoilingPointCelsius": 2500,
+        "minimumTransitionGapCelsius": 1
+      }
+    },
+    {
+      "archetype": "organic",
+      "thermalRange": {
+        "minimumMeltingPointCelsius": 0,
+        "maximumMeltingPointCelsius": 200,
+        "minimumBoilingPointCelsius": 100,
+        "maximumBoilingPointCelsius": 500,
+        "minimumTransitionGapCelsius": 1
+      }
+    },
+    {
+      "archetype": "water",
+      "thermalRange": {
+        "minimumMeltingPointCelsius": -100,
+        "maximumMeltingPointCelsius": 100,
+        "minimumBoilingPointCelsius": 50,
+        "maximumBoilingPointCelsius": 300,
+        "minimumTransitionGapCelsius": 1
+      }
+    },
+    {
+      "archetype": "salt",
+      "thermalRange": {
+        "minimumMeltingPointCelsius": 200,
+        "maximumMeltingPointCelsius": 1000,
+        "minimumBoilingPointCelsius": 1000,
+        "maximumBoilingPointCelsius": 2200,
+        "minimumTransitionGapCelsius": 1
+      }
+    },
+    {
+      "archetype": "volatile",
+      "thermalRange": {
+        "minimumMeltingPointCelsius": -250,
+        "maximumMeltingPointCelsius": -50,
+        "minimumBoilingPointCelsius": -200,
+        "maximumBoilingPointCelsius": 50,
+        "minimumTransitionGapCelsius": 1
+      }
+    }
+  ]
+}
