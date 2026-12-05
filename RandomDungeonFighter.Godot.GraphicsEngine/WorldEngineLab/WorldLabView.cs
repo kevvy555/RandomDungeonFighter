@@ -91,6 +91,11 @@ public partial class WorldLabView : SubViewportContainer
     public void Surface(CubeSphereSurfaceAddress address,int resolution,bool decorations,int? windowRadius=null)
     {
         if(Busy||_session is null)return;
+        if(_session.Edits.Count>0)
+        {
+            Publish("An edited patch is active. Resume excavation or reset edits before changing surface location.");
+            return;
+        }
         _surfaceResolution=Math.Clamp(resolution,8,64);_decorations=decorations;
         if(windowRadius is int radius)_windowRadius=Math.Clamp(radius,1,3);
         var session=_session;
@@ -102,25 +107,43 @@ public partial class WorldLabView : SubViewportContainer
     public void Excavation(int cells,double spacing)
     {
         if(Busy||_session is null||_surface is null)return;
+        if(_session.Edits.Count>0&&(cells!=_volumeCells||Math.Abs(spacing-_spacing)>1e-9))
+        {
+            Publish("Reset edits before changing the active patch resolution or extent.");return;
+        }
         if(cells!=_volumeCells||Math.Abs(spacing-_spacing)>1e-9)_volume=null;
         _volumeCells=Math.Clamp(cells,8,64);_spacing=Math.Clamp(spacing,.1,4);
         RebuildVolume();
     }
 
+    public void ResumeExcavation()
+    {
+        if(Busy||_session is null||_surface is null)return;
+        RebuildVolume();
+    }
+
+    private bool CurrentVolume=>_session is not null&&_volume is not null&&
+        _volume.Patch.Volume.Revision==_session.Edits.Revision;
+
     public void Edit(EditKind kind,BrushKind shape,Vector3D local,double radius)
     {
-        if(Busy||_session is null||_volume is null||_mode!="Excavation")return;
-        var session=_session;
-        session.Edits.Commit(new(Guid.NewGuid(),kind,shape,_volume.Grid.Frame.ToWorld(local),
-            new Vector3D(radius,radius,radius),BrushBasis.FromFrame(_volume.Grid.Frame)));
+        if(Busy||!CurrentVolume||_mode!="Excavation")return;
+        var grid=_volume!.Grid;
+        var edit=new Excavation(Guid.NewGuid(),kind,shape,grid.Frame.ToWorld(local),
+            new Vector3D(radius,radius,radius),BrushBasis.FromFrame(grid.Frame));
+        if(!grid.ContainsEdit(edit))
+        {
+            Publish("Brush exceeds the active patch or its one-cell transition collar.");return;
+        }
+        _session!.Edits.Commit(edit);
         RebuildVolume();
     }
 
     public void HighlightHybrid(bool enabled)
     {
         _highlightHybrid=enabled;
-        if(!Busy&&_mode=="Excavation"&&_volume is not null)
-            Replace(BuildVolumeDisplay(_volume));
+        if(!Busy&&_mode=="Excavation"&&CurrentVolume)
+            Replace(BuildVolumeDisplay(_volume!));
     }
 
     private Node3D BuildVolumeDisplay(LabVolumeBuild volume)
@@ -137,7 +160,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public void DropProbe()
     {
-        if(Busy||_session is null||_volume is null||_mode!="Excavation"||_display is null)return;
+        if(Busy||!CurrentVolume||_mode!="Excavation"||_display is null)return;
         ClearProbe();
         var grid=_volume.Grid;
         var top=grid.Min.Y+grid.Cells*grid.Spacing;
@@ -174,16 +197,22 @@ public partial class WorldLabView : SubViewportContainer
 
     public void TestDungeon()
     {
-        if(Busy||_session is null||_volume is null||_mode!="Excavation")return;
+        if(Busy||!CurrentVolume||_mode!="Excavation")return;
         var extent=_volumeCells*_spacing/2;
         var r=extent*.18;
-        var frame=_volume.Grid.Frame;
-        void Cut(BrushKind shape,Vector3D location,Vector3D size)=>
-            _session.Edits.Commit(new(Guid.NewGuid(),EditKind.Remove,shape,frame.ToWorld(location),size,BrushBasis.FromFrame(frame)));
-        Cut(BrushKind.Box,new(-extent*.36,-extent*.35,0),new(r,r,r*1.4));
-        Cut(BrushKind.Box,new(extent*.36,-extent*.35,0),new(r,r,r*1.4));
-        Cut(BrushKind.Box,new(0,-extent*.35,0),new(extent*.4,r*.65,r*.65));
-        Cut(BrushKind.Capsule,new(-extent*.36,-extent*.10,0),new(r*.6,extent*.4,r*.6));
+        var grid=_volume!.Grid;var frame=grid.Frame;
+        Excavation Cut(BrushKind shape,Vector3D location,Vector3D size)=>
+            new(Guid.NewGuid(),EditKind.Remove,shape,frame.ToWorld(location),size,BrushBasis.FromFrame(frame));
+        Excavation[] cuts=[
+            Cut(BrushKind.Box,new(-extent*.36,-extent*.35,0),new(r,r,r*1.4)),
+            Cut(BrushKind.Box,new(extent*.36,-extent*.35,0),new(r,r,r*1.4)),
+            Cut(BrushKind.Box,new(0,-extent*.35,0),new(extent*.4,r*.65,r*.65)),
+            Cut(BrushKind.Capsule,new(-extent*.36,-extent*.10,0),new(r*.6,extent*.4,r*.6))];
+        if(cuts.Any(c=>!grid.ContainsEdit(c)))
+        {
+            Publish("Test dungeon exceeds the active patch transition collar.");return;
+        }
+        foreach(var cut in cuts)_session!.Edits.Commit(cut);
         RebuildVolume();
     }
 
@@ -192,7 +221,7 @@ public partial class WorldLabView : SubViewportContainer
         if(Busy||_session is null)return;
         _session.Edits.Reset();
         if(_mode=="Excavation")RebuildVolume();
-        else Publish("Terrain edits reset.");
+        else { _volume=null;Publish("Terrain edits reset."); }
     }
 
     public void PlanetGlobe()
@@ -365,9 +394,13 @@ public partial class WorldLabView : SubViewportContainer
         }
         if(result.Volume is { } volume)
         {
+            if(volume.Patch.Volume.Revision!=_session!.Edits.Revision)
+                throw new InvalidOperationException("Rejected stale terrain build.");
+            var next=BuildVolumeDisplay(volume);
+            Replace(next);
             _volume=volume;_mode="Excavation";_focus=Vector3.Zero;
             if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
-            Replace(BuildVolumeDisplay(volume));UpdateCamera();
+            UpdateCamera();
             Publish($"Hybrid lab patch | {volume.Patch.Volume.Indices.Length/3:N0} volume triangles | {volume.Patch.HeightShell.Indices.Length/3:N0} shell triangles | revision {volume.Patch.Volume.Revision}\n"+
                 $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density | {volume.Patch.PromotedColumns} promoted outer columns | {volume.ResidentTiles} cached tiles ({volume.TileBytes/1048576d:F2} MiB)\n"+
                 volume.Geology+"\n"+(volume.Native is not null?"Native terrain clipped and joined with a boundary strip.":

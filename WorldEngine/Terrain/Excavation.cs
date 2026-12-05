@@ -66,6 +66,7 @@ public sealed class TerrainEdits
     private readonly List<Excavation> _edits = [];
     private readonly HashSet<Guid> _ids = [];
     public long Revision { get; private set; }
+    public int Count=>_edits.Count;
 
     public TerrainEdits(string frameId)
     {

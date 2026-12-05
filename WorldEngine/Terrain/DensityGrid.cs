@@ -55,6 +55,30 @@ public sealed class DensityGrid
         return (z*Edge+y)*Edge+x;
     }
 
+    /// <summary>Conservative shape bounds in the sample frame. The optional collar is
+    /// reserved for the native height/volume transition, not an engine-wide edit limit.</summary>
+    public bool ContainsEdit(Excavation edit,int collarCells=1)
+    {
+        ArgumentNullException.ThrowIfNull(edit);edit.Validate();
+        if(collarCells<0||collarCells*2>=Cells)throw new ArgumentOutOfRangeException(nameof(collarCells));
+        if(edit.Centre.FrameId!=Frame.Anchor.FrameId)return false;
+        var basis=edit.Basis??new BrushBasis(new(1,0,0),new(0,1,0),new(0,0,1));
+        var centre=Frame.ToLocal(edit.Centre);
+        double Radius(Vector3D axis)=>edit.Shape switch
+        {
+            BrushKind.Sphere=>edit.Dimensions.X,
+            BrushKind.Capsule=>edit.Dimensions.X+Math.Abs(Vector3D.Dot(axis,basis.Y))*edit.Dimensions.Y,
+            BrushKind.Box=>Math.Abs(Vector3D.Dot(axis,basis.X))*edit.Dimensions.X+
+                Math.Abs(Vector3D.Dot(axis,basis.Y))*edit.Dimensions.Y+
+                Math.Abs(Vector3D.Dot(axis,basis.Z))*edit.Dimensions.Z,
+            _=>throw new ArgumentOutOfRangeException(nameof(edit))
+        };
+        var margin=collarCells*Spacing;
+        bool Fits(double p,double r,double min)=>p-r>=min+margin&&p+r<=min+Cells*Spacing-margin;
+        return Fits(centre.X,Radius(Frame.East),Min.X)&&Fits(centre.Y,Radius(Frame.Up),Min.Y)&&
+            Fits(centre.Z,Radius(Frame.North),Min.Z);
+    }
+
     public double[] Evaluate(TerrainEditSnapshot edits,CancellationToken cancellation=default)
     {
         var values=(double[])_base.Clone();

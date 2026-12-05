@@ -61,6 +61,18 @@ public sealed class ExcavationTest
     }
 
     [Test]
+    public void EditBoundsReserveTheTransitionCollar()
+    {
+        var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));
+        var grid=DensityGrid.Sample(frame,new(-4,-4,-4),8,1,p=>frame.ToLocal(p).Y);
+        var basis=BrushBasis.FromFrame(frame);
+        var edit=new Excavation(Guid.NewGuid(),EditKind.Remove,BrushKind.Capsule,frame.Anchor,new(1,2,1),basis);
+        Assert.That(grid.ContainsEdit(edit),Is.True);
+        Assert.That(grid.ContainsEdit(edit with {Centre=frame.ToWorld(new(0,1,0))}),Is.False);
+        Assert.That(grid.ContainsEdit(edit with {Centre=frame.ToWorld(new(3,0,0))}),Is.False);
+    }
+
+    [Test]
     public void PlaneMeshingProducesOnlyZeroCrossings()
     {
         var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));

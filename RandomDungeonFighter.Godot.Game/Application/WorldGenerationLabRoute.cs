@@ -33,7 +33,7 @@ public static class WorldGenerationLabRoute
         var seed=Number(panel,"Universe seed",1729,int.MinValue,int.MaxValue,1);
         var showcase=new CheckButton {Text="MineIT showcase preset",ButtonPressed=true};panel.AddChild(showcase);
         var radiusOverride=Number(panel,"Planet radius km (0 = generated)",0,0,12000,10);
-        Button(panel,"Generate world",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
+        Button(panel,"Generate world (reset lab edits)",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
             radiusOverride.Value==0?null:radiusOverride.Value*1000));
         Button(panel,"Galaxy catalogue overview",preview.GalaxyOverview);
         Button(panel,"Solar system overview",preview.SolarSystem);
@@ -56,6 +56,7 @@ public static class WorldGenerationLabRoute
         var cells=Number(panel,"Density cells per axis",24,8,64,8);
         var spacing=Number(panel,"Spacing (m)",1,.1,4,.1);
         Button(panel,"Load density patch",()=>preview.Excavation((int)cells.Value,spacing.Value));
+        Button(panel,"Resume active excavation",preview.ResumeExcavation);
         var shape=new OptionButton();
         foreach(var s in Enum.GetValues<BrushKind>())shape.AddItem(s.ToString(),(int)s);
         panel.AddChild(shape);
@@ -73,7 +74,7 @@ public static class WorldGenerationLabRoute
         Button(panel,"Benchmark current view (5 CPU rebuilds)",preview.Benchmark);
         Button(panel,"Benchmark 2 km surface route",preview.BenchmarkTravel);
         Button(panel,"Export last benchmark JSON",preview.ExportBenchmark);
-        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nEdits are held in memory. Bounded native seam and collision probe. Mixed LOD, production gameplay and asset parity are pending.",
+        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nOne active edited patch in memory. Reset edits before changing location or patch size. Bounded native seam and collision probe. Mixed LOD, production gameplay and asset parity are pending.",
             AutowrapMode=TextServer.AutowrapMode.WordSmart});
         return root;
     }
