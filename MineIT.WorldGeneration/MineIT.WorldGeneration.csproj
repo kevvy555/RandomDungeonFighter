@@ -1,0 +1,16 @@
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>MineIT.WorldGeneration</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MineIT.WorldGeneration.Tests" />
+    <InternalsVisibleTo Include="MineIT.WorldGeneration.Integration.Tests" />
+    <InternalsVisibleTo Include="MineIT.GraphicsEngine.Tests" />
+  </ItemGroup>
+</Project>
