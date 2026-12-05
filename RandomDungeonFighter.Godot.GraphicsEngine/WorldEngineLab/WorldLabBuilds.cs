@@ -4,6 +4,7 @@ using MineIT.WorldGeneration.Coordinates.CubeSphere;
 using MineIT.WorldGeneration.Coordinates.Geometry;
 using MineIT.WorldGeneration.Terrain.Chunks;
 using MineIT.WorldGeneration.Terrain.Sampling;
+using MineIT.WorldGeneration.Terrain.Deposits;
 using WorldEngine.Generation;
 using WorldEngine.Spatial;
 using WorldEngine.Terrain;
@@ -15,7 +16,7 @@ public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddr
     SurfaceChunkMeshFactory.TerrainGeometry Mesh,SurfaceWaterMeshPlan Water,DecorationChunkResult Decoration);
 
 public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds);
-public sealed record LabVolumeBuild(DensityGrid Grid,DensityMesh Mesh,double Milliseconds);
+public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology);
 
 /// <summary>CPU-only jobs, with the source sampler used serially within each job.</summary>
 public static class WorldLabBuilds
@@ -52,7 +53,11 @@ public static class WorldLabBuilds
         var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,anchor);
         var grid=cached??DensityGrid.Sample(frame,new Vector3D(-extent,-extent,-extent),cells,spacing,
             session.Density.BaseDensity,token);
-        var mesh=MarchingCubes.Build(grid,edits,token);
-        return new(grid,mesh,watch.Elapsed.TotalMilliseconds);
+        var patch=MarchingCubes.BuildHybrid(grid,edits,cancellation:token);
+        var planet=session.World.Planet;
+        var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,anchor));
+        var bodies=QuarryGeologySampler.Query(planet,session.Surface,anchor);
+        var geology=$"Original surface: {sample.Material} | province: {sample.GeologyProvince} | source shallow bodies: {bodies.Count(b=>b.IsShallow)}";
+        return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology);
     }
 }

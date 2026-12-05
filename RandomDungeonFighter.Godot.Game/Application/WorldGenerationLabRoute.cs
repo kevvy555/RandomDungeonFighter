@@ -47,7 +47,9 @@ public static class WorldGenerationLabRoute
         Button(panel,"Load surface",()=>preview.Surface(new CubeSphereSurfaceAddress(
             (CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),(int)resolution.Value,trees.ButtonPressed));
         panel.AddChild(new HSeparator());
-        panel.AddChild(new Label {Text="Isolated volumetric patch"});
+        panel.AddChild(new Label {Text="Hybrid volumetric patch"});
+        var hybrid=new CheckButton {Text="Highlight height shell"};panel.AddChild(hybrid);
+        hybrid.Toggled+=preview.HighlightHybrid;
         var cells=Number(panel,"Density cells per axis",24,8,64,8);
         var spacing=Number(panel,"Spacing (m)",1,.1,4,.1);
         Button(panel,"Load density patch",()=>preview.Excavation((int)cells.Value,spacing.Value));
@@ -65,7 +67,7 @@ public static class WorldGenerationLabRoute
         Button(panel,"Carve test rooms and shaft",preview.TestDungeon);
         Button(panel,"Reset edits",preview.ResetEdits);
         Button(panel,"Benchmark current view (5 CPU rebuilds)",preview.Benchmark);
-        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nEdits are held in memory. Hybrid seams, production gameplay and native asset parity are pending.",
+        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nEdits are held in memory. Equal-resolution shell only. Native surface seams, production gameplay and asset parity are pending.",
             AutowrapMode=TextServer.AutowrapMode.WordSmart});
         return root;
     }

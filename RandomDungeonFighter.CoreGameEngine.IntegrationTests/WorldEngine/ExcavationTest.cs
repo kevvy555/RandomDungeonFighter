@@ -35,6 +35,21 @@ public sealed class ExcavationTest
     }
 
     [Test]
+    public void HybridPartitionsCoverExactlyTheOriginalPlaneTriangles()
+    {
+        var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));
+        var grid=DensityGrid.Sample(frame,new(-4,-4,-4),8,1,p=>frame.ToLocal(p).Y-.25);
+        var edits=new TerrainEdits("p").Snapshot();
+        var full=MarchingCubes.Build(grid,edits);
+        var hybrid=MarchingCubes.BuildHybrid(grid,edits);
+        Assert.That(hybrid.Volume.Indices.Length,Is.GreaterThan(0));
+        Assert.That(hybrid.HeightShell.Indices.Length,Is.GreaterThan(0));
+        Assert.That(hybrid.PromotedColumns,Is.Zero);
+        Assert.That(hybrid.Volume.Indices.Length+hybrid.HeightShell.Indices.Length,Is.EqualTo(full.Indices.Length));
+        Assert.That(hybrid.Volume.Vertices.Concat(hybrid.HeightShell.Vertices),Is.EquivalentTo(full.Vertices));
+    }
+
+    [Test]
     public void PlaneMeshingProducesOnlyZeroCrossings()
     {
         var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));

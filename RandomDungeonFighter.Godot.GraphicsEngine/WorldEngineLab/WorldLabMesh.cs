@@ -28,6 +28,14 @@ public static class WorldLabMesh
         return new MeshInstance3D {Mesh=mesh,MaterialOverride=material};
     }
 
+    public static Node3D Hybrid(HybridDensityPatch patch,Material rock,Material shell)
+    {
+        var root=new Node3D();
+        root.AddChild(Volume(patch.Volume,rock));
+        root.AddChild(Volume(patch.HeightShell,shell));
+        return root;
+    }
+
     public static Node3D SurfaceChunk(LabSurfaceChunk chunk,SurfaceTangentFrame frame,double radius,WorldLabMaterials materials)
     {
         var root=new Node3D();

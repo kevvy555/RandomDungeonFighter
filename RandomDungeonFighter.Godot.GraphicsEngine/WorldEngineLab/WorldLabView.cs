@@ -40,6 +40,7 @@ public partial class WorldLabView : SubViewportContainer
     private MetricPosition? _rebaseFocus;
     private MetricPosition? _rebaseCamera;
     private readonly BuildTimingSeries _benchmark=new(5);
+    private bool _highlightHybrid;
     private int _benchmarkRemaining;
     private string _benchmarkLabel="";
 
@@ -105,6 +106,23 @@ public partial class WorldLabView : SubViewportContainer
         session.Edits.Commit(new(Guid.NewGuid(),kind,shape,_volume.Grid.Frame.ToWorld(local),
             new Vector3D(radius,radius,radius),BrushBasis.FromFrame(_volume.Grid.Frame)));
         RebuildVolume();
+    }
+
+    public void HighlightHybrid(bool enabled)
+    {
+        _highlightHybrid=enabled;
+        if(!Busy&&_mode=="Excavation"&&_volume is not null)
+            Replace(BuildVolumeDisplay(_volume));
+    }
+
+    private Node3D BuildVolumeDisplay(LabVolumeBuild volume)
+    {
+        var rock=_materials!.Rock;
+        var shell=_highlightHybrid?new StandardMaterial3D
+        {
+            AlbedoColor=new Color("#669c68"),Roughness=.95f,CullMode=BaseMaterial3D.CullModeEnum.Disabled
+        }:rock;
+        return WorldLabMesh.Hybrid(volume.Patch,rock,shell);
     }
 
     public void TestDungeon()
@@ -223,9 +241,10 @@ public partial class WorldLabView : SubViewportContainer
         {
             _volume=volume;_mode="Excavation";_focus=Vector3.Zero;
             if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
-            Replace(WorldLabMesh.Volume(volume.Mesh,_materials!.Rock));UpdateCamera();
-            Publish($"Isolated density patch | {volume.Mesh.Indices.Length/3:N0} triangles | revision {volume.Mesh.Revision}\n"+
-                $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density. Hybrid seam integration pending.");
+            Replace(BuildVolumeDisplay(volume));UpdateCamera();
+            Publish($"Hybrid lab patch | {volume.Patch.Volume.Indices.Length/3:N0} volume triangles | {volume.Patch.HeightShell.Indices.Length/3:N0} shell triangles | revision {volume.Patch.Volume.Revision}\n"+
+                $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density | {volume.Patch.PromotedColumns} promoted outer columns\n"+
+                volume.Geology+"\nEqual-resolution collar only; native surface/LOD transition pending.");
             RecordBenchmark(volume.Milliseconds);
         }
     }
