@@ -31,7 +31,8 @@ public static class WorldLabGlobe
         {
             var samples=new SurfaceSample[resolution*resolution];
             session.Surface.SampleGrid(new SurfaceGridSampleRequest(session.World.Planet.PlanetId,
-                face,-1+step*.5,-1+step*.5,step,step,resolution,resolution,false,false),samples);
+                face,-1+step*.5,-1+step*.5,step,step,resolution,resolution,false,false),samples,
+                new SurfaceGridSampleOptions(MaxParallelism:1,CancellationToken:token,BakeSlope:false));
             for(int z=0;z<resolution;z++)
             {
                 token.ThrowIfCancellationRequested();

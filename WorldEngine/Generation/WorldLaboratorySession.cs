@@ -7,6 +7,7 @@ using MineIT.WorldGeneration.Planet.Create;
 using MineIT.WorldGeneration.Planet.Definition;
 using MineIT.WorldGeneration.Terrain.Sampling;
 using WorldEngine.Terrain;
+using WorldEngine.Spatial;
 
 namespace WorldEngine.Generation;
 
@@ -18,6 +19,7 @@ public sealed class WorldLaboratorySession
     public TerrainEdits Edits { get; }
     public PlanetDensityField Density { get; }
     public int Seed { get; }
+    public ReferenceFrameRegistry Frames { get; }
 
     private WorldLaboratorySession(int seed,ProceduralWorldCreateResult world)
     {
@@ -25,6 +27,7 @@ public sealed class WorldLaboratorySession
         Surface=PlanetSurfaceFactory.CreateSampler(world.Planet);
         Edits=new(world.Planet.PlanetId);
         Density=new(world.Planet,Surface);
+        Frames=PlanetaryFrameFactory.Create(world.HomeSystem,world.ActivePlanetHeader,world.Planet.PlanetId);
     }
 
     public static WorldLaboratorySession Create(int seed,string generationRoot,double? radiusOverride=null,bool showcase=true,string? tuningRoot=null)
