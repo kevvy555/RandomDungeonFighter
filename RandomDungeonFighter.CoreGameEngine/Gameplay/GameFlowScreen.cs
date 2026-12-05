@@ -23,5 +23,6 @@ public enum GameFlowScreen
     BodyDamage,
     Inventory,
     DungeonBrowser,
-    BodyGeneration
+    BodyGeneration,
+    WorldGenerationLab
 }

@@ -6,12 +6,17 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../WorldEngine/WorldEngine.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.CoreGameEngine/RandomDungeonFighter.CoreGameEngine.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.DAL/RandomDungeonFighter.DAL.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.Godot.GraphicsEngine/RandomDungeonFighter.Godot.GraphicsEngine.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.Godot.UI/RandomDungeonFighter.Godot.UI.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="../MineIT.GenerationContent/*.json" Link="WorldEngine/GenerationContent/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../MineIT.GameContent/*.json" Link="WorldEngine/GameContent/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../MineIT.GameTuning/*.json" Link="WorldEngine/GameTuning/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="WorldEngineAssets/Ground/*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../RandomDungeonFighter.DAL/Data/**/*.json"
              Link="Data/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest"

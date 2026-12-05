@@ -28,6 +28,7 @@ public static class MainMenuScreen
         card.AddChild(GameControls.ActionButton("Control Testing", flow.GoToControlTesting));
         card.AddChild(GameControls.ActionButton("Arena", flow.GoToArenaSetup));
         card.AddChild(GameControls.ActionButton("Body Generation", flow.GoToBodyGeneration));
+        card.AddChild(GameControls.ActionButton("World Generation Lab", flow.GoToWorldGenerationLab));
         card.AddChild(GameControls.ActionButton("Quit", quit));
         start.TreeEntered += () => start.CallDeferred("grab_focus");
         return root;

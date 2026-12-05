@@ -1,0 +1,288 @@
+using Godot;
+using MineIT.Godot.GraphicsEngine.World.Coordinates;
+using MineIT.WorldGeneration.Coordinates.CubeSphere;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using WorldEngine.Generation;
+using WorldEngine.Spatial;
+using WorldEngine.Terrain;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+
+/// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
+public partial class WorldLabView : SubViewportContainer
+{
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume);
+    private readonly CancellationTokenSource _lifetime=new();
+    private SubViewport _viewport=null!;
+    private Node3D _scene=null!;
+    private Camera3D _camera=null!;
+    private Node3D? _display;
+    private Task<JobResult>? _job;
+    private WorldLaboratorySession? _session;
+    private LabSurfaceBuild? _surface;
+    private LabVolumeBuild? _volume;
+    private WorldLabMaterials? _materials;
+    private CubeSphereSurfaceAddress _anchor;
+    private string _mode="Surface";
+    private Vector3 _focus;
+    private float _yaw=.8f,_pitch=.6f,_distance=800;
+    private int _surfaceResolution=32,_volumeCells=24;
+    private double _spacing=1;
+    private bool _decorations=true;
+    private bool _orbit;
+    private double _statusElapsed;
+    private string _last="Generate a planet to begin.";
+    private Node3D? _pendingSurfaceRoot;
+    private Queue<LabSurfaceChunk>? _pendingSurfaceChunks;
+    private LabSurfaceBuild? _pendingSurfaceBuild;
+    private float _pendingDistance=800;
+
+    public event Action<string>? StatusChanged;
+    public bool Busy=>_job is not null||_pendingSurfaceChunks is not null;
+    public bool HasWorld=>_session is not null;
+    public string WorldSummary => _session is null ? "No world generated." :
+        $"{_session.World.Universe.Name} | {_session.World.HomeGalaxy.Name} | {_session.World.HomeSystem.Name}\n"+
+        $"{_session.World.Planet.DisplayName} | {_session.World.Planet.RadiusMeters/1000:N0} km radius | seed {_session.Seed}\n"+
+        $"{_session.World.HomeSystem.Planets.Count} bodies | generation {_session.World.Planet.GenerationVersion}";
+
+    public override void _Ready()
+    {
+        Stretch=true;FocusMode=FocusModeEnum.All;
+        _viewport=new SubViewport {OwnWorld3D=true,Size=new Vector2I(1000,650),
+            RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
+        AddChild(_viewport);
+        _scene=new Node3D();_viewport.AddChild(_scene);
+        var environment=new global::Godot.Environment {BackgroundMode=global::Godot.Environment.BGMode.Color,
+            BackgroundColor=new Color("#a7c4da"),AmbientLightSource=global::Godot.Environment.AmbientSource.Color,
+            AmbientLightColor=new Color("#b9c7cf"),AmbientLightEnergy=.65f};
+        _scene.AddChild(new WorldEnvironment {Environment=environment});
+        _scene.AddChild(new DirectionalLight3D {RotationDegrees=new Vector3(-55,-35,0),
+            LightEnergy=1.1f,ShadowEnabled=true});
+        _camera=new Camera3D {Near=.05f,Far=18000,Current=true};
+        _scene.AddChild(_camera);UpdateCamera();
+    }
+
+    public void Generate(int seed,bool showcase=true)
+    {
+        if(Busy)return;
+        var root=Path.Combine(AppContext.BaseDirectory,"WorldEngine","GenerationContent");
+        var address=new CubeSphereSurfaceAddress(CubeSphereFaceId.PositiveZ,0,0,0);
+        Start("Generating original MineIT world...",token=>
+        {
+            var session=WorldLaboratorySession.Create(seed,root,showcase:showcase);
+            token.ThrowIfCancellationRequested();
+            return new(session,WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token),null);
+        });
+    }
+
+    public void Surface(CubeSphereSurfaceAddress address,int resolution,bool decorations)
+    {
+        if(Busy||_session is null)return;
+        _surfaceResolution=Math.Clamp(resolution,8,64);_decorations=decorations;
+        var session=_session;
+        Start("Sampling surface chunks...",token=>new(session,
+            WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token),null));
+    }
+
+    public void Excavation(int cells,double spacing)
+    {
+        if(Busy||_session is null||_surface is null)return;
+        if(cells!=_volumeCells||Math.Abs(spacing-_spacing)>1e-9)_volume=null;
+        _volumeCells=Math.Clamp(cells,8,64);_spacing=Math.Clamp(spacing,.1,4);
+        RebuildVolume();
+    }
+
+    public void Edit(EditKind kind,BrushKind shape,Vector3D local,double radius)
+    {
+        if(Busy||_session is null||_volume is null||_mode!="Excavation")return;
+        var session=_session;
+        session.Edits.Commit(new(Guid.NewGuid(),kind,shape,_volume.Grid.Frame.ToWorld(local),
+            new Vector3D(radius,radius,radius)));
+        RebuildVolume();
+    }
+
+    public void TestDungeon()
+    {
+        if(Busy||_session is null||_volume is null||_mode!="Excavation")return;
+        var extent=_volumeCells*_spacing/2;
+        var r=extent*.18;
+        var frame=_volume.Grid.Frame;
+        void Cut(BrushKind shape,Vector3D location,Vector3D size)=>
+            _session.Edits.Commit(new(Guid.NewGuid(),EditKind.Remove,shape,frame.ToWorld(location),size));
+        Cut(BrushKind.Box,new(-extent*.36,-extent*.35,0),new(r,r,r*1.4));
+        Cut(BrushKind.Box,new(extent*.36,-extent*.35,0),new(r,r,r*1.4));
+        Cut(BrushKind.Box,new(0,-extent*.35,0),new(extent*.4,r*.65,r*.65));
+        Cut(BrushKind.Capsule,new(-extent*.36,-extent*.10,0),new(r*.6,extent*.4,r*.6));
+        RebuildVolume();
+    }
+
+    public void ResetEdits()
+    {
+        if(Busy||_session is null)return;
+        _session.Edits.Reset();
+        if(_mode=="Excavation")RebuildVolume();
+        else Publish("Terrain edits reset.");
+    }
+
+    public void SolarSystem()
+    {
+        if(Busy||_session is null)return;
+        _mode="Solar system";_focus=Vector3.Zero;_distance=60;
+        Replace(WorldLabSolarSystem.Create(_session.World.HomeSystem));UpdateCamera();
+        Publish("Generated star system. Orbit distances scaled; body sizes exaggerated for display.");
+    }
+
+    public void Benchmark()
+    {
+        if(Busy||_session is null)return;
+        if(_mode=="Excavation")RebuildVolume();
+        else Surface(_anchor,_surfaceResolution,_decorations);
+    }
+
+    private void RebuildVolume()
+    {
+        var session=_session!;
+        var snapshot=session.Edits.Snapshot();
+        var grid=_volume?.Grid;
+        Start("Building bounded density mesh...",token=>new(session,null,
+            WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token)));
+    }
+
+    private void Start(string message,Func<CancellationToken,JobResult> work)
+    {
+        Publish(message);
+        var token=_lifetime.Token;
+        _job=Task.Run(()=>work(token),token);
+    }
+
+    public override void _Process(double delta)
+    {
+        if(_job is {IsCompleted:true} completed)
+        {
+            _job=null;
+            try { Apply(completed.GetAwaiter().GetResult()); }
+            catch(OperationCanceledException) { Publish("Cancelled."); }
+            catch(Exception error) { GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
+        }
+        if(_pendingSurfaceChunks is not null) UploadNextChunk();
+        if(HasFocus()&&!Busy) Move((float)Math.Min(delta,.1));
+        _statusElapsed+=delta;
+        if(_statusElapsed>=.5)
+        {
+            _statusElapsed=0;
+            StatusChanged?.Invoke($"{_last}\nFPS {Engine.GetFramesPerSecond():F0} | managed memory {GC.GetTotalMemory(false)/1048576d:F1} MiB");
+        }
+    }
+
+    private void Apply(JobResult result)
+    {
+        if(!ReferenceEquals(_session,result.Session))
+        {
+            _session=result.Session;_materials=new WorldLabMaterials(_session.World.Planet.PlanetType);
+            _volume=null;_surface=null;
+        }
+        if(result.Surface is { } surface)
+        {
+            _pendingSurfaceRoot=new Node3D();
+            _pendingSurfaceBuild=surface;
+            _pendingSurfaceChunks=new Queue<LabSurfaceChunk>(surface.Chunks);
+            _pendingDistance=_mode=="Surface"?_distance:800;
+            Publish($"Surface CPU build {surface.Milliseconds:F0} ms; uploading chunks.");
+        }
+        if(result.Volume is { } volume)
+        {
+            _volume=volume;_mode="Excavation";_focus=Vector3.Zero;
+            if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
+            Replace(WorldLabMesh.Volume(volume.Mesh,_materials!.Rock));UpdateCamera();
+            Publish($"Isolated density patch | {volume.Mesh.Indices.Length/3:N0} triangles | revision {volume.Mesh.Revision}\n"+
+                $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density. Hybrid seam integration pending.");
+        }
+    }
+
+    private void UploadNextChunk()
+    {
+        try
+        {
+            var surface=_pendingSurfaceBuild!;
+            if(_pendingSurfaceChunks!.TryDequeue(out var chunk))
+            {
+                var radius=_session!.World.Planet.RadiusMeters;
+                var frame=SurfaceTangentFrame.Create(surface.Anchor,radius);
+                _pendingSurfaceRoot!.AddChild(WorldLabMesh.SurfaceChunk(chunk,frame,radius,_materials!));
+                return;
+            }
+            var root=_pendingSurfaceRoot!;
+            _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
+            _surface=surface;_anchor=surface.Anchor;_volume=null;_mode="Surface";_focus=Vector3.Zero;
+            _distance=_pendingDistance;
+            Replace(root);UpdateCamera();
+            Publish($"{surface.Chunks.Count} surface chunks | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
+                $"{surface.Milliseconds:F0} ms CPU | {_materials!.MissingTextures} missing source textures (diagnostic colour fallback)");
+        }
+        catch(Exception error)
+        {
+            _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;_pendingSurfaceChunks=null;
+            GD.PushError(error.ToString());Publish("Surface upload failed: "+error.Message);
+        }
+    }
+
+    private void Replace(Node3D next)
+    {
+        if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();}
+        _display=next;_scene.AddChild(next);
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if(e is InputEventMouseButton b)
+        {
+            if(b.ButtonIndex==MouseButton.Right){_orbit=b.Pressed;if(b.Pressed)GrabFocus();AcceptEvent();}
+            if(b.Pressed&&b.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                _distance=Math.Clamp(_distance*(b.ButtonIndex==MouseButton.WheelUp?.82f:1.22f),.5f,6000);
+                UpdateCamera();AcceptEvent();
+            }
+        }
+        if(e is InputEventMouseMotion m&&_orbit)
+        {
+            _yaw-=m.Relative.X*.008f;_pitch=Math.Clamp(_pitch+m.Relative.Y*.008f,-1.45f,1.45f);
+            UpdateCamera();AcceptEvent();
+        }
+    }
+
+    private void Move(float delta)
+    {
+        float x=(Input.IsPhysicalKeyPressed(Key.D)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)?1:0);
+        float z=(Input.IsPhysicalKeyPressed(Key.S)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)?1:0);
+        float y=(Input.IsPhysicalKeyPressed(Key.E)?1:0)-(Input.IsPhysicalKeyPressed(Key.Q)?1:0);
+        if(x==0&&y==0&&z==0)return;
+        var speed=Math.Clamp(_distance*.6f,2,500);
+        var right=new Vector3(MathF.Cos(_yaw),0,-MathF.Sin(_yaw));
+        var back=new Vector3(MathF.Sin(_yaw),0,MathF.Cos(_yaw));
+        _focus+=(right*x+back*z+Vector3.Up*y)*speed*delta;
+        UpdateCamera();
+        if(_mode=="Surface"&&_session is not null&&new Vector2(_focus.X,_focus.Z).Length()>500)
+        {
+            var radius=_session.World.Planet.RadiusMeters;
+            var frame=new LocalPlanetFrame(_session.World.Planet.PlanetId,radius,_anchor);
+            var p=frame.ToWorld(new Vector3D(_focus.X,0,_focus.Z));
+            Surface(PlanetCoordinates.ToSurface(p,radius),_surfaceResolution,_decorations);
+        }
+    }
+
+    private void UpdateCamera()
+    {
+        _camera.Position=_focus+new Vector3(MathF.Sin(_yaw)*MathF.Cos(_pitch),MathF.Sin(_pitch),
+            MathF.Cos(_yaw)*MathF.Cos(_pitch))*_distance;
+        _camera.LookAt(_focus,Vector3.Up);
+    }
+
+    private void Publish(string text){_last=text;StatusChanged?.Invoke(text);}
+    public override void _ExitTree()
+    {
+        _lifetime.Cancel();
+        _pendingSurfaceRoot?.Free();
+        if(_job is { } task)_=task.ContinueWith(t=>{_ = t.Exception;_lifetime.Dispose();},TaskScheduler.Default);
+        else _lifetime.Dispose();
+    }
+}

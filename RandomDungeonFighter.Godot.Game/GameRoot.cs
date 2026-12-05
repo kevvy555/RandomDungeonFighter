@@ -501,6 +501,7 @@ public partial class GameRoot : Node
             Services.Catalog!.Definitions,Services.Crafting.Derived));
         Routes.Register(GameFlowScreen.ArenaFight,_=>CreateArenaFightScreen());
         Routes.Register(GameFlowScreen.BodyGeneration,_=>BodyGenerationRoute.Create(flow.GoToMainMenu));
+        Routes.Register(GameFlowScreen.WorldGenerationLab,_=>WorldGenerationLabRoute.Create(flow.GoToMainMenu));
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
             _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage, flow.GoToInventory, Services.Catalog?.Definitions,flow.GoToDungeonBrowser);

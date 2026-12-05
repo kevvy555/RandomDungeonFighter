@@ -1,6 +1,8 @@
 using MineIT.Content.Json;
 using MineIT.SubstanceSystem.Content;
 using MineIT.WorldGeneration.Content;
+using MineIT.WorldGeneration.Universe;
+using MineIT.WorldGeneration.SolarSystem;
 using MineIT.WorldGeneration.Planet.Create;
 using MineIT.WorldGeneration.Planet.Definition;
 using MineIT.WorldGeneration.Terrain.Sampling;
@@ -25,15 +27,30 @@ public sealed class WorldLaboratorySession
         Density=new(world.Planet,Surface);
     }
 
-    public static WorldLaboratorySession Create(int seed,string generationRoot,double? radiusOverride=null)
+    public static WorldLaboratorySession Create(int seed,string generationRoot,double? radiusOverride=null,bool showcase=true)
     {
         var load=new JsonGenerationContentSource().Load(new GenerationContentLoadOptions(generationRoot));
         var errors=load.Issues.Where(x=>x.Severity==GenerationContentValidationSeverity.Error).ToArray();
         if(errors.Length>0) throw new InvalidDataException(string.Join(Environment.NewLine,errors.Select(x=>x.Message)));
         if(radiusOverride is double radius && (!double.IsFinite(radius)||radius<=0))
             throw new ArgumentOutOfRangeException(nameof(radiusOverride));
-        var world=PlanetTypeShowcaseWorldFactory.Create(seed,load.Catalog,PlanetCreateTuning.Default,
-            landingRadiusMetersOverride:radiusOverride);
+        var world=showcase ? PlanetTypeShowcaseWorldFactory.Create(seed,load.Catalog,PlanetCreateTuning.Default,
+            landingRadiusMetersOverride:radiusOverride) : CreateGenerated(seed,load.Catalog,radiusOverride);
         return new(seed,world);
+    }
+
+    private static ProceduralWorldCreateResult CreateGenerated(int seed,GenerationContentCatalog catalog,double? radius)
+    {
+        var tuning=PlanetCreateTuning.Default;
+        var universe=UniverseGenerator.Create(seed,catalog,tuning:tuning.Universe);
+        var home=PlayerHomeSystemSelector.Select(universe,catalog,tuning.Galaxy);
+        var system=home.StarSystem;
+        var rocky=system.Planets.Where(p=>p.BodyKind.Equals("RockyPlanet",StringComparison.OrdinalIgnoreCase)).ToArray();
+        var header=rocky.FirstOrDefault(p=>p.OrbitZone.Equals("Habitable",StringComparison.OrdinalIgnoreCase))
+            ??rocky.FirstOrDefault()??throw new InvalidOperationException("Generated system has no rocky planet; try another seed or showcase.");
+        var metres=radius??header.RadiusKm*1000;
+        header=header with {RadiusKm=metres/1000};
+        var context=PlanetCreateContextBuilder.BuildFromExistingWorld(header,system,home.Home.Galaxy,universe,catalog,tuning,metres);
+        return new(universe,home.Home.Galaxy,system,header,PlanetCreatePipeline.Create(context));
     }
 }

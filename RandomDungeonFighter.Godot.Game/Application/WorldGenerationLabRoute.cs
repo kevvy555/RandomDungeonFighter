@@ -1,0 +1,82 @@
+using Godot;
+using MineIT.WorldGeneration.Coordinates.CubeSphere;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+using WorldEngine.Terrain;
+
+namespace RandomDungeonFighter.Godot.Game.Application;
+
+/// <summary>Host composition for the laboratory; independent of the current campaign.</summary>
+public static class WorldGenerationLabRoute
+{
+    public static Control Create(Action back)
+    {
+        var root=new VBoxContainer();
+        root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var top=new HBoxContainer();
+        root.AddChild(top);
+        top.AddChild(new Label {Text="World Generation Lab"});
+        Button(top,"Back",back);
+        var split=new HSplitContainer {SizeFlagsVertical=Control.SizeFlags.ExpandFill};
+        root.AddChild(split);
+        var preview=new WorldLabView {CustomMinimumSize=new Vector2(600,420),
+            SizeFlagsHorizontal=Control.SizeFlags.ExpandFill,SizeFlagsVertical=Control.SizeFlags.ExpandFill};
+        split.AddChild(preview);
+        var scroll=new ScrollContainer {CustomMinimumSize=new Vector2(330,0)};
+        split.AddChild(scroll);
+        var panel=new VBoxContainer {SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
+        scroll.AddChild(panel);
+        var summary=new Label {Text="No world generated.",AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        var status=new Label {Text="Generate a planet to begin.",AutowrapMode=TextServer.AutowrapMode.WordSmart};
+        panel.AddChild(summary);panel.AddChild(status);
+        preview.StatusChanged+=message=>{summary.Text=preview.WorldSummary;status.Text=message;};
+        var seed=Number(panel,"Universe seed",1729,int.MinValue,int.MaxValue,1);
+        var showcase=new CheckButton {Text="MineIT showcase preset",ButtonPressed=true};panel.AddChild(showcase);
+        Button(panel,"Generate world",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed));
+        Button(panel,"Solar system overview",preview.SolarSystem);
+        var face=new OptionButton();
+        foreach(var f in Enum.GetValues<CubeSphereFaceId>())face.AddItem(f.ToString(),(int)f);
+        for(int i=0;i<face.ItemCount;i++)if(face.GetItemId(i)==(int)CubeSphereFaceId.PositiveZ)face.Select(i);
+        panel.AddChild(new Label {Text="Surface location"});panel.AddChild(face);
+        var u=Number(panel,"U",0,-1,1,.01);
+        var v=Number(panel,"V",0,-1,1,.01);
+        var resolution=Number(panel,"Surface subdivisions",32,8,64,8);
+        var trees=new CheckButton {Text="Trees and rocks",ButtonPressed=true};panel.AddChild(trees);
+        Button(panel,"Load surface",()=>preview.Surface(new CubeSphereSurfaceAddress(
+            (CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),(int)resolution.Value,trees.ButtonPressed));
+        panel.AddChild(new HSeparator());
+        panel.AddChild(new Label {Text="Isolated volumetric patch"});
+        var cells=Number(panel,"Density cells per axis",24,8,64,8);
+        var spacing=Number(panel,"Spacing (m)",1,.1,4,.1);
+        Button(panel,"Load density patch",()=>preview.Excavation((int)cells.Value,spacing.Value));
+        var shape=new OptionButton();
+        foreach(var s in Enum.GetValues<BrushKind>())shape.AddItem(s.ToString(),(int)s);
+        panel.AddChild(shape);
+        var x=Number(panel,"Brush X (m)",0,-128,128,.25);
+        var y=Number(panel,"Brush Y (m)",-1,-128,128,.25);
+        var z=Number(panel,"Brush Z (m)",0,-128,128,.25);
+        var radius=Number(panel,"Brush radius / half extent (m)",3,.1,32,.1);
+        void Brush(EditKind kind)=>preview.Edit(kind,(BrushKind)shape.GetSelectedId(),
+            new Vector3D(x.Value,y.Value,z.Value),radius.Value);
+        Button(panel,"Remove terrain",()=>Brush(EditKind.Remove));
+        Button(panel,"Add terrain",()=>Brush(EditKind.Add));
+        Button(panel,"Carve test rooms and shaft",preview.TestDungeon);
+        Button(panel,"Reset edits",preview.ResetEdits);
+        Button(panel,"Benchmark current view",preview.Benchmark);
+        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nEdits are held in memory. Hybrid seams, production gameplay and native asset parity are pending.",
+            AutowrapMode=TextServer.AutowrapMode.WordSmart});
+        return root;
+    }
+
+    private static SpinBox Number(Container parent,string label,double value,double min,double max,double step)
+    {
+        parent.AddChild(new Label {Text=label});
+        var input=new SpinBox {MinValue=min,MaxValue=max,Step=step,Value=value};
+        parent.AddChild(input);return input;
+    }
+
+    private static void Button(Container parent,string label,Action action)
+    {
+        var button=new Button {Text=label};button.Pressed+=action;parent.AddChild(button);
+    }
+}
