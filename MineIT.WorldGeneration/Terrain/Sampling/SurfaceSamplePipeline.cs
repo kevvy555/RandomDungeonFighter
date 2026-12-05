@@ -117,6 +117,10 @@ internal sealed class SurfaceSamplePipeline
     /// features, and bathymetry. Order matters: suppress procedural mountains before basins,
     /// apply basin depression, then add placed mountain uplift, then deepen open ocean.
     /// </summary>
+    // RDF lab adapter: expose the identical canonical height stage without climate/classification.
+    internal double SampleHeight(CubeSphereSurfaceAddress address)=>
+        EvaluateHeight(ResolveCoordinates(address,false)).HeightMeters;
+
     private SurfaceSampleHeightStageResult EvaluateHeight(SurfaceSampleCoordinates coords)
     {
         TerrainNoiseLayerEvaluation evaluation = TerrainHeightEvaluation.EvaluateNoiseLayers(_planet, coords.UnitDirection);

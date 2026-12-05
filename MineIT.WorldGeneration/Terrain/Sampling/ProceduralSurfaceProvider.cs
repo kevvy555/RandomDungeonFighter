@@ -175,6 +175,14 @@ public sealed class ProceduralSurfaceProvider : IPlanetSurfaceSampler
 
 
 
+    // RDF lab adapter: height is independent of the later hydrology/climate/classification stages.
+    public double SampleHeight(SurfaceSampleRequest request)
+    {
+        if(!string.Equals(request.PlanetId,_planet.PlanetId,StringComparison.Ordinal))
+            throw new ArgumentException("Wrong planet.",nameof(request));
+        return _pipeline.SampleHeight(request.Address);
+    }
+
     private SurfaceSample SampleAt(
         CubeSphereSurfaceAddress address,
         bool includeSlope,

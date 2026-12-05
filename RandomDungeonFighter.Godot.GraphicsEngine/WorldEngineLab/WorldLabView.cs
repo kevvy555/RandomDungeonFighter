@@ -14,6 +14,15 @@ public partial class WorldLabView : SubViewportContainer
 {
     private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null);
     private readonly CancellationTokenSource _lifetime=new();
+    private CancellationTokenSource? _jobCancellation;
+    private readonly LabLoadProgress _progress=new();
+    public LabProgressSnapshot LoadingProgress=>_progress.Current;
+    public bool CanEdit=>!Busy&&CurrentVolume&&_mode=="Excavation";
+    public bool CanLoadPatch=>!Busy&&_surface is not null;
+    public bool CanLoadSurface=>!Busy&&_session is not null&&_session.Edits.Count==0;
+    public bool CanTravelBenchmark=>CanLoadSurface&&_mode=="Surface";
+    public bool CanBenchmark=>!Busy&&(_mode=="Surface"&&CanLoadSurface||CanEdit);
+    public bool CanExportBenchmark=>!Busy&&_lastBenchmark is not null;
     private SubViewport _viewport=null!;
     private Node3D _scene=null!;
     private Camera3D _camera=null!;
@@ -84,7 +93,7 @@ public partial class WorldLabView : SubViewportContainer
         {
             var session=WorldLaboratorySession.Create(seed,root,radiusOverride,showcase);
             token.ThrowIfCancellationRequested();
-            return new(session,WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius),null);
+            return new(session,WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius,progress:_progress),null);
         });
     }
 
@@ -101,7 +110,7 @@ public partial class WorldLabView : SubViewportContainer
         var session=_session;
         var previous=_benchmarkRemaining>0&&!_benchmarkTravel?null:_surface;
         Start("Sampling surface chunks...",token=>new(session,
-            WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius,previous),null));
+            WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius,previous,_progress),null));
     }
 
     public void Excavation(int cells,double spacing)
@@ -228,7 +237,7 @@ public partial class WorldLabView : SubViewportContainer
     {
         if(Busy||_session is null)return;
         var session=_session;
-        Start("Sampling all six planet faces...",token=>new(session,null,null,WorldLabGlobe.Build(session,24,token)));
+        Start("Sampling all six planet faces...",token=>new(session,null,null,WorldLabGlobe.Build(session,12,token,_progress)));
     }
 
     private void PickGlobe(Vector2 position)
@@ -341,14 +350,27 @@ public partial class WorldLabView : SubViewportContainer
         var grid=_volume?.Grid;
         var surface=_surface;
         Start("Building bounded density mesh...",token=>new(session,null,
-            WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token,surface)));
+            WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token,surface,_progress)));
     }
 
     private void Start(string message,Func<CancellationToken,JobResult> work)
     {
-        Publish(message);
-        var token=_lifetime.Token;
+        _jobCancellation=CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        var token=_jobCancellation.Token;
+        _progress.Report(message);
         _job=Task.Run(()=>work(token),token);
+        Publish(message);
+    }
+
+    public void CancelLoading()
+    {
+        _jobCancellation?.Cancel();
+        if(_pendingSurfaceChunks is not null)
+        {
+            _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceChunks=null;_pendingSurfaceBuild=null;
+            _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;
+            Publish("Surface upload cancelled; previous display retained.");
+        }
     }
 
     public override void _Process(double delta)
@@ -357,7 +379,9 @@ public partial class WorldLabView : SubViewportContainer
         if(_job is {IsCompleted:true} completed)
         {
             _job=null;
-            try { Apply(completed.GetAwaiter().GetResult()); }
+            var cancelled=_jobCancellation?.IsCancellationRequested==true;
+            _jobCancellation?.Dispose();_jobCancellation=null;
+            try { var result=completed.GetAwaiter().GetResult();if(cancelled)throw new OperationCanceledException();Apply(result); }
             catch(OperationCanceledException) { _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
             catch(Exception error) { _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
@@ -389,6 +413,7 @@ public partial class WorldLabView : SubViewportContainer
             _pendingSurfaceRoot=new Node3D();
             _pendingSurfaceBuild=surface;
             _pendingSurfaceChunks=new Queue<LabSurfaceChunk>(surface.Chunks);
+            _progress.Report("Uploading surface meshes",0,surface.Chunks.Count);
             _pendingDistance=_mode=="Surface"?_distance:800;
             Publish($"Surface CPU build {surface.Milliseconds:F0} ms; uploading chunks.");
         }
@@ -419,6 +444,7 @@ public partial class WorldLabView : SubViewportContainer
                 var radius=_session!.World.Planet.RadiusMeters;
                 var frame=SurfaceTangentFrame.Create(surface.Anchor,radius);
                 _pendingSurfaceRoot!.AddChild(WorldLabMesh.SurfaceChunk(chunk,frame,radius,_materials!));
+                _progress.Report("Uploading surface meshes",surface.Chunks.Count-_pendingSurfaceChunks.Count,surface.Chunks.Count);
                 return;
             }
             var root=_pendingSurfaceRoot!;
@@ -515,8 +541,9 @@ public partial class WorldLabView : SubViewportContainer
     public override void _ExitTree()
     {
         _lifetime.Cancel();
+        _jobCancellation?.Cancel();
         _pendingSurfaceRoot?.Free();
-        if(_job is { } task)_=task.ContinueWith(t=>{_ = t.Exception;_lifetime.Dispose();},TaskScheduler.Default);
+        if(_job is { } task)_=task.ContinueWith(t=>{_ = t.Exception;_jobCancellation?.Dispose();_lifetime.Dispose();},TaskScheduler.Default);
         else _lifetime.Dispose();
     }
 }

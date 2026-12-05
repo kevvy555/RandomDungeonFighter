@@ -13,8 +13,9 @@ public sealed class PlanetDensityField(PlanetDefinition planet, IPlanetSurfaceSa
         var metres=position.ToMetres();
         if(metres.LengthSquared()<=1e-24) return -planet.RadiusMeters;
         var address=PlanetCoordinates.ToSurface(position,planet.RadiusMeters);
-        var sample=sampler.Sample(new SurfaceSampleRequest(planet.PlanetId,address with {ElevationMeters=0},false));
-        return address.ElevationMeters-sample.HeightMeters;
+        var request=new SurfaceSampleRequest(planet.PlanetId,address with {ElevationMeters=0},false,false);
+        var height=sampler is ProceduralSurfaceProvider procedural?procedural.SampleHeight(request):sampler.Sample(request).HeightMeters;
+        return address.ElevationMeters-height;
     }
 
     public double Sample(MetricPosition position,TerrainEditSnapshot edits) => edits.Apply(position,BaseDensity(position));

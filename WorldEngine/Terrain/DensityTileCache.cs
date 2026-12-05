@@ -26,13 +26,15 @@ public sealed class DensityTileCache
     }
 
     public DensityGrid Sample(LocalPlanetFrame frame,Vector3D minimum,int cells,double spacing,
-        Func<MetricPosition,double> field,CancellationToken token=default)
+        Func<MetricPosition,double> field,CancellationToken token=default,Action<int,int>? progress=null)
     {
         ArgumentNullException.ThrowIfNull(frame);ArgumentNullException.ThrowIfNull(field);
         if(cells<1||cells>64)throw new ArgumentOutOfRangeException(nameof(cells));
         if(!double.IsFinite(spacing)||spacing<=0)throw new ArgumentOutOfRangeException(nameof(spacing));
         int edge=cells+1;
         var samples=new double[checked(edge*edge*edge)];
+        int side=(cells+_tileCells-1)/_tileCells,completed=0,total=side*side*side;
+        progress?.Invoke(0,total);
         for(int z=0;z<cells;z+=_tileCells)
         for(int y=0;y<cells;y+=_tileCells)
         for(int x=0;x<cells;x+=_tileCells)
@@ -46,6 +48,7 @@ public sealed class DensityTileCache
             for(int ty=0;ty<=ny;ty++)
             for(int tx=0;tx<=nx;tx++)
                 samples[((z+tz)*edge+y+ty)*edge+x+tx]=tile[i++];
+            progress?.Invoke(++completed,total);
         }
         return DensityGrid.FromSamples(frame,minimum,cells,spacing,samples);
     }

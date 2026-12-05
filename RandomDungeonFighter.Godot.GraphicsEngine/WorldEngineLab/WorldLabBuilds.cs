@@ -6,6 +6,7 @@ using MineIT.WorldGeneration.Terrain.Chunks;
 using MineIT.WorldGeneration.Terrain.Sampling;
 using MineIT.WorldGeneration.Terrain.Deposits;
 using WorldEngine.Generation;
+using WorldEngine.Diagnostics;
 using WorldEngine.Spatial;
 using WorldEngine.Terrain;
 using MineIT.SubstanceSystem.Model;
@@ -25,7 +26,7 @@ public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,do
 public static class WorldLabBuilds
 {
     public static LabSurfaceBuild Surface(WorldLaboratorySession session,CubeSphereSurfaceAddress address,
-        int resolution,bool decorations,CancellationToken token,int windowRadius=1,LabSurfaceBuild? previous=null)
+        int resolution,bool decorations,CancellationToken token,int windowRadius=1,LabSurfaceBuild? previous=null,LabLoadProgress? progress=null)
     {
         if(windowRadius<1||windowRadius>3)throw new ArgumentOutOfRangeException(nameof(windowRadius));
         var watch=Stopwatch.StartNew();
@@ -38,10 +39,12 @@ public static class WorldLabBuilds
         var reusable=previous is not null&&previous.Resolution==resolution&&previous.Decorations==decorations
             ?previous.Chunks.ToDictionary(c=>c.Data.Coordinate):new();
         int reused=0;
-        foreach(var coordinate in addressing.EnumerateWindow(anchor,windowRadius))
+        var window=addressing.EnumerateWindow(anchor,windowRadius);
+        progress?.Report("Sampling surface chunks",0,window.Count);
+        foreach(var coordinate in window)
         {
             token.ThrowIfCancellationRequested();
-            if(reusable.TryGetValue(coordinate,out var existing)){chunks.Add(existing);reused++;continue;}
+            if(reusable.TryGetValue(coordinate,out var existing)){chunks.Add(existing);reused++;progress?.Report("Reusing surface chunks",chunks.Count,window.Count);continue;}
             var data=generator.Generate(planet,coordinate,session.Surface,addressing,resolution,false,token);
             var centre=addressing.GetChunkCenterAddress(coordinate);
             var mesh=SurfaceChunkMeshFactory.BuildGeometry(data,centre,planet.RadiusMeters,48,token);
@@ -49,21 +52,24 @@ public static class WorldLabBuilds
             var decoration=SurfaceChunkDecorationGenerator.GenerateDecorationsForChunk(planet,coordinate,data,
                 addressing,session.Surface,decorations,decorations,token);
             chunks.Add(new(data,centre,mesh,water,decoration));
+            progress?.Report("Sampling surface chunks",chunks.Count,window.Count);
         }
         return new(anchor,chunks,watch.Elapsed.TotalMilliseconds,resolution,decorations,windowRadius,reused);
     }
 
     public static LabVolumeBuild Volume(WorldLaboratorySession session,CubeSphereSurfaceAddress anchor,
-        int cells,double spacing,DensityGrid? cached,TerrainEditSnapshot edits,CancellationToken token,LabSurfaceBuild? surface)
+        int cells,double spacing,DensityGrid? cached,TerrainEditSnapshot edits,CancellationToken token,LabSurfaceBuild? surface,LabLoadProgress? progress=null)
     {
         var watch=Stopwatch.StartNew();
         var extent=cells*spacing/2;
         var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,anchor);
         var grid=cached??session.DensityTiles.Sample(frame,new Vector3D(-extent,-extent,-extent),cells,spacing,
-            session.Density.BaseDensity,token);
+            session.Density.BaseDensity,token,(done,total)=>progress?.Report("Sampling density tiles",done,total));
+        progress?.Report("Polygonising density mesh");
         var patch=MarchingCubes.BuildHybrid(grid,edits,cancellation:token);
+        progress?.Report("Querying original geology");
         var planet=session.World.Planet;
-        var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,anchor));
+        var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,anchor,false));
         var bodies=QuarryGeologySampler.Query(planet,session.Surface,anchor);
         var deep=OriginalGeologyProbe.Sample(planet,session.Surface,frame.ToWorld(new(0,-5,0)));
         var geology=$"Original surface: {sample.Material} | province: {sample.GeologyProvince} | source shallow bodies: {bodies.Count(b=>b.IsShallow)}"
@@ -78,6 +84,7 @@ public static class WorldLabBuilds
         NativeHybridBuild? native=null;string? seamFailure=null;
         if(surface is not null)
         {
+            progress?.Report("Joining native surface and volume");
             try { native=NativeHybridSurface.Build(surface,grid,patch,planet.PlanetId,planet.RadiusMeters,token); }
             catch(InvalidOperationException error) { seamFailure=error.Message; }
         }

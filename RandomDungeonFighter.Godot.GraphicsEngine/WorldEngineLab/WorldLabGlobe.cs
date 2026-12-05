@@ -5,6 +5,7 @@ using MineIT.WorldGeneration.Coordinates.Geometry;
 using MineIT.WorldGeneration.Terrain.Sampling;
 using MineIT.WorldGeneration.Terrain.Hydrology;
 using WorldEngine.Generation;
+using WorldEngine.Diagnostics;
 using System.Diagnostics;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
@@ -17,7 +18,7 @@ public static class WorldLabGlobe
 {
     public const float Radius=10;
 
-    public static LabGlobeBuild Build(WorldLaboratorySession session,int resolution,CancellationToken token)
+    public static LabGlobeBuild Build(WorldLaboratorySession session,int resolution,CancellationToken token,LabLoadProgress? progress=null)
     {
         if(resolution<4||resolution>64)throw new ArgumentOutOfRangeException(nameof(resolution));
         var watch=Stopwatch.StartNew();
@@ -27,18 +28,22 @@ public static class WorldLabGlobe
         var colours=new List<Color>(count*4);
         var indices=new List<int>(count*6);
         var step=2d/resolution;
+        int completed=0;
+        progress?.Report("Sampling globe rows",0,6*resolution);
         foreach(var face in Enum.GetValues<CubeSphereFaceId>())
         {
-            var samples=new SurfaceSample[resolution*resolution];
-            session.Surface.SampleGrid(new SurfaceGridSampleRequest(session.World.Planet.PlanetId,
-                face,-1+step*.5,-1+step*.5,step,step,resolution,resolution,false,false),samples,
-                new SurfaceGridSampleOptions(MaxParallelism:1,CancellationToken:token,BakeSlope:false));
+            var samples=new SurfaceSample[resolution];
             for(int z=0;z<resolution;z++)
             {
                 token.ThrowIfCancellationRequested();
+                // Do not pre-warm a bounding rectangle spanning millions of metres.
+                session.Surface.SampleGrid(new SurfaceGridSampleRequest(session.World.Planet.PlanetId,
+                    face,-1+step*.5,-1+(z+.5)*step,step,step,resolution,1,false,false),samples,
+                    new SurfaceGridSampleOptions(MaxParallelism:Math.Clamp(Environment.ProcessorCount/4,1,4),
+                        CancellationToken:token,SkipFeatureRegionWarm:true,BakeSlope:false));
                 for(int x=0;x<resolution;x++)
                 {
-                    var sample=samples[z*resolution+x];
+                    var sample=samples[x];
                     var colour=sample.WaterDepthMeters>0?WaterColour(sample.LiquidKind):
                         PlanetGlobeBiomeColorPalette.ForBiome(sample.Biome);
                     var u=-1+x*step;var w=-1+z*step;
@@ -52,6 +57,7 @@ public static class WorldLabGlobe
                     }
                     else indices.AddRange([first,first+1,first+2,first,first+2,first+3]);
                 }
+                progress?.Report($"Globe {face}, row {z+1}/{resolution}",++completed,6*resolution);
             }
         }
         return new(vertices.ToArray(),normals.ToArray(),colours.ToArray(),indices.ToArray(),
