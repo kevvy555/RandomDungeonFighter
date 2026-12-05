@@ -44,9 +44,10 @@ public static class WorldGenerationLabRoute
         var u=Number(panel,"U",0,-1,1,.01);
         var v=Number(panel,"V",0,-1,1,.01);
         var resolution=Number(panel,"Surface subdivisions",32,8,64,8);
+        var windowRadius=Number(panel,"Surface window radius (chunks)",1,1,3,1);
         var trees=new CheckButton {Text="Trees and rocks",ButtonPressed=true};panel.AddChild(trees);
         Button(panel,"Load surface",()=>preview.Surface(new CubeSphereSurfaceAddress(
-            (CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),(int)resolution.Value,trees.ButtonPressed));
+            (CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),(int)resolution.Value,trees.ButtonPressed,(int)windowRadius.Value));
         panel.AddChild(new HSeparator());
         panel.AddChild(new Label {Text="Hybrid volumetric patch"});
         var hybrid=new CheckButton {Text="Highlight height shell"};panel.AddChild(hybrid);

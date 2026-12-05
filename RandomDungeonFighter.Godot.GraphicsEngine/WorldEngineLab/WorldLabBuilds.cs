@@ -15,7 +15,8 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddress Centre,
     SurfaceChunkMeshFactory.TerrainGeometry Mesh,SurfaceWaterMeshPlan Water,DecorationChunkResult Decoration);
 
-public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds);
+public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds,
+    int Resolution,bool Decorations,int WindowRadius,int ReusedChunks);
 public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology,
     NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes);
 
@@ -23,8 +24,9 @@ public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,do
 public static class WorldLabBuilds
 {
     public static LabSurfaceBuild Surface(WorldLaboratorySession session,CubeSphereSurfaceAddress address,
-        int resolution,bool decorations,CancellationToken token)
+        int resolution,bool decorations,CancellationToken token,int windowRadius=1,LabSurfaceBuild? previous=null)
     {
+        if(windowRadius<1||windowRadius>3)throw new ArgumentOutOfRangeException(nameof(windowRadius));
         var watch=Stopwatch.StartNew();
         var planet=session.World.Planet;
         var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,address));
@@ -32,9 +34,13 @@ public static class WorldLabBuilds
         var addressing=new CubeSphereChunkAddressing(planet.RadiusMeters,1000);
         var generator=new SurfaceChunkDataGenerator();
         var chunks=new List<LabSurfaceChunk>();
-        foreach(var coordinate in addressing.EnumerateWindow(anchor,1))
+        var reusable=previous is not null&&previous.Resolution==resolution&&previous.Decorations==decorations
+            ?previous.Chunks.ToDictionary(c=>c.Data.Coordinate):new();
+        int reused=0;
+        foreach(var coordinate in addressing.EnumerateWindow(anchor,windowRadius))
         {
             token.ThrowIfCancellationRequested();
+            if(reusable.TryGetValue(coordinate,out var existing)){chunks.Add(existing);reused++;continue;}
             var data=generator.Generate(planet,coordinate,session.Surface,addressing,resolution,false,token);
             var centre=addressing.GetChunkCenterAddress(coordinate);
             var mesh=SurfaceChunkMeshFactory.BuildGeometry(data,centre,planet.RadiusMeters,48,token);
@@ -43,7 +49,7 @@ public static class WorldLabBuilds
                 addressing,session.Surface,decorations,decorations,token);
             chunks.Add(new(data,centre,mesh,water,decoration));
         }
-        return new(anchor,chunks,watch.Elapsed.TotalMilliseconds);
+        return new(anchor,chunks,watch.Elapsed.TotalMilliseconds,resolution,decorations,windowRadius,reused);
     }
 
     public static LabVolumeBuild Volume(WorldLaboratorySession session,CubeSphereSurfaceAddress anchor,

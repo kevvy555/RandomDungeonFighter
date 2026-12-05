@@ -27,7 +27,7 @@ public partial class WorldLabView : SubViewportContainer
     private string _mode="Surface";
     private Vector3 _focus;
     private float _yaw=.8f,_pitch=.6f,_distance=800;
-    private int _surfaceResolution=32,_volumeCells=24;
+    private int _surfaceResolution=32,_volumeCells=24,_windowRadius=1;
     private double _spacing=1;
     private bool _decorations=true;
     private bool _orbit;
@@ -80,17 +80,19 @@ public partial class WorldLabView : SubViewportContainer
         {
             var session=WorldLaboratorySession.Create(seed,root,radiusOverride,showcase);
             token.ThrowIfCancellationRequested();
-            return new(session,WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token),null);
+            return new(session,WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius),null);
         });
     }
 
-    public void Surface(CubeSphereSurfaceAddress address,int resolution,bool decorations)
+    public void Surface(CubeSphereSurfaceAddress address,int resolution,bool decorations,int? windowRadius=null)
     {
         if(Busy||_session is null)return;
         _surfaceResolution=Math.Clamp(resolution,8,64);_decorations=decorations;
+        if(windowRadius is int radius)_windowRadius=Math.Clamp(radius,1,3);
         var session=_session;
+        var previous=_benchmarkRemaining>0?null:_surface;
         Start("Sampling surface chunks...",token=>new(session,
-            WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token),null));
+            WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius,previous),null));
     }
 
     public void Excavation(int cells,double spacing)
@@ -228,7 +230,7 @@ public partial class WorldLabView : SubViewportContainer
         if(_mode is not ("Excavation" or "Surface"))return;
         _benchmark.Clear();
         _benchmarkRemaining=5;
-        _benchmarkLabel=$"seed {_session.Seed}, generation {_session.World.Planet.GenerationVersion}, {_mode}, {_anchor}, surface {_surfaceResolution}, cells {_volumeCells}, spacing {_spacing}, decorations {_decorations}, revision {_session.Edits.Revision}";
+        _benchmarkLabel=$"seed {_session.Seed}, generation {_session.World.Planet.GenerationVersion}, {_mode}, {_anchor}, surface {_surfaceResolution}, window radius {_windowRadius}, cells {_volumeCells}, spacing {_spacing}, decorations {_decorations}, revision {_session.Edits.Revision}";
         RunBenchmarkSample();
     }
 
@@ -342,7 +344,7 @@ public partial class WorldLabView : SubViewportContainer
             _distance=_pendingDistance;
             RestoreRebasedCamera();
             Replace(root);UpdateCamera();
-            Publish($"{surface.Chunks.Count} surface chunks | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
+            Publish($"{surface.Chunks.Count} surface chunks ({surface.ReusedChunks} CPU reused) | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
                 $"{surface.Milliseconds:F0} ms CPU | {_materials!.MissingTextures} missing source textures (diagnostic colour fallback)");
             RecordBenchmark(surface.Milliseconds);
         }

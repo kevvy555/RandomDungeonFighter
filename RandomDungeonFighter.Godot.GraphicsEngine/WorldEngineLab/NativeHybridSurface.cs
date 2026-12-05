@@ -33,6 +33,11 @@ public static class NativeHybridSurface
             token.ThrowIfCancellationRequested();
             var sourceFrame=new LocalPlanetFrame(planetId,radius,chunk.Centre);
             var transformed=chunk.Mesh.Vertices.Select(v=>Transform(v,sourceFrame,grid.Frame)).ToArray();
+            if(transformed.Length==0||transformed.All(v=>v.Position.X<x0)||transformed.All(v=>v.Position.X>x1)||
+               transformed.All(v=>v.Position.Z<z0)||transformed.All(v=>v.Position.Z>z1))
+            {
+                outside.Add(new(transformed,chunk.Mesh.Indices));continue;
+            }
             var vertices=new List<TerrainSurfaceVertex>();var indices=new List<int>();
             for(int i=0;i<chunk.Mesh.Indices.Length;i+=3)
             {
