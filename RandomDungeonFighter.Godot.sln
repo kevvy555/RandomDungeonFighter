@@ -18,6 +18,14 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RandomDungeonFighter.DAL.Te
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RandomDungeonFighter.Godot.Tests", "RandomDungeonFighter.Godot.Tests\RandomDungeonFighter.Godot.Tests.csproj", "{D85F7100-BEDF-4E45-AC20-19CA7D4D0008}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "WorldEngine", "WorldEngine\WorldEngine.csproj", "{D85F7100-BEDF-4E45-AC20-19CA7D4D0009}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MineIT.WorldGeneration", "MineIT.WorldGeneration\MineIT.WorldGeneration.csproj", "{D85F7100-BEDF-4E45-AC20-19CA7D4D0010}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MineIT.SubstanceSystem", "MineIT.SubstanceSystem\MineIT.SubstanceSystem.csproj", "{D85F7100-BEDF-4E45-AC20-19CA7D4D0011}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MineIT.Content.Json", "MineIT.Content.Json\MineIT.Content.Json.csproj", "{D85F7100-BEDF-4E45-AC20-19CA7D4D0012}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -56,5 +64,21 @@ Global
 		{D85F7100-BEDF-4E45-AC20-19CA7D4D0008}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D85F7100-BEDF-4E45-AC20-19CA7D4D0008}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D85F7100-BEDF-4E45-AC20-19CA7D4D0008}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0009}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0009}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0009}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0009}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0010}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0010}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0010}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0010}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0011}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0011}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0011}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0011}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0012}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0012}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0012}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D85F7100-BEDF-4E45-AC20-19CA7D4D0012}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
