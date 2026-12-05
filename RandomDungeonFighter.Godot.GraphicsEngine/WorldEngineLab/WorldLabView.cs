@@ -36,6 +36,8 @@ public partial class WorldLabView : SubViewportContainer
     private Queue<LabSurfaceChunk>? _pendingSurfaceChunks;
     private LabSurfaceBuild? _pendingSurfaceBuild;
     private float _pendingDistance=800;
+    private MetricPosition? _rebaseFocus;
+    private MetricPosition? _rebaseCamera;
 
     public event Action<string>? StatusChanged;
     public bool Busy=>_job is not null||_pendingSurfaceChunks is not null;
@@ -97,7 +99,7 @@ public partial class WorldLabView : SubViewportContainer
         if(Busy||_session is null||_volume is null||_mode!="Excavation")return;
         var session=_session;
         session.Edits.Commit(new(Guid.NewGuid(),kind,shape,_volume.Grid.Frame.ToWorld(local),
-            new Vector3D(radius,radius,radius)));
+            new Vector3D(radius,radius,radius),BrushBasis.FromFrame(_volume.Grid.Frame)));
         RebuildVolume();
     }
 
@@ -108,7 +110,7 @@ public partial class WorldLabView : SubViewportContainer
         var r=extent*.18;
         var frame=_volume.Grid.Frame;
         void Cut(BrushKind shape,Vector3D location,Vector3D size)=>
-            _session.Edits.Commit(new(Guid.NewGuid(),EditKind.Remove,shape,frame.ToWorld(location),size));
+            _session.Edits.Commit(new(Guid.NewGuid(),EditKind.Remove,shape,frame.ToWorld(location),size,BrushBasis.FromFrame(frame)));
         Cut(BrushKind.Box,new(-extent*.36,-extent*.35,0),new(r,r,r*1.4));
         Cut(BrushKind.Box,new(extent*.36,-extent*.35,0),new(r,r,r*1.4));
         Cut(BrushKind.Box,new(0,-extent*.35,0),new(extent*.4,r*.65,r*.65));
@@ -161,8 +163,8 @@ public partial class WorldLabView : SubViewportContainer
         {
             _job=null;
             try { Apply(completed.GetAwaiter().GetResult()); }
-            catch(OperationCanceledException) { Publish("Cancelled."); }
-            catch(Exception error) { GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
+            catch(OperationCanceledException) { _rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
+            catch(Exception error) { _rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
         if(HasFocus()&&!Busy) Move((float)Math.Min(delta,.1));
@@ -215,6 +217,7 @@ public partial class WorldLabView : SubViewportContainer
             _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
             _surface=surface;_anchor=surface.Anchor;_volume=null;_mode="Surface";_focus=Vector3.Zero;
             _distance=_pendingDistance;
+            RestoreRebasedCamera();
             Replace(root);UpdateCamera();
             Publish($"{surface.Chunks.Count} surface chunks | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
                 $"{surface.Milliseconds:F0} ms CPU | {_materials!.MissingTextures} missing source textures (diagnostic colour fallback)");
@@ -222,6 +225,7 @@ public partial class WorldLabView : SubViewportContainer
         catch(Exception error)
         {
             _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;_pendingSurfaceChunks=null;
+            _rebaseFocus=null;_rebaseCamera=null;
             GD.PushError(error.ToString());Publish("Surface upload failed: "+error.Message);
         }
     }
@@ -266,8 +270,23 @@ public partial class WorldLabView : SubViewportContainer
             var radius=_session.World.Planet.RadiusMeters;
             var frame=new LocalPlanetFrame(_session.World.Planet.PlanetId,radius,_anchor);
             var p=frame.ToWorld(new Vector3D(_focus.X,0,_focus.Z));
+            _rebaseFocus=frame.ToWorld(new Vector3D(_focus.X,_focus.Y,_focus.Z));
+            var camera=_camera.Position;
+            _rebaseCamera=frame.ToWorld(new Vector3D(camera.X,camera.Y,camera.Z));
             Surface(PlanetCoordinates.ToSurface(p,radius),_surfaceResolution,_decorations);
         }
+    }
+
+    private void RestoreRebasedCamera()
+    {
+        if(_rebaseFocus is not { } focus||_rebaseCamera is not { } camera)return;
+        _rebaseFocus=null;_rebaseCamera=null;
+        var frame=new LocalPlanetFrame(_session!.World.Planet.PlanetId,_session.World.Planet.RadiusMeters,_anchor);
+        _focus=WorldLabMesh.Render(frame.ToLocal(focus));
+        var offset=WorldLabMesh.Render(frame.ToLocal(camera))-_focus;
+        _distance=Math.Max(.5f,offset.Length());
+        _yaw=MathF.Atan2(offset.X,offset.Z);
+        _pitch=MathF.Asin(Math.Clamp(offset.Y/_distance,-1f,1f));
     }
 
     private void UpdateCamera()

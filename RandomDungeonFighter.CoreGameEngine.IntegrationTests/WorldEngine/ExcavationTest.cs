@@ -22,6 +22,19 @@ public sealed class ExcavationTest
     }
 
     [Test]
+    public void BrushAxesRemainPlanetLocal()
+    {
+        var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));
+        var brush=new Excavation(Guid.NewGuid(),EditKind.Remove,BrushKind.Box,frame.Anchor,
+            new(1,5,1),BrushBasis.FromFrame(frame));
+        brush.Validate();
+        Assert.That(brush.Distance(frame.ToWorld(new(0,4,0))),Is.LessThan(0));
+        Assert.That(brush.Distance(frame.ToWorld(new(0,0,4))),Is.GreaterThan(0));
+        var invalid=brush with {Basis=new(new(1,0,0),new(1,0,0),new(0,0,1))};
+        Assert.Throws<ArgumentException>(()=>invalid.Validate());
+    }
+
+    [Test]
     public void PlaneMeshingProducesOnlyZeroCrossings()
     {
         var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));

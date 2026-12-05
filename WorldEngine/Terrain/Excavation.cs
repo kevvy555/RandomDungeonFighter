@@ -8,11 +8,12 @@ public enum BrushKind { Sphere, Box, Capsule }
 
 /// <summary>Brush coordinates in the same fixed physical frame as the density field.
 /// Box dimensions are half extents; capsule dimensions use X radius and Y half-length (along Y).</summary>
-public sealed record Excavation(Guid Id, EditKind Kind, BrushKind Shape, MetricPosition Centre, Vector3D Dimensions)
+public sealed record Excavation(Guid Id, EditKind Kind, BrushKind Shape, MetricPosition Centre, Vector3D Dimensions, BrushBasis? Basis = null)
 {
     public double Distance(MetricPosition position)
     {
         var p = position.RelativeTo(Centre);
+        if (Basis is { } basis) p = basis.ToLocal(p);
         return Shape switch
         {
             BrushKind.Sphere => p.Length() - Dimensions.X,
@@ -36,6 +37,25 @@ public sealed record Excavation(Guid Id, EditKind Kind, BrushKind Shape, MetricP
         if(!double.IsFinite(Dimensions.X)||!double.IsFinite(Dimensions.Y)||!double.IsFinite(Dimensions.Z)||
            Dimensions.X<=0||Dimensions.Y<=0||Dimensions.Z<=0)
             throw new ArgumentOutOfRangeException(nameof(Dimensions));
+        Basis?.Validate();
+    }
+}
+
+/// <summary>Frozen orthonormal brush axes in the planetary frame, independent of the view origin.</summary>
+public sealed record BrushBasis(Vector3D X, Vector3D Y, Vector3D Z)
+{
+    public static BrushBasis FromFrame(LocalPlanetFrame frame) => new(frame.East,frame.Up,frame.North);
+    public Vector3D ToLocal(Vector3D delta) => new(Vector3D.Dot(delta,X),Vector3D.Dot(delta,Y),Vector3D.Dot(delta,Z));
+
+    public void Validate()
+    {
+        const double tolerance=1e-8;
+        static bool Finite(Vector3D v) => double.IsFinite(v.X)&&double.IsFinite(v.Y)&&double.IsFinite(v.Z);
+        if(!Finite(X)||!Finite(Y)||!Finite(Z)||
+           Math.Abs(X.LengthSquared()-1)>tolerance||Math.Abs(Y.LengthSquared()-1)>tolerance||
+           Math.Abs(Z.LengthSquared()-1)>tolerance||Math.Abs(Vector3D.Dot(X,Y))>tolerance||
+           Math.Abs(Vector3D.Dot(X,Z))>tolerance||Math.Abs(Vector3D.Dot(Y,Z))>tolerance)
+            throw new ArgumentException("Brush basis must be finite and orthonormal.");
     }
 }
 
