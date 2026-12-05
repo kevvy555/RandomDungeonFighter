@@ -55,7 +55,8 @@ public partial class WorldLabView : SubViewportContainer
     public string WorldSummary => _session is null ? "No world generated." :
         $"{_session.World.Universe.Name} | {_session.World.HomeGalaxy.Name} | {_session.World.HomeSystem.Name}\n"+
         $"{_session.World.Planet.DisplayName} | {_session.World.Planet.RadiusMeters/1000:N0} km radius | seed {_session.Seed}\n"+
-        $"{_session.World.HomeSystem.Planets.Count} bodies | generation {_session.World.Planet.GenerationVersion}";
+        $"{_session.World.HomeSystem.Planets.Count} bodies | generation {_session.World.Planet.GenerationVersion} | "+
+        $"{_session.Substances.Catalog.Categories.Count} substance categories (v{_session.Substances.Catalog.ContentVersion})";
 
     public override void _Ready()
     {
@@ -217,6 +218,18 @@ public partial class WorldLabView : SubViewportContainer
         var point=origin+direction*distance;
         var address=CubeSphereProjection.FromUnitSphere(new Vector3D(point.X,point.Y,point.Z));
         Surface(address,_surfaceResolution,_decorations);
+    }
+
+    public void GalaxyOverview()
+    {
+        if(Busy||_session is null)return;
+        var regions=GalaxyLabCatalogue.Scan(_session);
+        _mode="Galaxy catalogue";_focus=Vector3.Zero;_distance=35;
+        Replace(WorldLabGalaxy.Create(_session,regions));UpdateCamera();
+        Publish($"{_session.World.HomeGalaxy.Name} | {_session.World.HomeGalaxy.GalaxyType} | "+
+            $"diameter {_session.World.HomeGalaxy.DiameterLightYears:N0} light years | "+
+            $"{regions.Count} catalogue regions, {regions.Sum(r=>r.Systems)} systems. "+
+            "Gold marks home. Region coordinates are discrete, not physical star positions.");
     }
 
     public void SolarSystem()

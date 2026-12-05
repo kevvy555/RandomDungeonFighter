@@ -35,6 +35,7 @@ public static class WorldGenerationLabRoute
         var radiusOverride=Number(panel,"Planet radius km (0 = generated)",0,0,12000,10);
         Button(panel,"Generate world",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
             radiusOverride.Value==0?null:radiusOverride.Value*1000));
+        Button(panel,"Galaxy catalogue overview",preview.GalaxyOverview);
         Button(panel,"Solar system overview",preview.SolarSystem);
         Button(panel,"Planet globe (click to land)",preview.PlanetGlobe);
         var face=new OptionButton();

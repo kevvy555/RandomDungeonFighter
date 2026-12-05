@@ -1,5 +1,5 @@
 using MineIT.Content.Json;
-using MineIT.SubstanceSystem.Content;
+using MineIT.SubstanceSystem;
 using MineIT.WorldGeneration.Content;
 using MineIT.WorldGeneration.Universe;
 using MineIT.WorldGeneration.SolarSystem;
@@ -20,11 +20,15 @@ public sealed class WorldLaboratorySession
     public PlanetDensityField Density { get; }
     public int Seed { get; }
     public ReferenceFrameRegistry Frames { get; }
+    public GenerationContentCatalog GenerationCatalog { get; }
+    public PlanetCreateTuning Tuning { get; }
+    public ISubstanceSystem Substances { get; }
     public DensityTileCache DensityTiles { get; }=new();
 
-    private WorldLaboratorySession(int seed,ProceduralWorldCreateResult world)
+    private WorldLaboratorySession(int seed,ProceduralWorldCreateResult world,GenerationContentCatalog catalog,
+        PlanetCreateTuning tuning,ISubstanceSystem substances)
     {
-        Seed=seed; World=world;
+        Seed=seed; World=world;GenerationCatalog=catalog;Tuning=tuning;Substances=substances;
         Surface=PlanetSurfaceFactory.CreateSampler(world.Planet);
         Edits=new(world.Planet.PlanetId);
         Density=new(world.Planet,Surface);
@@ -38,12 +42,14 @@ public sealed class WorldLaboratorySession
         if(errors.Length>0) throw new InvalidDataException(string.Join(Environment.NewLine,errors.Select(x=>x.Message)));
         if(radiusOverride is double radius && (!double.IsFinite(radius)||radius<=0))
             throw new ArgumentOutOfRangeException(nameof(radiusOverride));
-        var tuning=GenerationTuningLoader.Load(tuningRoot??Path.Combine(
-            Path.GetDirectoryName(Path.GetFullPath(generationRoot).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar))!,
-            "GameTuning"));
+        var root=Path.GetDirectoryName(Path.GetFullPath(generationRoot).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar))
+            ??throw new ArgumentException("Generation root must have a parent.");
+        tuningRoot??=Path.Combine(root,"GameTuning");
+        var tuning=GenerationTuningLoader.Load(tuningRoot);
+        var substances=LabSubstanceLoader.Load(Path.Combine(root,"GameContent"),tuningRoot);
         var world=showcase ? PlanetTypeShowcaseWorldFactory.Create(seed,load.Catalog,tuning,
             landingRadiusMetersOverride:radiusOverride) : CreateGenerated(seed,load.Catalog,radiusOverride,tuning);
-        return new(seed,world);
+        return new(seed,world,load.Catalog,tuning,substances);
     }
 
     private static ProceduralWorldCreateResult CreateGenerated(int seed,GenerationContentCatalog catalog,double? radius,PlanetCreateTuning tuning)

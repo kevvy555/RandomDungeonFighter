@@ -8,6 +8,7 @@ using MineIT.WorldGeneration.Terrain.Deposits;
 using WorldEngine.Generation;
 using WorldEngine.Spatial;
 using WorldEngine.Terrain;
+using MineIT.SubstanceSystem.Model;
 using System.Diagnostics;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
@@ -67,6 +68,8 @@ public static class WorldLabBuilds
         var deep=OriginalGeologyProbe.Sample(planet,session.Surface,frame.ToWorld(new(0,-5,0)));
         var geology=$"Original surface: {sample.Material} | province: {sample.GeologyProvince} | source shallow bodies: {bodies.Count(b=>b.IsShallow)}"
             +$" | 5 m local probe: depth {deep.OriginalDepthMetres:F2} m, {deep.HostDescription}";
+        if(deep.ShallowCategory is { } category&&session.Substances.Catalog.Categories.TryGetValue(new SubstanceCategoryId(category),out var definition))
+            geology+=$" | catalogue: {definition.Name} ({definition.DominantArchetype})";
         var rayOrigin=new Vector3D(0,extent,0);
         var hits=new[]{DensityMeshRaycast.Cast(patch.Volume,rayOrigin,new(0,-1,0),2*extent),
             DensityMeshRaycast.Cast(patch.HeightShell,rayOrigin,new(0,-1,0),2*extent)};
