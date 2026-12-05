@@ -32,7 +32,9 @@ public static class WorldGenerationLabRoute
         preview.StatusChanged+=message=>{summary.Text=preview.WorldSummary;status.Text=message;};
         var seed=Number(panel,"Universe seed",1729,int.MinValue,int.MaxValue,1);
         var showcase=new CheckButton {Text="MineIT showcase preset",ButtonPressed=true};panel.AddChild(showcase);
-        Button(panel,"Generate world",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed));
+        var radiusOverride=Number(panel,"Planet radius km (0 = generated)",0,0,12000,10);
+        Button(panel,"Generate world",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
+            radiusOverride.Value==0?null:radiusOverride.Value*1000));
         Button(panel,"Solar system overview",preview.SolarSystem);
         var face=new OptionButton();
         foreach(var f in Enum.GetValues<CubeSphereFaceId>())face.AddItem(f.ToString(),(int)f);

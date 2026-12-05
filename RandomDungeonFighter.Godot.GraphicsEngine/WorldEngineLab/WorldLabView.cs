@@ -68,14 +68,14 @@ public partial class WorldLabView : SubViewportContainer
         _scene.AddChild(_camera);UpdateCamera();
     }
 
-    public void Generate(int seed,bool showcase=true)
+    public void Generate(int seed,bool showcase=true,double? radiusOverride=null)
     {
         if(Busy)return;
         var root=Path.Combine(AppContext.BaseDirectory,"WorldEngine","GenerationContent");
         var address=new CubeSphereSurfaceAddress(CubeSphereFaceId.PositiveZ,0,0,0);
         Start("Generating original MineIT world...",token=>
         {
-            var session=WorldLaboratorySession.Create(seed,root,showcase:showcase);
+            var session=WorldLaboratorySession.Create(seed,root,radiusOverride,showcase);
             token.ThrowIfCancellationRequested();
             return new(session,WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token),null);
         });

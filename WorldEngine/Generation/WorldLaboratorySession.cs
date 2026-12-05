@@ -27,21 +27,23 @@ public sealed class WorldLaboratorySession
         Density=new(world.Planet,Surface);
     }
 
-    public static WorldLaboratorySession Create(int seed,string generationRoot,double? radiusOverride=null,bool showcase=true)
+    public static WorldLaboratorySession Create(int seed,string generationRoot,double? radiusOverride=null,bool showcase=true,string? tuningRoot=null)
     {
         var load=new JsonGenerationContentSource().Load(new GenerationContentLoadOptions(generationRoot));
         var errors=load.Issues.Where(x=>x.Severity==GenerationContentValidationSeverity.Error).ToArray();
         if(errors.Length>0) throw new InvalidDataException(string.Join(Environment.NewLine,errors.Select(x=>x.Message)));
         if(radiusOverride is double radius && (!double.IsFinite(radius)||radius<=0))
             throw new ArgumentOutOfRangeException(nameof(radiusOverride));
-        var world=showcase ? PlanetTypeShowcaseWorldFactory.Create(seed,load.Catalog,PlanetCreateTuning.Default,
-            landingRadiusMetersOverride:radiusOverride) : CreateGenerated(seed,load.Catalog,radiusOverride);
+        var tuning=GenerationTuningLoader.Load(tuningRoot??Path.Combine(
+            Path.GetDirectoryName(Path.GetFullPath(generationRoot).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar))!,
+            "GameTuning"));
+        var world=showcase ? PlanetTypeShowcaseWorldFactory.Create(seed,load.Catalog,tuning,
+            landingRadiusMetersOverride:radiusOverride) : CreateGenerated(seed,load.Catalog,radiusOverride,tuning);
         return new(seed,world);
     }
 
-    private static ProceduralWorldCreateResult CreateGenerated(int seed,GenerationContentCatalog catalog,double? radius)
+    private static ProceduralWorldCreateResult CreateGenerated(int seed,GenerationContentCatalog catalog,double? radius,PlanetCreateTuning tuning)
     {
-        var tuning=PlanetCreateTuning.Default;
         var universe=UniverseGenerator.Create(seed,catalog,tuning:tuning.Universe);
         var home=PlayerHomeSystemSelector.Select(universe,catalog,tuning.Galaxy);
         var system=home.StarSystem;
