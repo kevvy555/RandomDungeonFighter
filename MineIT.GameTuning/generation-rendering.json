@@ -1,0 +1,8 @@
+{
+  "defaultTerrainRenderMode": "BiomeSplat",
+  "heightReviewMinMeters": -8000,
+  "heightReviewMaxMeters": 9000,
+  "seaLevelHighlightMeters": 0,
+  "showWaterMesh": true,
+  "showForestVegetation": true
+}

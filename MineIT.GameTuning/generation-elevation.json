@@ -1,0 +1,9 @@
+{
+  "wetFractionScale": 0.01,
+  "maxWetFraction": 0.95,
+  "flatVariationThreshold": 15,
+  "flatDryOffsetMeters": -40,
+  "flatFloodedOffsetMeters": 120,
+  "wetFractionTolerance": 0.10,
+  "samplesPerFace": 750
+}

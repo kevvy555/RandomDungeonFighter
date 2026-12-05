@@ -1,0 +1,67 @@
+{
+
+  "1_enable_Height_DomainWarp": true,
+
+  "2_enable_Height_ContinentalMacro": true,
+
+  "3_enable_Height_Hills": true,
+
+  "3a_enable_Height_BroadHills_needs_3": true,
+
+  "3b_enable_Height_RollingHills_needs_3": true,
+
+  "3c_enable_Height_LocalHills_needs_3": true,
+
+  "4_enable_Height_HillRegions_needs_3": true,
+
+  "4a_enable_Height_HillCountryBillow_needs_4": true,
+
+  "4b_enable_Height_HillCountryMicroRelief_needs_4a": true,
+
+  "5_enable_Height_SurfaceRoughness": true,
+
+  "6_enable_Height_VolcanicShelfDampening_needs_3": true,
+
+  "7_enable_Height_ProceduralMountains": true,
+
+  "8_enable_Height_ProceduralBasins": true,
+
+  "9_enable_Elevation_PlacedMountains": true,
+
+  "10_enable_Elevation_PlacedBasins_needs_9": true,
+
+  "11_enable_Height_SeaLevelCalibration_needs_2": true,
+
+  "12_enable_Ocean_TectonicLayout": true,
+
+  "13_enable_Ocean_OpenWater_needs_2_20": true,
+
+  "14_enable_Ocean_ShelfDepth_needs_13": true,
+
+  "15_enable_Ocean_SlopeDepth_needs_13": true,
+
+  "16_enable_Ocean_AbyssalPlain_needs_13": true,
+
+  "17_enable_Ocean_NearshoreSandPlain_needs_13": true,
+
+  "18_enable_Ocean_TectonicBathymetry_needs_12_13": true,
+
+  "19_enable_Ocean_BasinConnectivity_needs_10_13": true,
+
+  "20_enable_Climate_Hydrology": true,
+
+  "20a_enable_Inland_HydrologyLakes_needs_20": true,
+
+  "20b_enable_Inland_HydrologyRivers_needs_20a": false,
+
+  "21_enable_Surface_LandformBiomes_needs_20": true ,
+
+  "22_enable_Surface_BiomeCalibration_needs_21": true,
+
+  "23_enable_Ocean_Landform_needs_13_21": true,
+
+  "24_enable_Ocean_WaterMesh_needs_13": true,
+
+  "25_enable_Decoration_ForestVegetation_needs_21": true
+
+}

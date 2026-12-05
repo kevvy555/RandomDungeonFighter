@@ -1,0 +1,80 @@
+{
+  "temperateLatitudeStrengthFloor": 30,
+  "chainA": {
+    "heatInternalWeight": 0.45,
+    "heatVolcanismWeight": 0.35,
+    "sizeFactorBase": 0.7,
+    "sizeFactorScale": 0.003,
+    "ageDecayMin": 0.15,
+    "ageDecayDivisor": 10,
+    "crustThicknessBase": 55,
+    "crustThicknessMobilityScale": 35,
+    "crustThicknessSizeScale": 0.08,
+    "crustThicknessMin": 15,
+    "crustThicknessMax": 80,
+    "crustComplexityTectonicWeight": 0.35,
+    "crustComplexityVolcanismWeight": 0.25,
+    "crustComplexityRadioactiveWeight": 0.20,
+    "crustComplexityThinCrustWeight": 0.4,
+    "mountainTectonicWeight": 0.40,
+    "mountainComplexityWeight": 0.30,
+    "mountainVolcanismWeight": 0.30,
+    "gravityCompressBase": 1,
+    "gravityCompressScale": 0.002,
+    "gravityCompressMin": 0.5
+  },
+  "chainB": {
+    "reactivityVolcanismWeight": 0.55,
+    "reactivitySulphurWeight": 0.45,
+    "toxicitySulphurWeight": 0.40,
+    "toxicityVolcanismWeight": 0.35,
+    "toxicityCarbonWeight": 0.25
+  },
+  "chainD": {
+    "temperatureVariationThinAtmoScale": 60,
+    "temperatureVariationVolcanismWeight": 0.25,
+    "temperatureVariationAbsTempScale": 0.08,
+    "elevationCoolingAtmoScale": 0.85,
+    "latitudeTempThinAtmoWeight": 0.45,
+    "latitudeTempAbsTempScale": 0.12,
+    "regionalTempVolcanismWeight": 0.35,
+    "regionalTempComplexityWeight": 0.25,
+    "regionalTempLiquidWeight": 0.10,
+    "regionalTempAtmoWeight": 0.15,
+    "greenhouseAtmoWeight": 0.45,
+    "greenhouseCarbonWeight": 0.35,
+    "greenhouseMaxC": 120,
+    "photosyntheticVigorWeight": 0.70,
+    "photosyntheticAtmoWeight": 0.10,
+    "oxygenTemperatePhotoWeight": 0.70,
+    "oxygenTemperateAtmoWeight": 0.10,
+    "oxygenColdHotPhaseWeight": 0.35,
+    "oxygenColdPhaseWeight": 0.85,
+    "oxygenBaseScale": 10
+  },
+  "chainE": {
+    "gravityEarthG": 0.00981,
+    "gravityEarthRadiusKm": 6371,
+    "gravityMin": 0.01,
+    "gravityMax": 30
+  },
+  "lifeFeasibility": {
+    "temperatureTermOffset": 20,
+    "temperatureTermDivisor": 80,
+    "temperatureTermWeight": 0.45,
+    "liquidTermWeight": 0.35,
+    "atmoTermWeight": 0.20
+  },
+  "provisionalSeaLevel": {
+    "liquidBase": 0.10,
+    "liquidScale": 0.80,
+    "reliefVariationDivisor": 200,
+    "reliefFactorMin": 0.5,
+    "minLevel": 0.05,
+    "maxLevel": 0.98
+  },
+  "planetSize": {
+    "radiusMinKm": 500,
+    "radiusMaxKm": 12000
+  }
+}

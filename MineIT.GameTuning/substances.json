@@ -1,0 +1,5 @@
+{
+  "fuelThreshold": 0.3,
+  "refinementThreshold": 0.9,
+  "plasmaThresholdCelsius": 10000
+}
