@@ -50,6 +50,17 @@ public sealed class ExcavationTest
     }
 
     [Test]
+    public void SphereMeshNormalsFollowTheDensityGradient()
+    {
+        var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));
+        var grid=DensityGrid.Sample(frame,new(-4,-4,-4),8,1,p=>frame.ToLocal(p).LengthSquared()-6.25);
+        var mesh=MarchingCubes.Build(grid,new TerrainEdits("p").Snapshot());
+        Assert.That(mesh.Vertices.Length,Is.GreaterThan(0));
+        for(int i=0;i<mesh.Vertices.Length;i++)
+            Assert.That(Vector3D.Dot(mesh.Vertices[i].Normalize(),mesh.Normals[i]),Is.GreaterThan(.9));
+    }
+
+    [Test]
     public void PlaneMeshingProducesOnlyZeroCrossings()
     {
         var frame=new LocalPlanetFrame("p",1000,new(CubeSphereFaceId.PositiveZ,0,0,0));

@@ -6,7 +6,7 @@ public sealed record DensityMesh(Vector3D[] Vertices,Vector3D[] Normals,int[] In
 public sealed record HybridDensityPatch(DensityMesh Volume,DensityMesh HeightShell,int PromotedColumns);
 
 /// <summary>
-/// Cube-edge isosurface polygoniser. Face ambiguity is resolved from face-centre sign,
+/// Cube-edge isosurface polygoniser. Face ambiguity is resolved from the bilinear saddle sign,
 /// shared by adjacent cubes. Closed edge loops are triangulated with a centre fan.
 /// This is the initial Marching Cubes variant; interior ambiguity and mixed LOD are later work.
 /// </summary>
@@ -71,6 +71,7 @@ public static class MarchingCubes
         var indices=new List<int>();
         var d=new double[8];
         var positions=new Vector3D[8];
+        var gradients=new Vector3D[8];
         for(int z=0;z<grid.Cells;z++)
         for(int y=0;y<grid.Cells;y++)
         {
@@ -90,23 +91,37 @@ public static class MarchingCubes
                 {
                     var c=Corners[i];
                     positions[i]=grid.Position(x+c.X,y+c.Y,z+c.Z);
+                    gradients[i]=Gradient(grid,values,x+c.X,y+c.Y,z+c.Z);
                 }
-                Polygonise(d,positions,vertices,normals,indices);
+                Polygonise(d,positions,gradients,vertices,normals,indices);
             }
         }
         return new(vertices.ToArray(),normals.ToArray(),indices.ToArray(),revision);
     }
 
-    private static void Polygonise(double[] d,Vector3D[] p,List<Vector3D> vertices,List<Vector3D> normals,List<int> indices)
+    private static Vector3D Gradient(DensityGrid grid,double[] values,int x,int y,int z)
+    {
+        int x0=Math.Max(0,x-1),x1=Math.Min(grid.Cells,x+1);
+        int y0=Math.Max(0,y-1),y1=Math.Min(grid.Cells,y+1);
+        int z0=Math.Max(0,z-1),z1=Math.Min(grid.Cells,z+1);
+        return new((values[grid.Index(x1,y,z)]-values[grid.Index(x0,y,z)])/((x1-x0)*grid.Spacing),
+            (values[grid.Index(x,y1,z)]-values[grid.Index(x,y0,z)])/((y1-y0)*grid.Spacing),
+            (values[grid.Index(x,y,z1)]-values[grid.Index(x,y,z0)])/((z1-z0)*grid.Spacing));
+    }
+
+    private static void Polygonise(double[] d,Vector3D[] p,Vector3D[] gradients,List<Vector3D> vertices,List<Vector3D> normals,List<int> indices)
     {
         var crossings=new Vector3D[12];
+        var crossingNormals=new Vector3D[12];
         var links=new List<int>?[12];
         for(int e=0;e<12;e++)
         {
             var (a,b)=Edges[e];
             if((d[a]<0)==(d[b]<0)) continue;
             var t=d[a]/(d[a]-d[b]);
-            crossings[e]=p[a]+(p[b]-p[a])*Math.Clamp(t,0,1);
+            t=Math.Clamp(t,0,1);
+            crossings[e]=p[a]+(p[b]-p[a])*t;
+            crossingNormals[e]=(gradients[a]+(gradients[b]-gradients[a])*t).Normalize();
             links[e]=new List<int>(2);
         }
         for(int f=0;f<6;f++) LinkFace(f,d,links);
@@ -118,19 +133,26 @@ public static class MarchingCubes
         {
             if(visited[e]||links[e]?.Count!=2) continue;
             var loop=new List<Vector3D>(12);
+            var loopNormals=new List<Vector3D>(12);
             int current=e,previous=-1;
             do
             {
                 if(visited[current]||links[current]?.Count!=2) break;
                 visited[current]=true;
                 loop.Add(crossings[current]);
+                loopNormals.Add(crossingNormals[current]);
                 var next=links[current]![0]==previous?links[current]![1]:links[current]![0];
                 previous=current;current=next;
             } while(current!=e);
             if(current!=e||loop.Count<3) continue;
             var centre=loop.Aggregate(default(Vector3D),(a,b)=>a+b)/loop.Count;
+            var centreNormal=loopNormals.Aggregate(default(Vector3D),(a,b)=>a+b).Normalize();
             for(int i=0;i<loop.Count;i++)
-                AddTriangle(centre,loop[i],loop[(i+1)%loop.Count],gradient,vertices,normals,indices);
+            {
+                int next=(i+1)%loop.Count;
+                AddTriangle(centre,loop[i],loop[next],centreNormal,loopNormals[i],loopNormals[next],
+                    gradient,vertices,normals,indices);
+            }
         }
     }
 
@@ -141,7 +163,10 @@ public static class MarchingCubes
         if(active.Length==2) Link(active[0],active[1],links);
         else if(active.Length==4)
         {
-            bool centreSolid=corner.Sum(i=>d[i])<0;
+            double scale=corner.Max(i=>Math.Abs(d[i]));
+            double a=d[corner[0]]/scale,b=d[corner[1]]/scale,c=d[corner[2]]/scale,e=d[corner[3]]/scale;
+            double saddle=(a*c-b*e)/(a-b+c-e);
+            bool centreSolid=saddle<0;
             for(int i=0;i<4;i++)
                 if((d[corner[i]]<0)!=centreSolid)
                     Link(edge[(i+3)%4],edge[i],links);
@@ -153,16 +178,20 @@ public static class MarchingCubes
         links[a]!.Add(b);links[b]!.Add(a);
     }
 
-    private static void AddTriangle(Vector3D a,Vector3D b,Vector3D c,Vector3D gradient,
-        List<Vector3D> vertices,List<Vector3D> normals,List<int> indices)
+    private static void AddTriangle(Vector3D a,Vector3D b,Vector3D c,Vector3D na,Vector3D nb,Vector3D nc,
+        Vector3D gradient,List<Vector3D> vertices,List<Vector3D> normals,List<int> indices)
     {
         var cross=Vector3D.Cross(b-a,c-a);
         if(cross.LengthSquared()<1e-20) return;
-        if(Vector3D.Dot(cross,gradient)<0) { (b,c)=(c,b);cross=cross*-1; }
+        var outward=na+nb+nc;
+        if(outward.LengthSquared()<1e-16)outward=gradient;
+        if(Vector3D.Dot(cross,outward)<0) { (b,c)=(c,b);(nb,nc)=(nc,nb);cross=cross*-1; }
         var normal=cross.Normalize();
         int first=vertices.Count;
         vertices.Add(a);vertices.Add(b);vertices.Add(c);
-        normals.Add(normal);normals.Add(normal);normals.Add(normal);
+        normals.Add(na.LengthSquared()>1e-16?na:normal);
+        normals.Add(nb.LengthSquared()>1e-16?nb:normal);
+        normals.Add(nc.LengthSquared()>1e-16?nc:normal);
         // Canonical CCW outward winding; Godot upload reverses it.
         indices.Add(first);indices.Add(first+1);indices.Add(first+2);
     }

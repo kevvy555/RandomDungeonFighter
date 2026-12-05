@@ -255,6 +255,7 @@ public partial class WorldLabView : SubViewportContainer
 
     private void RebuildVolume()
     {
+        ClearProbe();
         var session=_session!;
         var snapshot=session.Edits.Snapshot();
         var grid=_volume?.Grid;
