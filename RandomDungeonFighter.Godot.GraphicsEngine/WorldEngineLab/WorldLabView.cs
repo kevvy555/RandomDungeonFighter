@@ -36,7 +36,7 @@ public partial class WorldLabView : SubViewportContainer
     private string _mode="Surface";
     private Vector3 _focus;
     private float _yaw=.8f,_pitch=.6f,_distance=800;
-    private int _surfaceResolution=32,_volumeCells=24,_windowRadius=1;
+    private int _surfaceResolution=24,_volumeCells=24,_windowRadius=1;
     private double _spacing=1;
     private bool _decorations=true;
     private bool _orbit;
@@ -45,6 +45,10 @@ public partial class WorldLabView : SubViewportContainer
     private Node3D? _pendingSurfaceRoot;
     private Queue<LabSurfaceChunk>? _pendingSurfaceChunks;
     private LabSurfaceBuild? _pendingSurfaceBuild;
+    private WorldLaboratorySession? _pendingSession;
+    private WorldLabMaterials? _pendingMaterials;
+    private bool _showWater=true;
+    private LabGlobeBuild? _globeCache;
     private float _pendingDistance=800;
     private MetricPosition? _rebaseFocus;
     private MetricPosition? _rebaseCamera;
@@ -163,8 +167,21 @@ public partial class WorldLabView : SubViewportContainer
             AlbedoColor=new Color("#669c68"),Roughness=.95f,CullMode=BaseMaterial3D.CullModeEnum.Disabled
         }:rock;
         return volume.Native is not null&&_surface is not null
-            ?WorldLabMesh.NativeHybrid(_surface,volume,_session!.World.Planet.RadiusMeters,_materials!,shell)
+            ?WorldLabMesh.NativeHybrid(_surface,volume,_session!.World.Planet.RadiusMeters,_materials!,shell,_showWater)
             :WorldLabMesh.Hybrid(volume.Patch,rock,shell);
+    }
+
+    public void ShowWater(bool enabled)
+    {
+        _showWater=enabled;
+        if(_display is not null)SetWaterVisibility(_display,enabled);
+        if(_pendingSurfaceRoot is not null)SetWaterVisibility(_pendingSurfaceRoot,enabled);
+    }
+
+    private static void SetWaterVisibility(Node node,bool enabled)
+    {
+        if(node is Node3D spatial&&node.IsInGroup("world-lab-water"))spatial.Visible=enabled;
+        foreach(var child in node.GetChildren())SetWaterVisibility(child,enabled);
     }
 
     public void DropProbe()
@@ -237,6 +254,7 @@ public partial class WorldLabView : SubViewportContainer
     {
         if(Busy||_session is null)return;
         var session=_session;
+        if(_globeCache is { } cached){Apply(new(session,null,null,cached));return;}
         Start("Sampling all six planet faces...",token=>new(session,null,null,WorldLabGlobe.Build(session,12,token,_progress)));
     }
 
@@ -367,7 +385,7 @@ public partial class WorldLabView : SubViewportContainer
         _jobCancellation?.Cancel();
         if(_pendingSurfaceChunks is not null)
         {
-            _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceChunks=null;_pendingSurfaceBuild=null;
+            _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceChunks=null;_pendingSurfaceBuild=null;_pendingSession=null;_pendingMaterials=null;
             _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;
             Publish("Surface upload cancelled; previous display retained.");
         }
@@ -397,19 +415,20 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Apply(JobResult result)
     {
-        if(!ReferenceEquals(_session,result.Session))
-        {
-            _session=result.Session;_materials=new WorldLabMaterials(_session.World.Planet.PlanetType);
-            _volume=null;_surface=null;
-        }
+        // Keep the existing session and its display paired until a new surface upload succeeds.
+        if(!ReferenceEquals(_session,result.Session)&&result.Surface is null)
+            throw new InvalidOperationException("Unexpected session replacement.");
         if(result.Globe is { } globe)
         {
+            _globeCache=globe;
             _mode="Planet globe";_focus=Vector3.Zero;_distance=30;
             Replace(WorldLabGlobe.Upload(globe));UpdateCamera();
             Publish($"Planet overview | {globe.Resolution} samples per face axis | {globe.Milliseconds:F1} ms CPU | Left click a location to load terrain.");
         }
         if(result.Surface is { } surface)
         {
+            _pendingSession=result.Session;
+            _pendingMaterials=ReferenceEquals(_session,result.Session)?_materials!:new WorldLabMaterials(result.Session.World.Planet.PlanetType);
             _pendingSurfaceRoot=new Node3D();
             _pendingSurfaceBuild=surface;
             _pendingSurfaceChunks=new Queue<LabSurfaceChunk>(surface.Chunks);
@@ -441,25 +460,29 @@ public partial class WorldLabView : SubViewportContainer
             var surface=_pendingSurfaceBuild!;
             if(_pendingSurfaceChunks!.TryDequeue(out var chunk))
             {
-                var radius=_session!.World.Planet.RadiusMeters;
+                var radius=_pendingSession!.World.Planet.RadiusMeters;
                 var frame=SurfaceTangentFrame.Create(surface.Anchor,radius);
-                _pendingSurfaceRoot!.AddChild(WorldLabMesh.SurfaceChunk(chunk,frame,radius,_materials!));
+                _pendingSurfaceRoot!.AddChild(WorldLabMesh.SurfaceChunk(chunk,frame,radius,_pendingMaterials!,_showWater));
                 _progress.Report("Uploading surface meshes",surface.Chunks.Count-_pendingSurfaceChunks.Count,surface.Chunks.Count);
                 return;
             }
             var root=_pendingSurfaceRoot!;
+            if(!ReferenceEquals(_session,_pendingSession)){_globeCache=null;_lastBenchmark=null;}
+            _session=_pendingSession;_materials=_pendingMaterials;_pendingSession=null;_pendingMaterials=null;
             _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
             _surface=surface;_anchor=surface.Anchor;_volume=null;_mode="Surface";_focus=Vector3.Zero;
             _distance=_pendingDistance;
             RestoreRebasedCamera();
             Replace(root);UpdateCamera();
+            var stats=surface.Diagnostics;
             Publish($"{surface.Chunks.Count} surface chunks ({surface.ReusedChunks} CPU reused) | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
-                $"{surface.Milliseconds:F0} ms CPU | {_materials!.MissingTextures} missing source textures (diagnostic colour fallback)");
+                $"Elevation {stats.MinHeight:F1} to {stats.MaxHeight:F1} m (relief {stats.MaxHeight-stats.MinHeight:F1} m) | wet samples {stats.WetPercent:F0}% | max water depth {stats.MaxWaterDepth:F1} m\n"+
+                $"Trees {stats.Trees:N0} | rocks {stats.Rocks:N0} | {_materials!.MissingTextures} missing source textures | {surface.Milliseconds:F0} ms CPU");
             RecordBenchmark(surface.Milliseconds,surface.Chunks.Count,surface.ReusedChunks);
         }
         catch(Exception error)
         {
-            _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;_pendingSurfaceChunks=null;
+            _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;_pendingSurfaceChunks=null;_pendingSession=null;_pendingMaterials=null;
             _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;
             GD.PushError(error.ToString());Publish("Surface upload failed: "+error.Message);
         }
@@ -542,7 +565,7 @@ public partial class WorldLabView : SubViewportContainer
     {
         _lifetime.Cancel();
         _jobCancellation?.Cancel();
-        _pendingSurfaceRoot?.Free();
+        _pendingSurfaceRoot?.Free();_pendingSession=null;_pendingMaterials=null;
         if(_job is { } task)_=task.ContinueWith(t=>{_ = t.Exception;_jobCancellation?.Dispose();_lifetime.Dispose();},TaskScheduler.Default);
         else _lifetime.Dispose();
     }

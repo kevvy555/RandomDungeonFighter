@@ -19,7 +19,7 @@ public static class WorldGenerationLabRoute
         Button(top,"Back",back);
         var split=new HSplitContainer {SizeFlagsVertical=Control.SizeFlags.ExpandFill};
         root.AddChild(split);
-        var preview=new WorldLabView {CustomMinimumSize=new Vector2(600,420),
+        var preview=new WorldLabView {CustomMinimumSize=new Vector2(480,320),
             SizeFlagsHorizontal=Control.SizeFlags.ExpandFill,SizeFlagsVertical=Control.SizeFlags.ExpandFill};
         split.AddChild(preview);
         var scroll=new ScrollContainer {CustomMinimumSize=new Vector2(400,0),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled};
@@ -32,16 +32,21 @@ public static class WorldGenerationLabRoute
         margin.AddChild(panel);
         var summary=new Label {Text="No world generated.",AutowrapMode=TextServer.AutowrapMode.WordSmart};
         var status=new Label {Text="Generate a planet to begin.",AutowrapMode=TextServer.AutowrapMode.WordSmart};
-        panel.AddChild(summary);panel.AddChild(status);
+        root.AddChild(summary);root.AddChild(status);
+        root.MoveChild(summary,1);root.MoveChild(status,2);
         var progressLabel=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart};
         var progress=new ProgressBar {MinValue=0,MaxValue=100,CustomMinimumSize=new Vector2(0,22)};
         var cancel=new Button {Text="Cancel loading",Disabled=true};cancel.Pressed+=preview.CancelLoading;
-        panel.AddChild(progressLabel);panel.AddChild(progress);panel.AddChild(cancel);
+        var loadRow=new HBoxContainer();root.AddChild(loadRow);root.MoveChild(loadRow,3);
+        progress.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;
+        loadRow.AddChild(progressLabel);loadRow.AddChild(progress);loadRow.AddChild(cancel);
+        progress.Visible=progressLabel.Visible=false;
         var availability=new List<(Button Button,Func<bool> Enabled)>();
         void ActionButton(string caption,Action action,Func<bool> enabled)
         {
             var button=new Button {Text=caption};button.Pressed+=action;panel.AddChild(button);
             availability.Add((button,enabled));button.Disabled=!enabled();
+            button.TooltipText="Requires the relevant lab view and no active loading job.";
         }
         preview.StatusChanged+=message=>
         {
@@ -56,7 +61,7 @@ public static class WorldGenerationLabRoute
         var seed=Number(panel,"Universe seed",1729,int.MinValue,int.MaxValue,1);
         var showcase=new CheckButton {Text="MineIT showcase preset",ButtonPressed=true};panel.AddChild(showcase);
         var radiusOverride=Number(panel,"Planet radius km (0 = generated)",0,0,12000,10);
-        ActionButton("Generate world (reset lab edits)",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
+        ActionButton("Generate world (reset edits)",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
             radiusOverride.Value==0?null:radiusOverride.Value*1000),()=>!preview.Busy);
         ActionButton("Galaxy catalogue overview",preview.GalaxyOverview,()=>!preview.Busy&&preview.HasWorld);
         ActionButton("Solar system overview",preview.SolarSystem,()=>!preview.Busy&&preview.HasWorld);
@@ -67,9 +72,10 @@ public static class WorldGenerationLabRoute
         panel.AddChild(new Label {Text="Surface location"});panel.AddChild(face);
         var u=Number(panel,"U",0,-1,1,.01);
         var v=Number(panel,"V",0,-1,1,.01);
-        var resolution=Number(panel,"Surface subdivisions",32,8,64,8);
+        var resolution=Number(panel,"Surface subdivisions",24,8,64,8);
         var windowRadius=Number(panel,"Surface window radius (chunks)",1,1,3,1);
         var trees=new CheckButton {Text="Trees and rocks",ButtonPressed=true};panel.AddChild(trees);
+        var water=new CheckButton {Text="Show water",ButtonPressed=true};panel.AddChild(water);water.Toggled+=preview.ShowWater;
         ActionButton("Load surface",()=>preview.Surface(new CubeSphereSurfaceAddress(
             (CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),(int)resolution.Value,trees.ButtonPressed,(int)windowRadius.Value),()=>preview.CanLoadSurface);
         panel.AddChild(new HSeparator());
@@ -93,8 +99,8 @@ public static class WorldGenerationLabRoute
         ActionButton("Add terrain",()=>Brush(EditKind.Add),()=>preview.CanEdit);
         ActionButton("Carve test rooms and shaft",preview.TestDungeon,()=>preview.CanEdit);
         ActionButton("Reset edits",preview.ResetEdits,()=>!preview.Busy&&preview.HasWorld);
-        ActionButton("Drop gravity/collision probe",preview.DropProbe,()=>preview.CanEdit);
-        ActionButton("Benchmark current view (5 CPU rebuilds)",preview.Benchmark,()=>preview.CanBenchmark);
+        ActionButton("Drop gravity probe",preview.DropProbe,()=>preview.CanEdit);
+        ActionButton("Benchmark view (5 rebuilds)",preview.Benchmark,()=>preview.CanBenchmark);
         ActionButton("Benchmark 2 km surface route",preview.BenchmarkTravel,()=>preview.CanTravelBenchmark);
         ActionButton("Export last benchmark JSON",preview.ExportBenchmark,()=>preview.CanExportBenchmark);
         panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nOne active edited patch in memory. Reset edits before changing location or patch size. Bounded native seam and collision probe. Mixed LOD, production gameplay and asset parity are pending.",

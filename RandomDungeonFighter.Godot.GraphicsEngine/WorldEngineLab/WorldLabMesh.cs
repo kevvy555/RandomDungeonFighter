@@ -52,7 +52,7 @@ public static class WorldLabMesh
     }
 
     public static Node3D NativeHybrid(LabSurfaceBuild surface,LabVolumeBuild volume,double radius,
-        WorldLabMaterials materials,Material shell)
+        WorldLabMaterials materials,Material shell,bool showWater=true)
     {
         var native=volume.Native!;
         var root=Hybrid(volume.Patch,materials.Rock,shell);
@@ -68,7 +68,7 @@ public static class WorldLabMesh
             }
             var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,
                 frame,radius,materials.Water);
-            if(water is not null)root.AddChild(water);
+            if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
             WorldLabDecoration.Add(root,chunk.Decoration,frame,radius,
                 p=>p.X>=min.X&&p.X<=min.X+size&&p.Z>=min.Z&&p.Z<=min.Z+size);
         }
@@ -76,7 +76,7 @@ public static class WorldLabMesh
         return root;
     }
 
-    public static Node3D SurfaceChunk(LabSurfaceChunk chunk,SurfaceTangentFrame frame,double radius,WorldLabMaterials materials)
+    public static Node3D SurfaceChunk(LabSurfaceChunk chunk,SurfaceTangentFrame frame,double radius,WorldLabMaterials materials,bool showWater=true)
     {
         var root=new Node3D();
         var terrain=new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(chunk.Mesh),MaterialOverride=materials.Surface};
@@ -84,7 +84,7 @@ public static class WorldLabMesh
             MineIT.WorldGeneration.Coordinates.CubeSphere.CubeSphereProjection.ToPlanetPosition(chunk.Centre,radius),frame,radius);
         root.AddChild(terrain);
         var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,frame,radius,materials.Water);
-        if(water is not null)root.AddChild(water);
+        if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
         WorldLabDecoration.Add(root,chunk.Decoration,frame,radius);
         return root;
     }

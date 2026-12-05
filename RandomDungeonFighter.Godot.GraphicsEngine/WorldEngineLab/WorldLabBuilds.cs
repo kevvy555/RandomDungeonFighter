@@ -18,7 +18,7 @@ public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddr
     SurfaceChunkMeshFactory.TerrainGeometry Mesh,SurfaceWaterMeshPlan Water,DecorationChunkResult Decoration);
 
 public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds,
-    int Resolution,bool Decorations,int WindowRadius,int ReusedChunks);
+    int Resolution,bool Decorations,int WindowRadius,int ReusedChunks,LabSurfaceDiagnostics Diagnostics);
 public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology,
     NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes);
 
@@ -54,7 +54,8 @@ public static class WorldLabBuilds
             chunks.Add(new(data,centre,mesh,water,decoration));
             progress?.Report("Sampling surface chunks",chunks.Count,window.Count);
         }
-        return new(anchor,chunks,watch.Elapsed.TotalMilliseconds,resolution,decorations,windowRadius,reused);
+        return new(anchor,chunks,watch.Elapsed.TotalMilliseconds,resolution,decorations,windowRadius,reused,
+            LabSurfaceDiagnostics.From(chunks));
     }
 
     public static LabVolumeBuild Volume(WorldLaboratorySession session,CubeSphereSurfaceAddress anchor,
