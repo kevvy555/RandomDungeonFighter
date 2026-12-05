@@ -1,0 +1,17 @@
+global using MineIT.WorldGeneration.Coordinates.CubeSphere;
+global using MineIT.WorldGeneration.Coordinates.Geometry;
+global using MineIT.WorldGeneration.Planet.Archetypes;
+global using MineIT.WorldGeneration.Planet.Definition;
+global using MineIT.WorldGeneration.Planet.Profiles;
+global using MineIT.WorldGeneration.Planet.Types;
+global using MineIT.WorldGeneration.Terrain.Biomes;
+global using MineIT.WorldGeneration.Terrain.Chunks;
+global using MineIT.WorldGeneration.Terrain.Debug;
+global using MineIT.WorldGeneration.Terrain.Decoration.Forest;
+global using MineIT.WorldGeneration.Terrain.Decoration.Interpolation;
+global using MineIT.WorldGeneration.Terrain.Features.Basins;
+global using MineIT.WorldGeneration.Terrain.Features.Mountains;
+global using MineIT.WorldGeneration.Terrain.Features.Shared;
+global using MineIT.WorldGeneration.Terrain.Height;
+global using MineIT.WorldGeneration.Terrain.Hydrology;
+global using MineIT.WorldGeneration.Terrain.Sampling;
