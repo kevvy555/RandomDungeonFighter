@@ -19,7 +19,12 @@ public static class WorldLabGlobe
     public const float Radius=10;
 
     public static LabGlobeBuild Build(WorldLaboratorySession session,int resolution,CancellationToken token,LabLoadProgress? progress=null)
+        =>Build(session.World.Planet.PlanetId,session.Surface,resolution,token,progress);
+
+    public static LabGlobeBuild Build(string planetId,IPlanetSurfaceSampler sampler,int resolution,
+        CancellationToken token,LabLoadProgress? progress=null)
     {
+        ArgumentNullException.ThrowIfNull(sampler);
         if(resolution<4||resolution>64)throw new ArgumentOutOfRangeException(nameof(resolution));
         var watch=Stopwatch.StartNew();
         var count=6*resolution*resolution;
@@ -37,7 +42,7 @@ public static class WorldLabGlobe
             {
                 token.ThrowIfCancellationRequested();
                 // Do not pre-warm a bounding rectangle spanning millions of metres.
-                session.Surface.SampleGrid(new SurfaceGridSampleRequest(session.World.Planet.PlanetId,
+                sampler.SampleGrid(new SurfaceGridSampleRequest(planetId,
                     face,-1+step*.5,-1+(z+.5)*step,step,step,resolution,1,false,false),samples,
                     new SurfaceGridSampleOptions(MaxParallelism:Math.Clamp(Environment.ProcessorCount/4,1,4),
                         CancellationToken:token,SkipFeatureRegionWarm:true,BakeSlope:false));

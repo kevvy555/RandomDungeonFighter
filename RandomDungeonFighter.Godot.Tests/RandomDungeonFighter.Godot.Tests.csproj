@@ -17,4 +17,9 @@
     <ProjectReference Include="../RandomDungeonFighter.Godot.GraphicsEngine/RandomDungeonFighter.Godot.GraphicsEngine.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.Godot.UI/RandomDungeonFighter.Godot.UI.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../MineIT.GenerationContent/*.json" Link="WorldEngine/GenerationContent/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../MineIT.GameContent/*.json" Link="WorldEngine/GameContent/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../MineIT.GameTuning/*.json" Link="WorldEngine/GameTuning/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

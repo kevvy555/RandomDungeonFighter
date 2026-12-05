@@ -383,6 +383,7 @@ public partial class WorldLabView : SubViewportContainer
     public void CancelLoading()
     {
         _jobCancellation?.Cancel();
+        if(_job is not null)_progress.Report("Cancelling after current sampling step");
         if(_pendingSurfaceChunks is not null)
         {
             _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceChunks=null;_pendingSurfaceBuild=null;_pendingSession=null;_pendingMaterials=null;
