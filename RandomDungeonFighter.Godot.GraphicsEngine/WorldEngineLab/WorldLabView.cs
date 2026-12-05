@@ -3,6 +3,7 @@ using MineIT.Godot.GraphicsEngine.World.Coordinates;
 using MineIT.WorldGeneration.Coordinates.CubeSphere;
 using MineIT.WorldGeneration.Coordinates.Geometry;
 using WorldEngine.Generation;
+using WorldEngine.Diagnostics;
 using WorldEngine.Spatial;
 using WorldEngine.Terrain;
 
@@ -38,6 +39,9 @@ public partial class WorldLabView : SubViewportContainer
     private float _pendingDistance=800;
     private MetricPosition? _rebaseFocus;
     private MetricPosition? _rebaseCamera;
+    private readonly BuildTimingSeries _benchmark=new(5);
+    private int _benchmarkRemaining;
+    private string _benchmarkLabel="";
 
     public event Action<string>? StatusChanged;
     public bool Busy=>_job is not null||_pendingSurfaceChunks is not null;
@@ -137,8 +141,32 @@ public partial class WorldLabView : SubViewportContainer
     public void Benchmark()
     {
         if(Busy||_session is null)return;
+        if(_mode is not ("Excavation" or "Surface"))return;
+        _benchmark.Clear();
+        _benchmarkRemaining=5;
+        _benchmarkLabel=$"seed {_session.Seed}, generation {_session.World.Planet.GenerationVersion}, {_mode}, {_anchor}, surface {_surfaceResolution}, cells {_volumeCells}, spacing {_spacing}, decorations {_decorations}, revision {_session.Edits.Revision}";
+        RunBenchmarkSample();
+    }
+
+    private void RunBenchmarkSample()
+    {
         if(_mode=="Excavation")RebuildVolume();
         else Surface(_anchor,_surfaceResolution,_decorations);
+    }
+
+    private void RecordBenchmark(double milliseconds)
+    {
+        if(_benchmarkRemaining<=0)return;
+        _benchmark.Add(milliseconds);
+        _benchmarkRemaining--;
+        if(_benchmarkRemaining>0)
+        {
+            RunBenchmarkSample();
+            return;
+        }
+        var s=_benchmark.Summarize();
+        Publish($"Benchmark (CPU rebuild only, {s.Count} samples): {_benchmarkLabel}\n"+
+            $"min {s.Minimum:F1} ms | median {s.Median:F1} ms | p95 {s.P95:F1} ms | max {s.Maximum:F1} ms");
     }
 
     private void RebuildVolume()
@@ -163,8 +191,8 @@ public partial class WorldLabView : SubViewportContainer
         {
             _job=null;
             try { Apply(completed.GetAwaiter().GetResult()); }
-            catch(OperationCanceledException) { _rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
-            catch(Exception error) { _rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
+            catch(OperationCanceledException) { _benchmarkRemaining=0;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
+            catch(Exception error) { _benchmarkRemaining=0;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
         if(HasFocus()&&!Busy) Move((float)Math.Min(delta,.1));
@@ -198,6 +226,7 @@ public partial class WorldLabView : SubViewportContainer
             Replace(WorldLabMesh.Volume(volume.Mesh,_materials!.Rock));UpdateCamera();
             Publish($"Isolated density patch | {volume.Mesh.Indices.Length/3:N0} triangles | revision {volume.Mesh.Revision}\n"+
                 $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density. Hybrid seam integration pending.");
+            RecordBenchmark(volume.Milliseconds);
         }
     }
 
@@ -221,11 +250,12 @@ public partial class WorldLabView : SubViewportContainer
             Replace(root);UpdateCamera();
             Publish($"{surface.Chunks.Count} surface chunks | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
                 $"{surface.Milliseconds:F0} ms CPU | {_materials!.MissingTextures} missing source textures (diagnostic colour fallback)");
+            RecordBenchmark(surface.Milliseconds);
         }
         catch(Exception error)
         {
             _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;_pendingSurfaceChunks=null;
-            _rebaseFocus=null;_rebaseCamera=null;
+            _benchmarkRemaining=0;_rebaseFocus=null;_rebaseCamera=null;
             GD.PushError(error.ToString());Publish("Surface upload failed: "+error.Message);
         }
     }
@@ -238,6 +268,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public override void _GuiInput(InputEvent e)
     {
+        if(_rebaseFocus.HasValue||_benchmarkRemaining>0){_orbit=false;return;}
         if(e is InputEventMouseButton b)
         {
             if(b.ButtonIndex==MouseButton.Right){_orbit=b.Pressed;if(b.Pressed)GrabFocus();AcceptEvent();}
