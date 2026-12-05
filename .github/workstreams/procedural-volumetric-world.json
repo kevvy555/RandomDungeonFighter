@@ -1,0 +1,158 @@
+{
+  "feature": 269,
+  "branch": "feature/procedural-volumetric-world",
+  "base": "Development",
+  "baselineSha": "c659d7fe849fd45eddf5125839a936dcc4330d6d",
+  "status": "discovery-pending-approval",
+  "stories": [
+    {
+      "id": "W01",
+      "issue": 270
+    },
+    {
+      "id": "W02",
+      "issue": 271
+    },
+    {
+      "id": "W03",
+      "issue": 272
+    },
+    {
+      "id": "W04",
+      "issue": 273
+    },
+    {
+      "id": "W05",
+      "issue": 274
+    },
+    {
+      "id": "W06",
+      "issue": 275
+    },
+    {
+      "id": "W07",
+      "issue": 276
+    },
+    {
+      "id": "W08",
+      "issue": 277
+    },
+    {
+      "id": "W09",
+      "issue": 278
+    },
+    {
+      "id": "W10",
+      "issue": 279
+    },
+    {
+      "id": "W11",
+      "issue": 280
+    },
+    {
+      "id": "W12",
+      "issue": 281
+    },
+    {
+      "id": "W13",
+      "issue": 282
+    },
+    {
+      "id": "W14",
+      "issue": 283
+    },
+    {
+      "id": "W15",
+      "issue": 284
+    },
+    {
+      "id": "W16",
+      "issue": 285
+    },
+    {
+      "id": "W17",
+      "issue": 286
+    },
+    {
+      "id": "W18",
+      "issue": 287
+    },
+    {
+      "id": "W19",
+      "issue": 288
+    },
+    {
+      "id": "W20",
+      "issue": 289
+    },
+    {
+      "id": "W21",
+      "issue": 290
+    },
+    {
+      "id": "W22",
+      "issue": 291
+    },
+    {
+      "id": "W23",
+      "issue": 292
+    },
+    {
+      "id": "W24",
+      "issue": 293
+    },
+    {
+      "id": "W25",
+      "issue": 294
+    },
+    {
+      "id": "W26",
+      "issue": 295
+    },
+    {
+      "id": "W27",
+      "issue": 296
+    },
+    {
+      "id": "W28",
+      "issue": 297
+    },
+    {
+      "id": "W29",
+      "issue": 298
+    },
+    {
+      "id": "W30",
+      "issue": 299
+    },
+    {
+      "id": "W31",
+      "issue": 300
+    },
+    {
+      "id": "W32",
+      "issue": 301
+    },
+    {
+      "id": "W33",
+      "issue": 302
+    },
+    {
+      "id": "W34",
+      "issue": 303
+    },
+    {
+      "id": "W35",
+      "issue": 304
+    },
+    {
+      "id": "W36",
+      "issue": 305
+    }
+  ],
+  "approvedDecisions": "D01-D33 (conditional approvals and deferrals recorded in parent)",
+  "proposedDecisions": "D34-D40",
+  "implementationStarted": false,
+  "validationExecuted": false,
+  "mineITChanges": false
+}
