@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
 public partial class WorldLabView : SubViewportContainer
 {
-    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume);
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null);
     private readonly CancellationTokenSource _lifetime=new();
     private SubViewport _viewport=null!;
     private Node3D _scene=null!;
@@ -148,6 +148,31 @@ public partial class WorldLabView : SubViewportContainer
         else Publish("Terrain edits reset.");
     }
 
+    public void PlanetGlobe()
+    {
+        if(Busy||_session is null)return;
+        var session=_session;
+        Start("Sampling all six planet faces...",token=>new(session,null,null,WorldLabGlobe.Build(session,24,token)));
+    }
+
+    private void PickGlobe(Vector2 position)
+    {
+        var viewSize=_viewport.Size;
+        var pixel=new Vector2(position.X*viewSize.X/Math.Max(1,Size.X),position.Y*viewSize.Y/Math.Max(1,Size.Y));
+        var origin=_camera.ProjectRayOrigin(pixel);
+        var direction=_camera.ProjectRayNormal(pixel).Normalized();
+        var b=origin.Dot(direction);
+        var c=origin.LengthSquared()-WorldLabGlobe.Radius*WorldLabGlobe.Radius;
+        var discriminant=b*b-c;
+        if(discriminant<0)return;
+        var distance=-b-MathF.Sqrt(discriminant);
+        if(distance<0)distance=-b+MathF.Sqrt(discriminant);
+        if(distance<0)return;
+        var point=origin+direction*distance;
+        var address=CubeSphereProjection.FromUnitSphere(new Vector3D(point.X,point.Y,point.Z));
+        Surface(address,_surfaceResolution,_decorations);
+    }
+
     public void SolarSystem()
     {
         if(Busy||_session is null)return;
@@ -229,6 +254,12 @@ public partial class WorldLabView : SubViewportContainer
             _session=result.Session;_materials=new WorldLabMaterials(_session.World.Planet.PlanetType);
             _volume=null;_surface=null;
         }
+        if(result.Globe is { } globe)
+        {
+            _mode="Planet globe";_focus=Vector3.Zero;_distance=30;
+            Replace(WorldLabGlobe.Upload(globe));UpdateCamera();
+            Publish($"Planet overview | {globe.Resolution} samples per face axis | {globe.Milliseconds:F1} ms CPU | Left click a location to load terrain.");
+        }
         if(result.Surface is { } surface)
         {
             _pendingSurfaceRoot=new Node3D();
@@ -290,6 +321,10 @@ public partial class WorldLabView : SubViewportContainer
         if(_rebaseFocus.HasValue||_benchmarkRemaining>0){_orbit=false;return;}
         if(e is InputEventMouseButton b)
         {
+            if(!Busy&&_mode=="Planet globe"&&b.Pressed&&b.ButtonIndex==MouseButton.Left)
+            {
+                PickGlobe(b.Position);AcceptEvent();return;
+            }
             if(b.ButtonIndex==MouseButton.Right){_orbit=b.Pressed;if(b.Pressed)GrabFocus();AcceptEvent();}
             if(b.Pressed&&b.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             {

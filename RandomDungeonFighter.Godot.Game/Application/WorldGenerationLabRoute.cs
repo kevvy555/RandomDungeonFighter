@@ -36,6 +36,7 @@ public static class WorldGenerationLabRoute
         Button(panel,"Generate world",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
             radiusOverride.Value==0?null:radiusOverride.Value*1000));
         Button(panel,"Solar system overview",preview.SolarSystem);
+        Button(panel,"Planet globe (click to land)",preview.PlanetGlobe);
         var face=new OptionButton();
         foreach(var f in Enum.GetValues<CubeSphereFaceId>())face.AddItem(f.ToString(),(int)f);
         for(int i=0;i<face.ItemCount;i++)if(face.GetItemId(i)==(int)CubeSphereFaceId.PositiveZ)face.Select(i);
