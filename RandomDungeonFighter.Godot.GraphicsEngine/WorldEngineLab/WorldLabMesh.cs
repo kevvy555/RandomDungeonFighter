@@ -1,0 +1,43 @@
+using Godot;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using WorldEngine.Terrain;
+using MineIT.Godot.GraphicsEngine.Rendering.Terrain;
+using MineIT.Godot.GraphicsEngine.Rendering.Water;
+using MineIT.Godot.GraphicsEngine.World.Coordinates;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+
+public static class WorldLabMesh
+{
+    public static Vector3 Render(Vector3D p)=>new((float)p.X,(float)p.Y,(float)p.Z);
+
+    public static MeshInstance3D Volume(DensityMesh density,Material material)
+    {
+        var mesh=new ArrayMesh();
+        if(density.Indices.Length>0)
+        {
+            var arrays=new global::Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex]=density.Vertices.Select(Render).ToArray();
+            arrays[(int)Mesh.ArrayType.Normal]=density.Normals.Select(Render).ToArray();
+            var indices=(int[])density.Indices.Clone();
+            for(int i=0;i<indices.Length;i+=3)(indices[i+1],indices[i+2])=(indices[i+2],indices[i+1]);
+            arrays[(int)Mesh.ArrayType.Index]=indices;
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        }
+        return new MeshInstance3D {Mesh=mesh,MaterialOverride=material};
+    }
+
+    public static Node3D SurfaceChunk(LabSurfaceChunk chunk,SurfaceTangentFrame frame,double radius,WorldLabMaterials materials)
+    {
+        var root=new Node3D();
+        var terrain=new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(chunk.Mesh),MaterialOverride=materials.Surface};
+        SurfaceChunkMeshFactory.ApplyChunkTransform(terrain,SurfaceTangentFrame.Create(chunk.Centre,radius),
+            MineIT.WorldGeneration.Coordinates.CubeSphere.CubeSphereProjection.ToPlanetPosition(chunk.Centre,radius),frame,radius);
+        root.AddChild(terrain);
+        var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,frame,radius,materials.Water);
+        if(water is not null)root.AddChild(water);
+        WorldLabDecoration.Add(root,chunk.Decoration,frame,radius);
+        return root;
+    }
+}

@@ -1,0 +1,58 @@
+using MineIT.Godot.GraphicsEngine.Rendering.Terrain;
+using MineIT.Godot.GraphicsEngine.Rendering.Water;
+using MineIT.WorldGeneration.Coordinates.CubeSphere;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using MineIT.WorldGeneration.Terrain.Chunks;
+using MineIT.WorldGeneration.Terrain.Sampling;
+using WorldEngine.Generation;
+using WorldEngine.Spatial;
+using WorldEngine.Terrain;
+using System.Diagnostics;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+
+public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddress Centre,
+    SurfaceChunkMeshFactory.TerrainGeometry Mesh,SurfaceWaterMeshPlan Water,DecorationChunkResult Decoration);
+
+public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds);
+public sealed record LabVolumeBuild(DensityGrid Grid,DensityMesh Mesh,double Milliseconds);
+
+/// <summary>CPU-only jobs, with the source sampler used serially within each job.</summary>
+public static class WorldLabBuilds
+{
+    public static LabSurfaceBuild Surface(WorldLaboratorySession session,CubeSphereSurfaceAddress address,
+        int resolution,bool decorations,CancellationToken token)
+    {
+        var watch=Stopwatch.StartNew();
+        var planet=session.World.Planet;
+        var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,address));
+        var anchor=address with {ElevationMeters=sample.HeightMeters};
+        var addressing=new CubeSphereChunkAddressing(planet.RadiusMeters,1000);
+        var generator=new SurfaceChunkDataGenerator();
+        var chunks=new List<LabSurfaceChunk>();
+        foreach(var coordinate in addressing.EnumerateWindow(anchor,1))
+        {
+            token.ThrowIfCancellationRequested();
+            var data=generator.Generate(planet,coordinate,session.Surface,addressing,resolution,false,token);
+            var centre=addressing.GetChunkCenterAddress(coordinate);
+            var mesh=SurfaceChunkMeshFactory.BuildGeometry(data,centre,planet.RadiusMeters,48,token);
+            var water=SurfaceWaterMeshFactory.BuildMeshPlan(data,centre,planet.RadiusMeters);
+            var decoration=SurfaceChunkDecorationGenerator.GenerateDecorationsForChunk(planet,coordinate,data,
+                addressing,session.Surface,decorations,decorations,token);
+            chunks.Add(new(data,centre,mesh,water,decoration));
+        }
+        return new(anchor,chunks,watch.Elapsed.TotalMilliseconds);
+    }
+
+    public static LabVolumeBuild Volume(WorldLaboratorySession session,CubeSphereSurfaceAddress anchor,
+        int cells,double spacing,DensityGrid? cached,TerrainEditSnapshot edits,CancellationToken token)
+    {
+        var watch=Stopwatch.StartNew();
+        var extent=cells*spacing/2;
+        var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,anchor);
+        var grid=cached??DensityGrid.Sample(frame,new Vector3D(-extent,-extent,-extent),cells,spacing,
+            session.Density.BaseDensity,token);
+        var mesh=MarchingCubes.Build(grid,edits,token);
+        return new(grid,mesh,watch.Elapsed.TotalMilliseconds);
+    }
+}

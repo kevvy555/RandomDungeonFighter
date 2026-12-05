@@ -105,6 +105,14 @@ public static class SurfaceWaterMeshFactory
     {
         ArgumentNullException.ThrowIfNull(materialResolver);
         var plan = BuildMeshPlan(chunkData, chunkCenterAddress, planetRadiusMeters);
+        return CreateWaterEntity(chunkData.Coordinate,plan,chunkCenterAddress,renderFrame,planetRadiusMeters,materialResolver);
+    }
+
+    public static MeshInstance3D? CreateWaterEntity(CubeSphereChunkCoordinate coordinate, SurfaceWaterMeshPlan plan,
+        CubeSphereSurfaceAddress chunkCenterAddress, SurfaceTangentFrame renderFrame,
+        double planetRadiusMeters, Func<SurfaceWaterMaterialKey, Material> materialResolver)
+    {
+        ArgumentNullException.ThrowIfNull(materialResolver);
         if (plan.IsEmpty)
             return null;
         var mesh = new ArrayMesh();
@@ -117,7 +125,6 @@ public static class SurfaceWaterMeshFactory
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, materialResolver(key)
                 ?? throw new InvalidOperationException($"No surface-water material was resolved for {key}."));
         }
-        var coordinate = chunkData.Coordinate;
         var entity = new MeshInstance3D
         {
             Name = $"SurfaceWater_{coordinate.FaceId}_{coordinate.X}_{coordinate.Y}",
