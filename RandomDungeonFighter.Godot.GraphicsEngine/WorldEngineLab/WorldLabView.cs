@@ -42,6 +42,8 @@ public partial class WorldLabView : SubViewportContainer
     private readonly BuildTimingSeries _benchmark=new(5);
     private bool _highlightHybrid;
     private int _benchmarkRemaining;
+    private RigidBody3D? _probe;
+    private string _probeStatus="";
     private string _benchmarkLabel="";
 
     public event Action<string>? StatusChanged;
@@ -125,6 +127,43 @@ public partial class WorldLabView : SubViewportContainer
         return volume.Native is not null&&_surface is not null
             ?WorldLabMesh.NativeHybrid(_surface,volume,_session!.World.Planet.RadiusMeters,_materials!,shell)
             :WorldLabMesh.Hybrid(volume.Patch,rock,shell);
+    }
+
+    public void DropProbe()
+    {
+        if(Busy||_session is null||_volume is null||_mode!="Excavation"||_display is null)return;
+        ClearProbe();
+        var grid=_volume.Grid;
+        var top=grid.Min.Y+grid.Cells*grid.Spacing;
+        var radius=(float)Math.Clamp(grid.Spacing*.3,.05,.35);
+        _probe=new RigidBody3D {Position=new Vector3(0,(float)top+radius+1,0),GravityScale=0,ContinuousCd=true};
+        _probe.AddChild(new CollisionShape3D {Shape=new SphereShape3D {Radius=radius}});
+        _probe.AddChild(new MeshInstance3D
+        {
+            Mesh=new SphereMesh {Radius=radius,Height=radius*2},
+            MaterialOverride=new StandardMaterial3D {AlbedoColor=new Color("#ffae31")}
+        });
+        _display.AddChild(_probe);
+        Publish("Gravity probe dropped against the current revision's terrain colliders.");
+    }
+
+    private void ClearProbe()
+    {
+        if(_probe is not null&&GodotObject.IsInstanceValid(_probe))_probe.QueueFree();
+        _probe=null;_probeStatus="";
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if(_probe is null||_session is null||_volume is null)return;
+        var grid=_volume.Grid;
+        if(_probe.Position.Y<grid.Min.Y-100){ClearProbe();Publish("Probe left the bounded patch.");return;}
+        var p=_probe.Position;
+        var world=grid.Frame.ToWorld(new(p.X,p.Y,p.Z));
+        var g=PlanetCoordinates.RadialGravity(world,_session.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
+        var local=new Vector3D(Vector3D.Dot(g,grid.Frame.East),Vector3D.Dot(g,grid.Frame.Up),Vector3D.Dot(g,grid.Frame.North));
+        _probe.ApplyCentralForce(WorldLabMesh.Render(local)*(float)_probe.Mass);
+        _probeStatus=$" | probe Y {p.Y:F2} m, speed {_probe.LinearVelocity.Length():F2} m/s, gravity {g.Length():F2} m/s2";
     }
 
     public void TestDungeon()
@@ -246,7 +285,7 @@ public partial class WorldLabView : SubViewportContainer
         if(_statusElapsed>=.5)
         {
             _statusElapsed=0;
-            StatusChanged?.Invoke($"{_last}\nFPS {Engine.GetFramesPerSecond():F0} | managed memory {GC.GetTotalMemory(false)/1048576d:F1} MiB");
+            StatusChanged?.Invoke($"{_last}\nFPS {Engine.GetFramesPerSecond():F0} | managed memory {GC.GetTotalMemory(false)/1048576d:F1} MiB{_probeStatus}");
         }
     }
 
@@ -316,6 +355,7 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Replace(Node3D next)
     {
+        ClearProbe();
         if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();}
         _display=next;_scene.AddChild(next);
     }

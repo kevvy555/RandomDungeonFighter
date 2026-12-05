@@ -67,8 +67,9 @@ public static class WorldGenerationLabRoute
         Button(panel,"Add terrain",()=>Brush(EditKind.Add));
         Button(panel,"Carve test rooms and shaft",preview.TestDungeon);
         Button(panel,"Reset edits",preview.ResetEdits);
+        Button(panel,"Drop gravity/collision probe",preview.DropProbe);
         Button(panel,"Benchmark current view (5 CPU rebuilds)",preview.Benchmark);
-        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nEdits are held in memory. Equal-resolution shell only. Native surface seams, production gameplay and asset parity are pending.",
+        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nEdits are held in memory. Bounded native seam and collision probe. Mixed LOD, production gameplay and asset parity are pending.",
             AutowrapMode=TextServer.AutowrapMode.WordSmart});
         return root;
     }

@@ -58,7 +58,14 @@ public static class WorldLabBuilds
         var planet=session.World.Planet;
         var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,anchor));
         var bodies=QuarryGeologySampler.Query(planet,session.Surface,anchor);
-        var geology=$"Original surface: {sample.Material} | province: {sample.GeologyProvince} | source shallow bodies: {bodies.Count(b=>b.IsShallow)}";
+        var deep=OriginalGeologyProbe.Sample(planet,session.Surface,frame.ToWorld(new(0,-5,0)));
+        var geology=$"Original surface: {sample.Material} | province: {sample.GeologyProvince} | source shallow bodies: {bodies.Count(b=>b.IsShallow)}"
+            +$" | 5 m local probe: depth {deep.OriginalDepthMetres:F2} m, {deep.HostDescription}";
+        var rayOrigin=new Vector3D(0,extent,0);
+        var hits=new[]{DensityMeshRaycast.Cast(patch.Volume,rayOrigin,new(0,-1,0),2*extent),
+            DensityMeshRaycast.Cast(patch.HeightShell,rayOrigin,new(0,-1,0),2*extent)};
+        var hit=hits.Where(h=>h.HasValue).OrderBy(h=>h!.Value.Distance).FirstOrDefault();
+        geology+=hit is { } ground?$" | centre ray Y {ground.Position.Y:F2} m, revision {ground.Revision}":" | centre ray: no sampled surface";
         NativeHybridBuild? native=null;string? seamFailure=null;
         if(surface is not null)
         {

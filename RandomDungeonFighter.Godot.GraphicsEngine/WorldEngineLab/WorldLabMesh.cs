@@ -28,11 +28,26 @@ public static class WorldLabMesh
         return new MeshInstance3D {Mesh=mesh,MaterialOverride=material};
     }
 
+    private static void AddCollision(MeshInstance3D instance)
+    {
+        if(instance.Mesh is not { } mesh||mesh.GetSurfaceCount()==0)return;
+        var shape=mesh.CreateTrimeshShape();
+        shape.BackfaceCollision=true;
+        var body=new StaticBody3D();
+        body.AddChild(new CollisionShape3D {Shape=shape});
+        instance.AddChild(body);
+    }
+
+    private static MeshInstance3D SolidVolume(DensityMesh density,Material material)
+    {
+        var instance=Volume(density,material);AddCollision(instance);return instance;
+    }
+
     public static Node3D Hybrid(HybridDensityPatch patch,Material rock,Material shell)
     {
         var root=new Node3D();
-        root.AddChild(Volume(patch.Volume,rock));
-        root.AddChild(Volume(patch.HeightShell,shell));
+        root.AddChild(SolidVolume(patch.Volume,rock));
+        root.AddChild(SolidVolume(patch.HeightShell,shell));
         return root;
     }
 
@@ -47,14 +62,17 @@ public static class WorldLabMesh
         {
             var chunk=surface.Chunks[i];var geometry=native.Outside[i];
             if(geometry.Indices.Length>0)
-                root.AddChild(new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(geometry),MaterialOverride=materials.Surface});
+            {
+                var terrain=new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(geometry),MaterialOverride=materials.Surface};
+                AddCollision(terrain);root.AddChild(terrain);
+            }
             var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,
                 frame,radius,materials.Water);
             if(water is not null)root.AddChild(water);
             WorldLabDecoration.Add(root,chunk.Decoration,frame,radius,
                 p=>p.X>=min.X&&p.X<=min.X+size&&p.Z>=min.Z&&p.Z<=min.Z+size);
         }
-        root.AddChild(Volume(native.Seam,materials.Rock));
+        root.AddChild(SolidVolume(native.Seam,materials.Rock));
         return root;
     }
 
