@@ -23,6 +23,16 @@ public sealed class BuildTimingSeries
         _samples.Enqueue(milliseconds);
     }
 
+    public double[] Snapshot()=>_samples.ToArray();
+
+    public double Percentile(double fraction)
+    {
+        if(!double.IsFinite(fraction)||fraction<=0||fraction>1)throw new ArgumentOutOfRangeException(nameof(fraction));
+        if(_samples.Count==0)throw new InvalidOperationException("No benchmark samples.");
+        var ordered=_samples.Order().ToArray();
+        return ordered[(int)Math.Ceiling(ordered.Length*fraction)-1];
+    }
+
     public BuildTimingSummary Summarize()
     {
         if(_samples.Count==0)throw new InvalidOperationException("No benchmark samples.");

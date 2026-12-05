@@ -39,7 +39,10 @@ public partial class WorldLabView : SubViewportContainer
     private float _pendingDistance=800;
     private MetricPosition? _rebaseFocus;
     private MetricPosition? _rebaseCamera;
-    private readonly BuildTimingSeries _benchmark=new(5);
+    private LabBenchmarkCapture? _benchmark;
+    private bool _benchmarkTravel;
+    private LocalPlanetFrame? _benchmarkOrigin;
+    private LabBenchmarkReport? _lastBenchmark;
     private bool _highlightHybrid;
     private int _benchmarkRemaining;
     private RigidBody3D? _probe;
@@ -90,7 +93,7 @@ public partial class WorldLabView : SubViewportContainer
         _surfaceResolution=Math.Clamp(resolution,8,64);_decorations=decorations;
         if(windowRadius is int radius)_windowRadius=Math.Clamp(radius,1,3);
         var session=_session;
-        var previous=_benchmarkRemaining>0?null:_surface;
+        var previous=_benchmarkRemaining>0&&!_benchmarkTravel?null:_surface;
         Start("Sampling surface chunks...",token=>new(session,
             WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius,previous),null));
     }
@@ -224,11 +227,16 @@ public partial class WorldLabView : SubViewportContainer
         Publish("Generated star system. Orbit distances scaled; body sizes exaggerated for display.");
     }
 
-    public void Benchmark()
+    public void Benchmark()=>BeginBenchmark(false);
+
+    public void BenchmarkTravel()=>BeginBenchmark(true);
+
+    private void BeginBenchmark(bool travel)
     {
         if(Busy||_session is null)return;
-        if(_mode is not ("Excavation" or "Surface"))return;
-        _benchmark.Clear();
+        if(travel?_mode!="Surface":_mode is not ("Excavation" or "Surface"))return;
+        _benchmark=new LabBenchmarkCapture();_benchmarkTravel=travel;
+        _benchmarkOrigin=new LocalPlanetFrame(_session.World.Planet.PlanetId,_session.World.Planet.RadiusMeters,_anchor);
         _benchmarkRemaining=5;
         _benchmarkLabel=$"seed {_session.Seed}, generation {_session.World.Planet.GenerationVersion}, {_mode}, {_anchor}, surface {_surfaceResolution}, window radius {_windowRadius}, cells {_volumeCells}, spacing {_spacing}, decorations {_decorations}, revision {_session.Edits.Revision}";
         RunBenchmarkSample();
@@ -237,22 +245,50 @@ public partial class WorldLabView : SubViewportContainer
     private void RunBenchmarkSample()
     {
         if(_mode=="Excavation")RebuildVolume();
-        else Surface(_anchor,_surfaceResolution,_decorations);
+        else
+        {
+            var address=_anchor;
+            if(_benchmarkTravel&&_benchmarkOrigin is { } origin)
+            {
+                var p=origin.ToWorld(new Vector3D((5-_benchmarkRemaining)*500,0,0));
+                address=PlanetCoordinates.ToSurface(p,_session!.World.Planet.RadiusMeters);
+            }
+            Surface(address,_surfaceResolution,_decorations);
+        }
     }
 
-    private void RecordBenchmark(double milliseconds)
+    private void RecordBenchmark(double milliseconds,int chunks=0,int reused=0,long densityBytes=0)
     {
-        if(_benchmarkRemaining<=0)return;
-        _benchmark.Add(milliseconds);
+        if(_benchmarkRemaining<=0||_benchmark is null)return;
+        _benchmark.Add(new LabBenchmarkStep(_anchor.ToString(),milliseconds,chunks,reused,densityBytes));
         _benchmarkRemaining--;
         if(_benchmarkRemaining>0)
         {
             RunBenchmarkSample();
             return;
         }
-        var s=_benchmark.Summarize();
-        Publish($"Benchmark (CPU rebuild only, {s.Count} samples): {_benchmarkLabel}\n"+
-            $"min {s.Minimum:F1} ms | median {s.Median:F1} ms | p95 {s.P95:F1} ms | max {s.Maximum:F1} ms");
+        _lastBenchmark=_benchmark.Finish(_benchmarkTravel?"2 km surface route, 5 stations":"Current view rebuild, 5 samples",_benchmarkLabel);
+        _benchmark=null;_benchmarkOrigin=null;
+        var s=_lastBenchmark.CpuBuild;
+        Publish($"Benchmark: {_lastBenchmark.Scenario}\n"+
+            $"CPU min {s.Minimum:F1} ms | median {s.Median:F1} ms | p95 {s.P95:F1} ms | max {s.Maximum:F1} ms\n"+
+            $"Frame interval p99 {_lastBenchmark.FrameP99:F1} ms | peak managed {_lastBenchmark.PeakManagedBytes/1048576d:F1} MiB | Export available.");
+    }
+
+    public void ExportBenchmark()
+    {
+        if(Busy||_lastBenchmark is null)return;
+        try
+        {
+            var name="world-lab-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")+".json";
+            var path=ProjectSettings.GlobalizePath("user://"+name);
+            LabBenchmarkCapture.Export(_lastBenchmark,path);
+            Publish("Benchmark saved: "+path);
+        }
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException)
+        {
+            Publish("Benchmark export failed: "+error.Message);
+        }
     }
 
     private void RebuildVolume()
@@ -275,12 +311,13 @@ public partial class WorldLabView : SubViewportContainer
 
     public override void _Process(double delta)
     {
+        if(_benchmarkRemaining>0)_benchmark?.ObserveFrame(delta,GC.GetTotalMemory(false));
         if(_job is {IsCompleted:true} completed)
         {
             _job=null;
             try { Apply(completed.GetAwaiter().GetResult()); }
-            catch(OperationCanceledException) { _benchmarkRemaining=0;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
-            catch(Exception error) { _benchmarkRemaining=0;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
+            catch(OperationCanceledException) { _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
+            catch(Exception error) { _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
         if(HasFocus()&&!Busy) Move((float)Math.Min(delta,.1));
@@ -322,7 +359,7 @@ public partial class WorldLabView : SubViewportContainer
                 $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density | {volume.Patch.PromotedColumns} promoted outer columns | {volume.ResidentTiles} cached tiles ({volume.TileBytes/1048576d:F2} MiB)\n"+
                 volume.Geology+"\n"+(volume.Native is not null?"Native terrain clipped and joined with a boundary strip.":
                     "Isolated patch: "+(volume.SeamFailure??"No native surface available.")));
-            RecordBenchmark(volume.Milliseconds);
+            RecordBenchmark(volume.Milliseconds,densityBytes:volume.Grid.BaseBytes+volume.TileBytes);
         }
     }
 
@@ -346,12 +383,12 @@ public partial class WorldLabView : SubViewportContainer
             Replace(root);UpdateCamera();
             Publish($"{surface.Chunks.Count} surface chunks ({surface.ReusedChunks} CPU reused) | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
                 $"{surface.Milliseconds:F0} ms CPU | {_materials!.MissingTextures} missing source textures (diagnostic colour fallback)");
-            RecordBenchmark(surface.Milliseconds);
+            RecordBenchmark(surface.Milliseconds,surface.Chunks.Count,surface.ReusedChunks);
         }
         catch(Exception error)
         {
             _pendingSurfaceRoot?.Free();_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;_pendingSurfaceChunks=null;
-            _benchmarkRemaining=0;_rebaseFocus=null;_rebaseCamera=null;
+            _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;
             GD.PushError(error.ToString());Publish("Surface upload failed: "+error.Message);
         }
     }
