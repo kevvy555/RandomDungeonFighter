@@ -19,6 +19,12 @@ public sealed class DensityGrid
         Frame=frame; Min=min; Cells=cells; Spacing=spacing; _base=samples;
     }
 
+    internal static DensityGrid FromSamples(LocalPlanetFrame frame,Vector3D min,int cells,double spacing,double[] samples)
+    {
+        if(samples.Length!=checked((cells+1)*(cells+1)*(cells+1)))throw new ArgumentException("Invalid lattice length.");
+        return new(frame,min,cells,spacing,samples);
+    }
+
     public static DensityGrid Sample(LocalPlanetFrame frame,Vector3D min,int cells,double spacing,
         Func<MetricPosition,double> field,CancellationToken cancellation=default)
     {

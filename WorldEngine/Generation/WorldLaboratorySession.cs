@@ -20,6 +20,7 @@ public sealed class WorldLaboratorySession
     public PlanetDensityField Density { get; }
     public int Seed { get; }
     public ReferenceFrameRegistry Frames { get; }
+    public DensityTileCache DensityTiles { get; }=new();
 
     private WorldLaboratorySession(int seed,ProceduralWorldCreateResult world)
     {

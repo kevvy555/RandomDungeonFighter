@@ -277,7 +277,7 @@ public partial class WorldLabView : SubViewportContainer
             if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
             Replace(BuildVolumeDisplay(volume));UpdateCamera();
             Publish($"Hybrid lab patch | {volume.Patch.Volume.Indices.Length/3:N0} volume triangles | {volume.Patch.HeightShell.Indices.Length/3:N0} shell triangles | revision {volume.Patch.Volume.Revision}\n"+
-                $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density | {volume.Patch.PromotedColumns} promoted outer columns\n"+
+                $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density | {volume.Patch.PromotedColumns} promoted outer columns | {volume.ResidentTiles} cached tiles ({volume.TileBytes/1048576d:F2} MiB)\n"+
                 volume.Geology+"\n"+(volume.Native is not null?"Native terrain clipped and joined with a boundary strip.":
                     "Isolated patch: "+(volume.SeamFailure??"No native surface available.")));
             RecordBenchmark(volume.Milliseconds);

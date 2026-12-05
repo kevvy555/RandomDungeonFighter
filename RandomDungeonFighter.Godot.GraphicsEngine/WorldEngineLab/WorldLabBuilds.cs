@@ -17,7 +17,7 @@ public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddr
 
 public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds);
 public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology,
-    NativeHybridBuild? Native,string? SeamFailure);
+    NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes);
 
 /// <summary>CPU-only jobs, with the source sampler used serially within each job.</summary>
 public static class WorldLabBuilds
@@ -52,7 +52,7 @@ public static class WorldLabBuilds
         var watch=Stopwatch.StartNew();
         var extent=cells*spacing/2;
         var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,anchor);
-        var grid=cached??DensityGrid.Sample(frame,new Vector3D(-extent,-extent,-extent),cells,spacing,
+        var grid=cached??session.DensityTiles.Sample(frame,new Vector3D(-extent,-extent,-extent),cells,spacing,
             session.Density.BaseDensity,token);
         var patch=MarchingCubes.BuildHybrid(grid,edits,cancellation:token);
         var planet=session.World.Planet;
@@ -65,6 +65,7 @@ public static class WorldLabBuilds
             try { native=NativeHybridSurface.Build(surface,grid,patch,planet.PlanetId,planet.RadiusMeters,token); }
             catch(InvalidOperationException error) { seamFailure=error.Message; }
         }
-        return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology,native,seamFailure);
+        return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology,native,seamFailure,
+            session.DensityTiles.Count,session.DensityTiles.Bytes);
     }
 }
