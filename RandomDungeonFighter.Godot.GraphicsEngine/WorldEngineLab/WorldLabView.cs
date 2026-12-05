@@ -122,7 +122,9 @@ public partial class WorldLabView : SubViewportContainer
         {
             AlbedoColor=new Color("#669c68"),Roughness=.95f,CullMode=BaseMaterial3D.CullModeEnum.Disabled
         }:rock;
-        return WorldLabMesh.Hybrid(volume.Patch,rock,shell);
+        return volume.Native is not null&&_surface is not null
+            ?WorldLabMesh.NativeHybrid(_surface,volume,_session!.World.Planet.RadiusMeters,_materials!,shell)
+            :WorldLabMesh.Hybrid(volume.Patch,rock,shell);
     }
 
     public void TestDungeon()
@@ -217,8 +219,9 @@ public partial class WorldLabView : SubViewportContainer
         var session=_session!;
         var snapshot=session.Edits.Snapshot();
         var grid=_volume?.Grid;
+        var surface=_surface;
         Start("Building bounded density mesh...",token=>new(session,null,
-            WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token)));
+            WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token,surface)));
     }
 
     private void Start(string message,Func<CancellationToken,JobResult> work)
@@ -275,7 +278,8 @@ public partial class WorldLabView : SubViewportContainer
             Replace(BuildVolumeDisplay(volume));UpdateCamera();
             Publish($"Hybrid lab patch | {volume.Patch.Volume.Indices.Length/3:N0} volume triangles | {volume.Patch.HeightShell.Indices.Length/3:N0} shell triangles | revision {volume.Patch.Volume.Revision}\n"+
                 $"{volume.Milliseconds:F1} ms CPU | {volume.Grid.BaseBytes/1048576d:F2} MiB base density | {volume.Patch.PromotedColumns} promoted outer columns\n"+
-                volume.Geology+"\nEqual-resolution collar only; native surface/LOD transition pending.");
+                volume.Geology+"\n"+(volume.Native is not null?"Native terrain clipped and joined with a boundary strip.":
+                    "Isolated patch: "+(volume.SeamFailure??"No native surface available.")));
             RecordBenchmark(volume.Milliseconds);
         }
     }

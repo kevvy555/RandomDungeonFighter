@@ -36,6 +36,28 @@ public static class WorldLabMesh
         return root;
     }
 
+    public static Node3D NativeHybrid(LabSurfaceBuild surface,LabVolumeBuild volume,double radius,
+        WorldLabMaterials materials,Material shell)
+    {
+        var native=volume.Native!;
+        var root=Hybrid(volume.Patch,materials.Rock,shell);
+        var frame=SurfaceTangentFrame.Create(surface.Anchor,radius);
+        var min=volume.Grid.Min;var size=volume.Grid.Cells*volume.Grid.Spacing;
+        for(int i=0;i<surface.Chunks.Count;i++)
+        {
+            var chunk=surface.Chunks[i];var geometry=native.Outside[i];
+            if(geometry.Indices.Length>0)
+                root.AddChild(new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(geometry),MaterialOverride=materials.Surface});
+            var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,
+                frame,radius,materials.Water);
+            if(water is not null)root.AddChild(water);
+            WorldLabDecoration.Add(root,chunk.Decoration,frame,radius,
+                p=>p.X>=min.X&&p.X<=min.X+size&&p.Z>=min.Z&&p.Z<=min.Z+size);
+        }
+        root.AddChild(Volume(native.Seam,materials.Rock));
+        return root;
+    }
+
     public static Node3D SurfaceChunk(LabSurfaceChunk chunk,SurfaceTangentFrame frame,double radius,WorldLabMaterials materials)
     {
         var root=new Node3D();

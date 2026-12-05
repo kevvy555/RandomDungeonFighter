@@ -16,7 +16,8 @@ public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddr
     SurfaceChunkMeshFactory.TerrainGeometry Mesh,SurfaceWaterMeshPlan Water,DecorationChunkResult Decoration);
 
 public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds);
-public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology);
+public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology,
+    NativeHybridBuild? Native,string? SeamFailure);
 
 /// <summary>CPU-only jobs, with the source sampler used serially within each job.</summary>
 public static class WorldLabBuilds
@@ -46,7 +47,7 @@ public static class WorldLabBuilds
     }
 
     public static LabVolumeBuild Volume(WorldLaboratorySession session,CubeSphereSurfaceAddress anchor,
-        int cells,double spacing,DensityGrid? cached,TerrainEditSnapshot edits,CancellationToken token)
+        int cells,double spacing,DensityGrid? cached,TerrainEditSnapshot edits,CancellationToken token,LabSurfaceBuild? surface)
     {
         var watch=Stopwatch.StartNew();
         var extent=cells*spacing/2;
@@ -58,6 +59,12 @@ public static class WorldLabBuilds
         var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,anchor));
         var bodies=QuarryGeologySampler.Query(planet,session.Surface,anchor);
         var geology=$"Original surface: {sample.Material} | province: {sample.GeologyProvince} | source shallow bodies: {bodies.Count(b=>b.IsShallow)}";
-        return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology);
+        NativeHybridBuild? native=null;string? seamFailure=null;
+        if(surface is not null)
+        {
+            try { native=NativeHybridSurface.Build(surface,grid,patch,planet.PlanetId,planet.RadiusMeters,token); }
+            catch(InvalidOperationException error) { seamFailure=error.Message; }
+        }
+        return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology,native,seamFailure);
     }
 }

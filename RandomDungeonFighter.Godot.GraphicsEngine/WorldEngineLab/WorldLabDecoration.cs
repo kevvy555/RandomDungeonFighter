@@ -9,10 +9,10 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Source placement records rendered with bounded primitive instances until the asset transfer is complete.</summary>
 public static class WorldLabDecoration
 {
-    public static void Add(Node3D root,DecorationChunkResult data,SurfaceTangentFrame frame,double radius)
+    public static void Add(Node3D root,DecorationChunkResult data,SurfaceTangentFrame frame,double radius,Func<Vector3,bool>? exclude=null)
     {
-        var trees=data.Vegetation.Take(2500).ToArray();
-        var rocks=data.Rocks.Take(1500).ToArray();
+        var trees=data.Vegetation.Where(t=>exclude is null||!exclude(frame.ToLocalRenderPosition(t.SurfaceAddress,radius))).Take(2500).ToArray();
+        var rocks=data.Rocks.Where(t=>exclude is null||!exclude(frame.ToLocalRenderPosition(t.SurfaceAddress,radius))).Take(1500).ToArray();
         var trunk=new CylinderMesh {TopRadius=.65f,BottomRadius=1f,Height=1f,RadialSegments=6};
         var crown=new SphereMesh {Radius=.5f,Height=1f,RadialSegments=6,Rings=4};
         var stone=new SphereMesh {Radius=.5f,Height=1f,RadialSegments=6,Rings=4};
