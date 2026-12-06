@@ -18,16 +18,17 @@ public static class BodyVolumeSceneBuilder
         var index=new BodyVolumeEditIndex(session.World.Planet.PlanetId,snapshot);
         var selected=BodyVolumeResidency.Select(index,centre,radius,budget);
         var chunks=new Dictionary<BodyVolumeChunk,DensityMesh>();session.BodyMeshes.BeginBuild();
+        double BaseDensity(MetricPosition p)=>session.BodyMeshes.SampleBase(p,session.Density.BaseDensity);
         progress?.Report("Building sparse volume chunks",0,selected.Count);
         foreach(var key in selected)
         {
             token.ThrowIfCancellationRequested();
-            chunks.Add(key,session.BodyMeshes.Get(key,index,session.Density.BaseDensity,token));
+            chunks.Add(key,session.BodyMeshes.Get(key,index,BaseDensity,token));
             progress?.Report("Building sparse volume chunks",chunks.Count,selected.Count);
         }
         var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor);
         progress?.Report("Joining sparse volume and height terrain");
-        var join=NativeBodyVolumeSurface.Build(surface,frame,session.World.Planet.RadiusMeters,chunks,index,session.Density.BaseDensity,token);
+        var join=NativeBodyVolumeSurface.Build(surface,frame,session.World.Planet.RadiusMeters,chunks,index,BaseDensity,token);
         return new(centre,radius,surface,chunks,join,snapshot.Revision,index.IndexedChunks,
             session.BodyMeshes.Hits,session.BodyMeshes.Misses,session.BodyMeshes.Bytes,watch.Elapsed.TotalMilliseconds);
     }
