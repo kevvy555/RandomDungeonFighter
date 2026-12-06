@@ -89,13 +89,26 @@ public static class WorldLabMesh
     {
         var frame=new LocalPlanetFrame(planetId,radius,build.Surface.Anchor);
         var tangent=SurfaceTangentFrame.Create(build.Surface.Anchor,radius);
+        // The clipped height geometry already carries the source biome weights,
+        // masks and UVs in the active render frame. Use those attributes for the
+        // replacement mesh instead of an unrelated flat rock material.
+        var sourceVertices=build.Join.Outside.SelectMany(g=>g.Vertices).ToArray();
         foreach(var pair in build.Chunks)
         {
             var key=pair.Key;var node=new Node3D();
             Vector3 Axis(Vector3D axis)=>new((float)Vector3D.Dot(axis,frame.East),(float)Vector3D.Dot(axis,frame.Up),(float)Vector3D.Dot(axis,frame.North));
             node.Transform=new(new Basis(Axis(new(1,0,0)),Axis(new(0,1,0)),Axis(new(0,0,1))),Render(frame.ToLocal(key.Origin)));
-            node.AddChild(SolidVolume(pair.Value,materials.Rock));
-            foreach(var seam in build.Join.Seams[key])node.AddChild(SolidVolume(seam,materials.Rock));
+            if(sourceVertices.Length==0)
+            {
+                node.AddChild(SolidVolume(pair.Value,materials.Rock));
+                foreach(var seam in build.Join.Seams[key])node.AddChild(SolidVolume(seam,materials.Rock));
+            }
+            else
+            {
+                var template=sourceVertices.OrderBy(v=>v.Position.DistanceSquaredTo(node.Position)).First();
+                node.AddChild(SparseTerrainMesh(pair.Value,node.Transform,template,materials.Surface));
+                foreach(var seam in build.Join.Seams[key])node.AddChild(SparseTerrainMesh(seam,node.Transform,template,materials.Surface));
+            }
             yield return node;
         }
         for(int i=0;i<build.Surface.Chunks.Count;i++)
@@ -113,6 +126,27 @@ public static class WorldLabMesh
                 p=>build.Chunks.ContainsKey(BodyVolumeChunk.At(frame.ToWorld(new(p.X,p.Y,p.Z)))));
             yield return root;
         }
+    }
+
+    private static MeshInstance3D SparseTerrainMesh(DensityMesh density,Transform3D transform,
+        TerrainSurfaceVertex template,Material material)
+    {
+        if(density.Indices.Length==0)return new MeshInstance3D();
+        var vertices=new TerrainSurfaceVertex[density.Vertices.Length];
+        for(int i=0;i<vertices.Length;i++)
+        {
+            var vertex=NativeHybridSurface.Lerp(template,template,0);
+            vertex.Position=Render(density.Vertices[i]);
+            vertex.Normal=Render(density.Normals[i]);
+            var offset=transform*vertex.Position-template.Position;
+            vertex.TextureCoordinate=template.TextureCoordinate+new Vector2(offset.X,offset.Z)/48f;
+            vertices[i]=vertex;
+        }
+        var indices=(int[])density.Indices.Clone();
+        for(int i=0;i<indices.Length;i+=3)(indices[i+1],indices[i+2])=(indices[i+2],indices[i+1]);
+        var instance=new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(new SurfaceChunkMeshFactory.TerrainGeometry(vertices,indices)),
+            MaterialOverride=material};
+        AddCollision(instance);return instance;
     }
 
     public static Node3D SurfaceChunk(LabSurfaceChunk chunk,SurfaceTangentFrame frame,double radius,WorldLabMaterials materials,bool showWater=true)
