@@ -13,7 +13,8 @@ public partial class WorldLabView
     private JobResult? _pendingSparse;
     private Node3D? _pendingSparseRoot;
     private IEnumerator<Node3D>? _pendingSparseParts;
-    private int _sparseAttached;
+    private int _sparseAttached,_sparseUploadTotal;
+    private bool _incrementalSparseUpload;
     private double _sparseRadius=64;
     private int _sparseBudget=256;
     private double _sparseRetrySeconds;
@@ -76,8 +77,21 @@ public partial class WorldLabView
             build.Revision!=(result.Candidate?.Revision??_session.Edits.Revision))
             throw new InvalidOperationException("Sparse neighbourhood result is stale.");
         _pendingSparse=result;_pendingSparseRoot=new Node3D();_sparseAttached=0;
-        _pendingSparseParts=WorldLabMesh.SparseParts(build,ActivePlanetId,_session.World.Planet.RadiusMeters,_materials!,_showWater).GetEnumerator();
-        _progress.Report("Staging sparse meshes",0,build.Chunks.Count+build.Surface.Chunks.Count);
+        // Surface clipping depends on the resident cube union, not edit revision.
+        // When ownership and render frame are unchanged, retain the existing
+        // native height chunks and any volume mesh with the same halo signature.
+        var previous=_sparseVolume;
+        _incrementalSparseUpload=previous is not null&&_display is not null&&
+            ReferenceEquals(previous.Surface,build.Surface)&&previous.Chunks.Count==build.Chunks.Count&&
+            previous.Chunks.Keys.All(build.Chunks.ContainsKey);
+        HashSet<string>? dirty=null;
+        if(_incrementalSparseUpload)
+            dirty=build.Chunks.Where(p=>!ReferenceEquals(previous!.Chunks[p.Key].Vertices,p.Value.Vertices))
+                .Select(p=>WorldLabMesh.SparseVolumeName(p.Key)).ToHashSet();
+        _sparseUploadTotal=dirty?.Count??build.Chunks.Count+build.Surface.Chunks.Count;
+        _pendingSparseParts=WorldLabMesh.SparseParts(build,ActivePlanetId,_session.World.Planet.RadiusMeters,_materials!,_showWater,
+            dirty is null?null:dirty.Contains).GetEnumerator();
+        _progress.Report("Staging sparse meshes",0,_sparseUploadTotal);
     }
 
     private void AdvanceSparseUpload()
@@ -90,7 +104,7 @@ public partial class WorldLabView
                 if(_pendingSparseParts!.MoveNext())
                 {
                     _pendingSparseRoot!.AddChild(_pendingSparseParts.Current);
-                    _progress.Report("Staging sparse meshes",++_sparseAttached,build.Chunks.Count+build.Surface.Chunks.Count);
+                    _progress.Report("Staging sparse meshes",++_sparseAttached,_sparseUploadTotal);
                     continue;
                 }
                 _pendingSparseParts.Dispose();_pendingSparseParts=null;
@@ -103,7 +117,7 @@ public partial class WorldLabView
     private void CancelSparseUpload()
     {
         _pendingSparseParts?.Dispose();_pendingSparseParts=null;
-        _pendingSparseRoot?.Free();_pendingSparseRoot=null;_pendingSparse=null;_sparseStreamingJob=false;
+        _pendingSparseRoot?.Free();_pendingSparseRoot=null;_pendingSparse=null;_sparseStreamingJob=false;_incrementalSparseUpload=false;
     }
     private void CommitSparse(JobResult result,Node3D root)
     {
@@ -111,7 +125,10 @@ public partial class WorldLabView
         if(!ReferenceEquals(result.Session,_session)||result.ExpectedRevision!=_session!.Edits.Revision)
         {root.Free();throw new InvalidOperationException("Sparse upload became stale.");}
         var old=ActorFrame();var next=new LocalPlanetFrame(ActivePlanetId,_session.World.Planet.RadiusMeters,build.Surface.Anchor);
-        Replace(root,result.Candidate is { } candidate?()=>_session.Edits.Publish(candidate,result.ExpectedRevision):null);
+        Action? commit=result.Candidate is { } candidate?()=>_session.Edits.Publish(candidate,result.ExpectedRevision):null;
+        if(_incrementalSparseUpload)ReplaceDirtySparseParts(root,commit);
+        else Replace(root,commit);
+        _incrementalSparseUpload=false;
         _session.Ledger.MarkSparse(ActivePlanetId);
         if(_anchor!=build.Surface.Anchor){RebaseLocalState(old,next);_originRebases++;}
         _surface=build.Surface;_anchor=build.Surface.Anchor;_sparseVolume=build;_volume=null;_extent=null;
@@ -122,6 +139,40 @@ public partial class WorldLabView
         UpdateCamera();MarkJourney("Sparse neighbourhood published");
         Publish($"Sparse terrain revision {build.Revision}: {build.Chunks.Count} resident / {build.IndexedChunks} indexed chunks, {build.CacheHits} reused | {build.Milliseconds:F0} ms CPU.");
         RecordBenchmark(build.Milliseconds,build.Chunks.Count,build.CacheHits,build.CacheBytes);
+    }
+
+    private void ReplaceDirtySparseParts(Node3D staged,Action? commit)
+    {
+        var display=_display!;
+        var incoming=staged.GetChildren().OfType<Node3D>().ToArray();
+        var outgoing=incoming.Select(n=>display.GetNodeOrNull<Node3D>(new NodePath(n.Name.ToString()))
+            ??throw new InvalidOperationException("Missing resident sparse mesh.")).ToArray();
+        _terrainWireframe.Clear();
+        var installed=new List<Node3D>();
+        try
+        {
+            foreach(var node in outgoing)display.RemoveChild(node);
+            foreach(var node in incoming)
+            {
+                staged.RemoveChild(node);display.AddChild(node);installed.Add(node);
+            }
+            SetGroupVisibility(display,"world-lab-water",_showWater);
+            SetGroupVisibility(display,"world-lab-rocks",_showRocks);
+            SetGroupVisibility(display,"world-lab-trees",_showTrees);
+            if(_wireframe)_terrainWireframe.Apply(display,true);
+            commit?.Invoke();
+        }
+        catch
+        {
+            _terrainWireframe.Clear();
+            foreach(var node in installed){display.RemoveChild(node);node.QueueFree();}
+            foreach(var node in outgoing)if(node.GetParent() is null)display.AddChild(node);
+            staged.Free();
+            if(_wireframe)_terrainWireframe.Apply(display,true);
+            throw;
+        }
+        foreach(var node in outgoing)node.QueueFree();
+        staged.Free();
     }
 
     private void TickSparseResidency()
