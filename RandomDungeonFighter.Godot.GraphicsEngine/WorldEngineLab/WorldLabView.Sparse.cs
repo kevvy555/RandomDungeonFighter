@@ -130,7 +130,8 @@ public partial class WorldLabView
         else Replace(root,commit);
         _incrementalSparseUpload=false;
         _session.Ledger.MarkSparse(ActivePlanetId);
-        if(_anchor!=build.Surface.Anchor){RebaseLocalState(old,next);_originRebases++;}
+        if(result.Relocate){_focus=Vector3.Zero;_distance=800;_streamIntent=Vector3.Zero;}
+        else if(_anchor!=build.Surface.Anchor){RebaseLocalState(old,next);_originRebases++;}
         _surface=build.Surface;_anchor=build.Surface.Anchor;_sparseVolume=build;_volume=null;_extent=null;
         _mode="Sparse excavation";_sparseStreamingJob=false;_sparseRetrySeconds=0;
         if(_session.Edits.Count==0)_session.Ledger.ForgetEditedSites(ActivePlanetId);
