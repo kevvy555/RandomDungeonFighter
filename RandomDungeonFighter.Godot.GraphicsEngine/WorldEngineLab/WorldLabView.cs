@@ -462,7 +462,7 @@ public partial class WorldLabView : SubViewportContainer
         if(_landingUploadPending) AdvanceLandingUpload();
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
         if(HasFocus()&&(!Busy||_sparseStreamingJob)&&!HasCharacter&&!HasShip) Move((float)Math.Min(delta,.1));
-        TickSurfaceStream();TickSparseResidency();
+        TickSurfaceStream();TickSparseResidency();TickPlanetPresentation(delta);
         _statusElapsed+=delta;
         if(_statusElapsed>=.5)
         {

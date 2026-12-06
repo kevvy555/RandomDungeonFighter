@@ -35,6 +35,20 @@ public sealed class WorldLabMaterials
         Surface=TerrainBiomeSplatMaterial.Create(climate,overlays,new Color("#a7c4da"),1800,4500);
     }
 
+    private Color _fogColour=new("#a7c4da");
+    private float _fogEnd=4500;
+    private bool _fogEnabled=true;
+    public void UpdateFog(Color colour,float end,bool enabled)
+    {
+        _fogColour=colour;_fogEnd=end;_fogEnabled=enabled;
+        ApplyFog(Surface);foreach(var material in _water.Values)ApplyFog(material);
+    }
+    private void ApplyFog(Material material)
+    {
+        if(material is not ShaderMaterial shader)return;
+        shader.SetShaderParameter("fog_color",_fogColour);shader.SetShaderParameter("fog_start",_fogEnd*.82f);
+        shader.SetShaderParameter("fog_end",_fogEnd);shader.SetShaderParameter("fog_enabled",_fogEnabled);
+    }
     public Material Water(SurfaceWaterMaterialKey key)
     {
         if(_water.TryGetValue(key,out var material))return material;
@@ -47,7 +61,7 @@ public sealed class WorldLabMaterials
         };
         material=SurfaceWaterMaterialFactory.Create(new Color("#a7c4da"),1800,4500,
             Load("Textures/Ground/"+name,colour),.82f);
-        _water.Add(key,material);
+        ApplyFog(material);_water.Add(key,material);
         return material;
     }
 

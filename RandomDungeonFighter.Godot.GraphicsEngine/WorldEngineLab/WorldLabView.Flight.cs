@@ -17,6 +17,7 @@ public partial class WorldLabView
     private Node3D? _landingRoot;
     private WorldLabMaterials? _landingMaterials;
     private int _landingChunk;
+    private bool _landingUploadReady;
     private double _cruiseRate=1;
     private const double SpaceHeight=100_000;
     private const float ShipClearance=.85f;
@@ -161,12 +162,13 @@ public partial class WorldLabView
         if(result.Surface is null||_flight.DestinationId!=result.Session.World.Planet.PlanetId||
             _flight.Phase is not (LabFlightPhase.Cruise or LabFlightPhase.Approach))
             throw new InvalidOperationException("Destination result is stale.");
-        _preparedLanding=result;_flightPrefetch=false;
+        _preparedLanding=result;_flightPrefetch=false;QueueLandingUpload();
         Publish("Destination terrain CPU build ready; continuing guidance.");
     }
 
     private void BeginGuidance(WorldLaboratorySession next,MineIT.WorldGeneration.Coordinates.CubeSphere.CubeSphereSurfaceAddress site)
     {
+        _visualDestination=next;
         var planet=next.World.Planet;
         var address=site with {ElevationMeters=site.ElevationMeters+SpaceHeight};
         var approach=PlanetCoordinates.FromSurface(planet.PlanetId,planet.RadiusMeters,address);
@@ -201,14 +203,14 @@ public partial class WorldLabView
     private void CancelFlightPreparation()
     {
         if(!_flightPrefetch)return;
-        _flightPrefetch=false;_preparedLanding=null;
+        _flightPrefetch=false;_preparedLanding=null;_visualDestination=null;
         if(_flight?.Phase is LabFlightPhase.Cruise or LabFlightPhase.Approach)_flight.AbortCruise();
     }
 
     private void QueueLandingUpload()
     {
         if(_preparedLanding?.Surface is null)throw new InvalidOperationException("Destination build missing.");
-        _landingUploadPending=true;_landingChunk=0;
+        _landingUploadPending=true;_landingUploadReady=false;_landingChunk=0;
         _progress.Report("Preparing destination graphics");
     }
 
@@ -224,6 +226,8 @@ public partial class WorldLabView
                 _progress.Report(volume is null&&sparse is null?"Uploading destination chunks":"Uploading restored excavation",0,volume is null&&sparse is null?surface.Chunks.Count:0);
                 return;
             }
+            if(!_landingUploadReady)
+            {
             if(sparse is not null)_landingRoot=WorldLabMesh.SparseBody(sparse,next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,_landingMaterials,_showWater);
             else if(volume is not null)
                 _landingRoot=WorldLabMesh.NativeHybrid(surface,volume,next.World.Planet.RadiusMeters,_landingMaterials,_landingMaterials.Rock,_showWater);
@@ -238,12 +242,15 @@ public partial class WorldLabView
                     return;
                 }
             }
+            _landingUploadReady=true;
+            }
+            if(_flight?.Phase!=LabFlightPhase.Approach)return;
             var root=_landingRoot!;_landingRoot=null;Replace(root);
             _session=next;_surface=surface;_volume=volume;_sparseVolume=sparse;_materials=_landingMaterials;_anchor=surface.Anchor;
             _extent=volume?.Extent;_globeCache=null;_lastBenchmark=null;
             if(next.Ledger.Site(ActivePlanetId) is { } site){_volumeCells=site.Cells;_spacing=site.Spacing;}
             _mode=sparse is not null?"Sparse excavation":volume is null?"Surface":"Excavation";if(volume is null&&sparse is null)AdoptSurfaceStream();_landingInstalled=true;
-            _landingUploadPending=false;_landingMaterials=null;_preparedLanding=null;
+            _landingUploadPending=false;_landingUploadReady=false;_landingMaterials=null;_preparedLanding=null;_visualDestination=null;
             Publish("Destination terrain installed. Checking landing clearance.");
         }
         catch(Exception error)
@@ -256,7 +263,8 @@ public partial class WorldLabView
     {
         _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;
         _preparedLanding=null;_landingInstalled=false;
-        if(_flight?.Phase==LabFlightPhase.Approach)_flight.AbortCruise();
+        _landingUploadReady=false;_visualDestination=null;
+        if(_flight?.Phase is LabFlightPhase.Cruise or LabFlightPhase.Approach)_flight.AbortCruise();
         Publish("Destination loading cancelled; manual space flight retained.");
     }
 
@@ -296,7 +304,7 @@ public partial class WorldLabView
                 case LabFlightPhase.Cruise:
                     // Slow the final approach if the worker has not finished,
                     // but never stop physical simulation during terrain preparation.
-                    var rate=_flightPrefetch&&_flight.Progress>.85?_cruiseRate*.2:_cruiseRate;
+                    var rate=(_flightPrefetch||_landingUploadPending&&!_landingUploadReady)&&_flight.Progress>.85?_cruiseRate*.2:_cruiseRate;
                     _flight.AdvanceGuided(delta*rate);
                     if(_flight.Phase==LabFlightPhase.Approach)
                     {
@@ -345,9 +353,9 @@ public partial class WorldLabView
         if(_flight.Phase==LabFlightPhase.Landed&&HasCharacter)return;
         bool planetary=_flight.Motion.Position.FrameId==ActivePlanetId&&_surface is not null;
         var local=planetary?WorldLabMesh.Render(ActorFrame().ToLocal(_flight.Motion.Position)):Vector3.Zero;
-        bool near=planetary&&Math.Abs(local.Y)<1500;
+        bool near=planetary&&local.Length()<12000;_localFlightView=near;
         if(_display is not null)_display.Visible=near;
-        _labEnvironment.BackgroundColor=near?new Color("#a7c4da"):new Color("#080d18");
+
         if(near)
         {
             if(_space is not null)_space.Visible=false;
@@ -355,9 +363,9 @@ public partial class WorldLabView
             _camera.LookAt(local,Vector3.Up);return;
         }
         if(_space is null){_space=new LabSpaceView();_scene.AddChild(_space);}
-        _space.Visible=true;_space.Refresh(_session!,_flight);
+        _space.Visible=true;_space.Refresh(_session!,_flight,(_visualDestination??_session!).World.Planet.PlanetId);
         _ship.Position=Vector3.Zero;
-        _camera.Position=new Vector3(MathF.Sin(_yaw)*22,8,MathF.Cos(_yaw)*22);
+        _camera.Position=new Vector3(6,4,8);
         _camera.LookAt(Vector3.Zero,Vector3.Up);
     }
     private void ClearShip()
@@ -367,7 +375,7 @@ public partial class WorldLabView
         if(_space is not null){_scene.RemoveChild(_space);_space.QueueFree();_space=null;}
         _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;_flightPrefetch=false;
         if(_flight is not null)_session?.Ledger.RememberEpoch(_flight.Epoch);
-        _flight=null;_preparedLanding=null;_landingInstalled=false;
+        _flight=null;_preparedLanding=null;_landingInstalled=false;_visualDestination=null;_landingUploadReady=false;
         _requestShip=_requestDisembark=false;
     }
 }

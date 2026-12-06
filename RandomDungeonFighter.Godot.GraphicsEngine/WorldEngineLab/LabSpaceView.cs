@@ -11,7 +11,7 @@ public partial class LabSpaceView : Node3D
 {
     private readonly Dictionary<string,MeshInstance3D> _bodies=new();
     private readonly Dictionary<string,Label3D> _labels=new();
-    public void Refresh(WorldLaboratorySession session,LabFlight flight)
+    public void Refresh(WorldLaboratorySession session,LabFlight flight,string? excludePlanet=null)
     {
         var system=session.World.HomeSystem.StarSystemId;
         var origin=session.Frames.Convert(flight.Motion,system,flight.Epoch).Position;
@@ -28,7 +28,7 @@ public partial class LabSpaceView : Node3D
                 var label=new Label3D {Text=p.Body.DisplayName,FontSize=32,PixelSize=.04f,Billboard=BaseMaterial3D.BillboardModeEnum.Enabled};
                 AddChild(label);_labels.Add(p.Body.PlanetId,label);
             }
-            bool visible=pos.Length()<16000;
+            bool visible=pos.Length()<16000&&p.Body.PlanetId!=excludePlanet;
             mesh.Visible=visible;_labels[p.Body.PlanetId].Visible=visible;
             if(!visible)continue;
             float radius=(float)Math.Max(.08,p.Body.RadiusKm*1000/scale);

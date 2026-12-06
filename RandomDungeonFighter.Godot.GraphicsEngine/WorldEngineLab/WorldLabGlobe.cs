@@ -91,7 +91,7 @@ public static class WorldLabGlobe
         }};
     }
 
-    private static Color WaterColour(SurfaceLiquidKind kind)=>kind switch
+    internal static Color WaterColour(SurfaceLiquidKind kind)=>kind switch
     {
         SurfaceLiquidKind.Methane=>new Color("#69a4b9"),
         SurfaceLiquidKind.Lava=>new Color("#dc552d"),
