@@ -26,6 +26,7 @@ public sealed class WorldLaboratorySession
     public PlanetCreateTuning Tuning { get; }
     public ISubstanceSystem Substances { get; }
     public DensityTileCache DensityTiles { get; }=new();
+    public DensityChunkMeshCache MeshTiles {get;}=new();
     public LabPlanetLedger Ledger {get;}
     public IReadOnlyList<PlanetHeaderRecord> Destinations=>Ledger.Headers;
 

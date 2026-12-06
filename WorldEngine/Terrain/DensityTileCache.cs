@@ -9,7 +9,7 @@ namespace WorldEngine.Terrain;
 public sealed class DensityTileCache
 {
     private readonly record struct Key(MetricPosition Anchor,Vector3D East,Vector3D Up,Vector3D North,
-        Vector3D Minimum,double Spacing,int NX,int NY,int NZ);
+        Vector3D Minimum,double Spacing,int NX,int NY,int NZ,(int X,int Y,int Z)? CellOrigin);
     private sealed record Entry(Key Key,double[] Samples);
     private readonly Dictionary<Key,LinkedListNode<Entry>> _entries=new();
     private readonly LinkedList<Entry> _lru=new();
@@ -28,11 +28,13 @@ public sealed class DensityTileCache
     public void Clear(){_entries.Clear();_lru.Clear();Bytes=0;}
 
     public DensityGrid Sample(LocalPlanetFrame frame,Vector3D minimum,int cells,double spacing,
-        Func<MetricPosition,double> field,CancellationToken token=default,Action<int,int>? progress=null)
+        Func<MetricPosition,double> field,CancellationToken token=default,Action<int,int>? progress=null,ExcavationExtent? lattice=null)
     {
         ArgumentNullException.ThrowIfNull(frame);ArgumentNullException.ThrowIfNull(field);
         if(cells<1||cells>ExcavationExtent.MaximumCells)throw new ArgumentOutOfRangeException(nameof(cells));
         if(!double.IsFinite(spacing)||spacing<=0)throw new ArgumentOutOfRangeException(nameof(spacing));
+        if(lattice is { } region&&(region.Cells!=cells||region.Spacing!=spacing||region.Min!=minimum))
+            throw new ArgumentException("Lattice does not match requested grid.");
         int edge=cells+1;
         var samples=new double[checked(edge*edge*edge)];
         int side=(cells+_tileCells-1)/_tileCells,completed=0,total=side*side*side;
@@ -43,8 +45,9 @@ public sealed class DensityTileCache
         {
             token.ThrowIfCancellationRequested();
             int nx=Math.Min(_tileCells,cells-x),ny=Math.Min(_tileCells,cells-y),nz=Math.Min(_tileCells,cells-z);
-            var tileMin=minimum+new Vector3D(x*spacing,y*spacing,z*spacing);
-            var key=new Key(frame.Anchor,frame.East,frame.Up,frame.North,tileMin,spacing,nx,ny,nz);
+            (int X,int Y,int Z)? origin=lattice is { } aligned?(aligned.X+x,aligned.Y+y,aligned.Z+z):null;
+            var tileMin=origin is { } o?new Vector3D(o.X*spacing,o.Y*spacing,o.Z*spacing):minimum+new Vector3D(x*spacing,y*spacing,z*spacing);
+            var key=new Key(frame.Anchor,frame.East,frame.Up,frame.North,tileMin,spacing,nx,ny,nz,origin);
             var tile=GetOrSample(key,frame,field,token);
             int i=0;
             for(int tz=0;tz<=nz;tz++)
@@ -53,7 +56,7 @@ public sealed class DensityTileCache
                 samples[((z+tz)*edge+y+ty)*edge+x+tx]=tile[i++];
             progress?.Invoke(++completed,total);
         }
-        return DensityGrid.FromSamples(frame,minimum,cells,spacing,samples);
+        return DensityGrid.FromSamples(frame,minimum,cells,spacing,samples,lattice);
     }
 
     private double[] GetOrSample(Key key,LocalPlanetFrame frame,Func<MetricPosition,double> field,CancellationToken token)
@@ -70,7 +73,8 @@ public sealed class DensityTileCache
             for(int x=0;x<=key.NX;x++)
             {
                 // All tiles use the same integer lattice origin, including overlapping boundary planes.
-                var p=key.Minimum+new Vector3D(x*key.Spacing,y*key.Spacing,z*key.Spacing);
+                var p=key.CellOrigin is { } o?new Vector3D((o.X+x)*key.Spacing,(o.Y+y)*key.Spacing,(o.Z+z)*key.Spacing):
+                    key.Minimum+new Vector3D(x*key.Spacing,y*key.Spacing,z*key.Spacing);
                 var value=field(frame.ToWorld(p));
                 if(!double.IsFinite(value))throw new InvalidOperationException("Non-finite density sample.");
                 tile[i++]=value;

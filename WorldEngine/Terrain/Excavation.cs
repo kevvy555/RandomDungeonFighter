@@ -23,6 +23,20 @@ public sealed record Excavation(Guid Id, EditKind Kind, BrushKind Shape, MetricP
         };
     }
 
+    public double ProjectedRadius(Vector3D axis)
+    {
+        var basis=Basis??new BrushBasis(new(1,0,0),new(0,1,0),new(0,0,1));
+        return Shape switch
+        {
+            BrushKind.Sphere=>Dimensions.X,
+            BrushKind.Capsule=>Dimensions.X+Math.Abs(Vector3D.Dot(axis,basis.Y))*Dimensions.Y,
+            BrushKind.Box=>Math.Abs(Vector3D.Dot(axis,basis.X))*Dimensions.X+
+                Math.Abs(Vector3D.Dot(axis,basis.Y))*Dimensions.Y+
+                Math.Abs(Vector3D.Dot(axis,basis.Z))*Dimensions.Z,
+            _=>throw new ArgumentOutOfRangeException(nameof(Shape))
+        };
+    }
+
     private static double BoxDistance(Vector3D p, Vector3D half)
     {
         var x=Math.Abs(p.X)-half.X; var y=Math.Abs(p.Y)-half.Y; var z=Math.Abs(p.Z)-half.Z;

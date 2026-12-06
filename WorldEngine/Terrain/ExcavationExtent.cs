@@ -25,18 +25,13 @@ public readonly record struct ExcavationExtent(int X,int Y,int Z,int Cells,doubl
         {
             edit.Validate();
             var p=frame.ToLocal(edit.Centre);
-            double bound=edit.Shape switch
+            Expand(p.X,edit.ProjectedRadius(frame.East),ref loX,ref hiX);
+            Expand(p.Y,edit.ProjectedRadius(frame.Up),ref loY,ref hiY);
+            Expand(p.Z,edit.ProjectedRadius(frame.North),ref loZ,ref hiZ);
+            void Expand(double value,double bound,ref int lo,ref int hi)
             {
-                BrushKind.Sphere=>edit.Dimensions.X,
-                BrushKind.Box=>edit.Dimensions.Length(),
-                BrushKind.Capsule=>edit.Dimensions.X+edit.Dimensions.Y,
-                _=>throw new ArgumentOutOfRangeException(nameof(edits))
-            };
-            Expand(p.X,ref loX,ref hiX);Expand(p.Y,ref loY,ref hiY);Expand(p.Z,ref loZ,ref hiZ);
-            void Expand(double value,ref int lo,ref int hi)
-            {
-                var min=checked((int)Math.Floor((value-bound)/Spacing)-2);
-                var max=checked((int)Math.Ceiling((value+bound)/Spacing)+2);
+                var min=checked((int)Math.Floor((value-bound)/Spacing)-1);
+                var max=checked((int)Math.Ceiling((value+bound)/Spacing)+1);
                 if(min<lo)lo=checked(lo-(int)Math.Ceiling((lo-(double)min)/TileCells)*TileCells);
                 if(max>hi)hi=checked(hi+(int)Math.Ceiling((max-(double)hi)/TileCells)*TileCells);
             }

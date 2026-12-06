@@ -20,7 +20,7 @@ public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddr
 public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds,
     int Resolution,bool Decorations,int WindowRadius,int ReusedChunks,LabSurfaceDiagnostics Diagnostics);
 public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology,
-    NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes,ExcavationExtent Extent);
+    NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes,ExcavationExtent Extent,int MeshHits=0,int MeshMisses=0,long MeshCacheBytes=0);
 
 /// <summary>CPU-only jobs, with the source sampler used serially within each job.</summary>
 public static class WorldLabBuilds
@@ -67,9 +67,9 @@ public static class WorldLabBuilds
         var extent=region.Size/2;
         var grid=cached is not null&&cached.Min==region.Min&&cached.Cells==region.Cells&&cached.Spacing==region.Spacing
             ?cached:session.DensityTiles.Sample(frame,region.Min,region.Cells,region.Spacing,
-            session.Density.BaseDensity,token,(done,total)=>progress?.Report("Sampling density tiles",done,total));
+            session.Density.BaseDensity,token,(done,total)=>progress?.Report("Sampling density tiles",done,total),region);
         progress?.Report("Polygonising density mesh");
-        var patch=MarchingCubes.BuildHybrid(grid,edits,cancellation:token);
+        var patch=MarchingCubes.BuildHybrid(grid,edits,cancellation:token,cache:session.MeshTiles);
         progress?.Report("Querying original geology");
         var planet=session.World.Planet;
         var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,anchor,false));
@@ -79,7 +79,7 @@ public static class WorldLabBuilds
             +$" | 5 m local probe: depth {deep.OriginalDepthMetres:F2} m, {deep.HostDescription}";
         if(deep.ShallowCategory is { } category&&session.Substances.Catalog.Categories.TryGetValue(new SubstanceCategoryId(category),out var definition))
             geology+=$" | catalogue: {definition.Name} ({definition.DominantArchetype})";
-        var rayOrigin=new Vector3D(0,extent,0);
+        var rayOrigin=new Vector3D(0,region.Min.Y+region.Size,0);
         var hits=new[]{DensityMeshRaycast.Cast(patch.Volume,rayOrigin,new(0,-1,0),2*extent),
             DensityMeshRaycast.Cast(patch.HeightShell,rayOrigin,new(0,-1,0),2*extent)};
         var hit=hits.Where(h=>h.HasValue).OrderBy(h=>h!.Value.Distance).FirstOrDefault();
@@ -92,6 +92,6 @@ public static class WorldLabBuilds
             catch(InvalidOperationException error) { seamFailure=error.Message; }
         }
         return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology,native,seamFailure,
-            session.DensityTiles.Count,session.DensityTiles.Bytes,region);
+            session.DensityTiles.Count,session.DensityTiles.Bytes,region,session.MeshTiles.Hits,session.MeshTiles.Misses,session.MeshTiles.Bytes);
     }
 }

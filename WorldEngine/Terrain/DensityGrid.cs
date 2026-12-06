@@ -10,19 +10,20 @@ public sealed class DensityGrid
     public LocalPlanetFrame Frame { get; }
     public Vector3D Min { get; }
     public int Cells { get; }
+    public ExcavationExtent? Lattice {get;}
     public double Spacing { get; }
     public int Edge => Cells+1;
     public long BaseBytes => (long)_base.Length*sizeof(double);
 
-    private DensityGrid(LocalPlanetFrame frame,Vector3D min,int cells,double spacing,double[] samples)
+    private DensityGrid(LocalPlanetFrame frame,Vector3D min,int cells,double spacing,double[] samples,ExcavationExtent? lattice=null)
     {
-        Frame=frame; Min=min; Cells=cells; Spacing=spacing; _base=samples;
+        Frame=frame; Min=min; Cells=cells; Spacing=spacing; _base=samples;Lattice=lattice;
     }
 
-    internal static DensityGrid FromSamples(LocalPlanetFrame frame,Vector3D min,int cells,double spacing,double[] samples)
+    internal static DensityGrid FromSamples(LocalPlanetFrame frame,Vector3D min,int cells,double spacing,double[] samples,ExcavationExtent? lattice=null)
     {
         if(samples.Length!=checked((cells+1)*(cells+1)*(cells+1)))throw new ArgumentException("Invalid lattice length.");
-        return new(frame,min,cells,spacing,samples);
+        return new(frame,min,cells,spacing,samples,lattice);
     }
 
     public static DensityGrid Sample(LocalPlanetFrame frame,Vector3D min,int cells,double spacing,
@@ -48,7 +49,9 @@ public sealed class DensityGrid
         return result;
     }
 
-    public Vector3D Position(int x,int y,int z) => Min+new Vector3D(x*Spacing,y*Spacing,z*Spacing);
+    public Vector3D Position(int x,int y,int z) => Lattice is { } lattice?
+        new((lattice.X+x)*Spacing,(lattice.Y+y)*Spacing,(lattice.Z+z)*Spacing):
+        Min+new Vector3D(x*Spacing,y*Spacing,z*Spacing);
     public int Index(int x,int y,int z)
     {
         if((uint)x>=Edge||(uint)y>=Edge||(uint)z>=Edge) throw new ArgumentOutOfRangeException();
@@ -62,21 +65,11 @@ public sealed class DensityGrid
         ArgumentNullException.ThrowIfNull(edit);edit.Validate();
         if(collarCells<0||collarCells*2>=Cells)throw new ArgumentOutOfRangeException(nameof(collarCells));
         if(edit.Centre.FrameId!=Frame.Anchor.FrameId)return false;
-        var basis=edit.Basis??new BrushBasis(new(1,0,0),new(0,1,0),new(0,0,1));
         var centre=Frame.ToLocal(edit.Centre);
-        double Radius(Vector3D axis)=>edit.Shape switch
-        {
-            BrushKind.Sphere=>edit.Dimensions.X,
-            BrushKind.Capsule=>edit.Dimensions.X+Math.Abs(Vector3D.Dot(axis,basis.Y))*edit.Dimensions.Y,
-            BrushKind.Box=>Math.Abs(Vector3D.Dot(axis,basis.X))*edit.Dimensions.X+
-                Math.Abs(Vector3D.Dot(axis,basis.Y))*edit.Dimensions.Y+
-                Math.Abs(Vector3D.Dot(axis,basis.Z))*edit.Dimensions.Z,
-            _=>throw new ArgumentOutOfRangeException(nameof(edit))
-        };
         var margin=collarCells*Spacing;
         bool Fits(double p,double r,double min)=>p-r>=min+margin&&p+r<=min+Cells*Spacing-margin;
-        return Fits(centre.X,Radius(Frame.East),Min.X)&&Fits(centre.Y,Radius(Frame.Up),Min.Y)&&
-            Fits(centre.Z,Radius(Frame.North),Min.Z);
+        return Fits(centre.X,edit.ProjectedRadius(Frame.East),Min.X)&&Fits(centre.Y,edit.ProjectedRadius(Frame.Up),Min.Y)&&
+            Fits(centre.Z,edit.ProjectedRadius(Frame.North),Min.Z);
     }
 
     public double[] Evaluate(TerrainEditSnapshot edits,CancellationToken cancellation=default)

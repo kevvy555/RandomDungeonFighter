@@ -33,7 +33,7 @@ public static class MarchingCubes
     /// Both partitions share the exact lattice and face contour decisions. This is not
     /// the production height renderer or a mixed-LOD transition.</summary>
     public static HybridDensityPatch BuildHybrid(DensityGrid grid,TerrainEditSnapshot edits,
-        int collarCells=2,CancellationToken cancellation=default)
+        int collarCells=2,CancellationToken cancellation=default,DensityChunkMeshCache? cache=null)
     {
         if(collarCells<1||collarCells*2>=grid.Cells)throw new ArgumentOutOfRangeException(nameof(collarCells));
         var values=grid.Evaluate(edits,cancellation);
@@ -48,6 +48,7 @@ public static class MarchingCubes
                 IsSingleSurface(grid,values,x,z+1)&&IsSingleSurface(grid,values,x+1,z+1);
             if(!shell[x,z])promoted++;
         }
+        cache?.BeginBuild();
         var volumeChunks=new List<DensityMesh>();var shellChunks=new List<DensityMesh>();
         for(int z=0;z<grid.Cells;z+=ExcavationExtent.TileCells)
         for(int y=0;y<grid.Cells;y+=ExcavationExtent.TileCells)
@@ -56,8 +57,10 @@ public static class MarchingCubes
             cancellation.ThrowIfCancellationRequested();
             var bounds=(x,y,z,Math.Min(x+ExcavationExtent.TileCells,grid.Cells),
                 Math.Min(y+ExcavationExtent.TileCells,grid.Cells),Math.Min(z+ExcavationExtent.TileCells,grid.Cells));
-            var volume=BuildPartition(grid,values,edits.Revision,(cx,cz)=>!shell[cx,cz],cancellation,bounds);
-            var height=BuildPartition(grid,values,edits.Revision,(cx,cz)=>shell[cx,cz],cancellation,bounds);
+            (DensityMesh Volume,DensityMesh Height) BuildChunk()=>(
+                BuildPartition(grid,values,edits.Revision,(cx,cz)=>!shell[cx,cz],cancellation,bounds),
+                BuildPartition(grid,values,edits.Revision,(cx,cz)=>shell[cx,cz],cancellation,bounds));
+            var (volume,height)=cache is null?BuildChunk():cache.GetOrBuild(grid,values,shell,bounds,edits.Revision,BuildChunk);
             if(volume.Indices.Length>0)volumeChunks.Add(volume);
             if(height.Indices.Length>0)shellChunks.Add(height);
         }
