@@ -21,7 +21,7 @@ public partial class LabPlanetLodView : Node3D
     private ShaderMaterial? _material;
     private double _refresh;
     public string Diagnostics=>$"Far globe tiles {_tiles.Count} | pending {_queue.PendingCount} | failed {_queue.Failed}";
-    public void Tick(WorldLaboratorySession session,Vector3D observer,Basis axes,Vector3 camera,double delta,bool allowBuild)
+    public void Tick(WorldLaboratorySession session,Vector3D observer,Basis axes,Vector3 camera,double delta,bool allowBuild,bool localView=false)
     {
         if(!ReferenceEquals(_session,session))
         {
@@ -33,13 +33,24 @@ public partial class LabPlanetLodView : Node3D
         Transform=new(axes.Scaled(Vector3.One*(float)(radius*scale)),camera+axes*WorldLabMesh.Render(observer*(-scale)));
         _material??=new ShaderMaterial {Shader=new Shader {Code="""
             shader_type spatial;
-            render_mode unshaded,cull_disabled,fog_disabled;
+            render_mode unshaded,cull_back,fog_disabled;
+            uniform bool local_view=false;
+            uniform vec3 observer_dir;
+            uniform float near_cutoff=0.0;
+            varying vec3 body_dir;
             void vertex() {
+                body_dir=normalize(VERTEX);
                 POSITION=PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.0);
                 POSITION.z=mix(CLIP_SPACE_FAR,1.0,0.00001)*POSITION.w;
             }
-            void fragment() { ALBEDO=COLOR.rgb; }
+            void fragment() {
+                if(local_view && distance(normalize(body_dir),observer_dir)<near_cutoff) discard;
+                ALBEDO=COLOR.rgb;
+            }
             """}};
+        _material.SetShaderParameter("local_view",localView);
+        _material.SetShaderParameter("observer_dir",WorldLabMesh.Render(observer.Normalize()));
+        _material.SetShaderParameter("near_cutoff",(float)Math.Min(.25,2000d/radius));
         if(_fallback is null)
         {
             _fallback=new MeshInstance3D {Mesh=new SphereMesh {Radius=.999f,Height=1.998f},
