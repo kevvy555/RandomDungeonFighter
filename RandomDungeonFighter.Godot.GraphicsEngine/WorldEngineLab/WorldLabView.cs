@@ -590,7 +590,7 @@ public partial class WorldLabView : SubViewportContainer
     public override void _GuiInput(InputEvent e)
     {
         if(ActorInput(e)){AcceptEvent();return;}
-        if(FlightActive){if(e is InputEventMouseButton b&&b.Pressed)GrabFocus();return;}
+        if(FlightActive){if(e is InputEventMouseButton flightButton&&flightButton.Pressed)GrabFocus();return;}
         if(_rebaseFocus.HasValue||_benchmarkRemaining>0){_orbit=false;return;}
         if(e is InputEventMouseButton b)
         {

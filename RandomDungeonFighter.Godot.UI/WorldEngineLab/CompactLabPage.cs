@@ -125,7 +125,7 @@ public partial class CompactLabPage : VBoxContainer
     public CheckBox Toggle(Container parent,string text,bool value,string help,Action<bool>? changed=null)
     {
         var toggle=new CheckBox {Text=text,ButtonPressed=value,TooltipText=help};
-        if(changed is not null)toggle.Toggled+=changed;parent.AddChild(toggle);return toggle;
+        if(changed is not null)toggle.Toggled+=valueChanged=>changed(valueChanged);parent.AddChild(toggle);return toggle;
     }
 
     public SpinBox Number(Container parent,string name,double value,double min,double max,double step,string help,bool slider=true)

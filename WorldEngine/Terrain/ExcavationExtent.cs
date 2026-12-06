@@ -20,6 +20,7 @@ public readonly record struct ExcavationExtent(int X,int Y,int Z,int Cells,doubl
 
     public ExcavationExtent Include(LocalPlanetFrame frame,IReadOnlyList<Excavation> edits)
     {
+        double spacing=Spacing;
         int loX=X,loY=Y,loZ=Z,hiX=X+Cells,hiY=Y+Cells,hiZ=Z+Cells;
         foreach(var edit in edits)
         {
@@ -30,8 +31,8 @@ public readonly record struct ExcavationExtent(int X,int Y,int Z,int Cells,doubl
             Expand(p.Z,edit.ProjectedRadius(frame.North),ref loZ,ref hiZ);
             void Expand(double value,double bound,ref int lo,ref int hi)
             {
-                var min=checked((int)Math.Floor((value-bound)/Spacing)-1);
-                var max=checked((int)Math.Ceiling((value+bound)/Spacing)+1);
+                var min=checked((int)Math.Floor((value-bound)/spacing)-1);
+                var max=checked((int)Math.Ceiling((value+bound)/spacing)+1);
                 if(min<lo)lo=checked(lo-(int)Math.Ceiling((lo-(double)min)/TileCells)*TileCells);
                 if(max>hi)hi=checked(hi+(int)Math.Ceiling((max-(double)hi)/TileCells)*TileCells);
             }
