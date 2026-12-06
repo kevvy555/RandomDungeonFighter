@@ -44,7 +44,7 @@ public static class WorldLabGlobe
                 // Do not pre-warm a bounding rectangle spanning millions of metres.
                 sampler.SampleGrid(new SurfaceGridSampleRequest(planetId,
                     face,-1+step*.5,-1+(z+.5)*step,step,step,resolution,1,false,false),samples,
-                    new SurfaceGridSampleOptions(MaxParallelism:Math.Clamp(Environment.ProcessorCount/4,1,4),
+                    new SurfaceGridSampleOptions(MaxParallelism:Math.Clamp(System.Environment.ProcessorCount/4,1,4),
                         CancellationToken:token,SkipFeatureRegionWarm:true,BakeSlope:false));
                 for(int x=0;x<resolution;x++)
                 {
