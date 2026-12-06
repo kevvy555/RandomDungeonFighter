@@ -32,6 +32,7 @@ public partial class WorldLabView
     {
         _surfaceStream.Reap();
         if(!_streamEnabled||Busy||_benchmarkRemaining>0||_mode!="Surface"||!_surfaceStream.Active||_session is null||FlightActive)return;
+        if(!HasFocus()&&_character is null)_streamIntent=Vector3.Zero;
         var frame=ActorFrame();var local=_character?.Position??_focus;
         var position=frame.ToWorld(Physical(local));
         var velocity=frame.East*_streamIntent.X+frame.Up*_streamIntent.Y+frame.North*_streamIntent.Z;
