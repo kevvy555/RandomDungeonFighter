@@ -107,6 +107,7 @@ public static class WorldGenerationLabRoute
         page.Action(row,"Remove",preview.RemoveCharacter,()=>!preview.Busy&&preview.HasCharacter,"Return to the orbit camera.");
         page.Toggle(row,"1st person",true,"Switch first and third person camera.",preview.SetFirstPerson);
         page.Toggle(row,"Lamp",true,"Enable the character headlamp.",preview.SetHeadlamp);
+        page.Action(section,"Find safe spawn",preview.FindSafeSpawn,()=>preview.CanFindSafeSpawn,"Load a dry low-relief site without resetting the planet or sparse edits; then click Spawn.");
         var radius=page.Number(section,"Mine radius",1.5,.5,4,.1,"Size of the spherical mining brush.");
         radius.ValueChanged+=preview.SetMiningRadius;
     }
