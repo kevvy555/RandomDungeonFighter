@@ -9,9 +9,9 @@ namespace WorldEngine.Generation;
 /// Final native collider clearance is checked before disembarking.</summary>
 public static class LabLandingSite
 {
-    public static CubeSphereSurfaceAddress Find(WorldLaboratorySession session,CancellationToken token)
+    public static CubeSphereSurfaceAddress Find(WorldLaboratorySession session,CancellationToken token,bool reuseKnown=true)
     {
-        if(session.Ledger.Site(session.World.Planet.PlanetId) is { } known)return known.Anchor;
+        if(reuseKnown&&session.Ledger.Site(session.World.Planet.PlanetId) is { } known)return known.Anchor;
         var planet=session.World.Planet;
         foreach(var face in Enum.GetValues<CubeSphereFaceId>())
         foreach(double u in new[]{0d,-.4,.4,-.8,.8})
