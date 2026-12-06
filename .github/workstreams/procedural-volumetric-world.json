@@ -3,7 +3,7 @@
   "branch": "feature/procedural-volumetric-world",
   "base": "Development",
   "baselineSha": "c659d7fe849fd45eddf5125839a936dcc4330d6d",
-  "status": "cut2-bounded-playable-loop-pending-local-validation",
+  "status": "cut3-implementation-in-progress",
   "stories": [
     {
       "id": "W01",
@@ -303,5 +303,74 @@
     "C2.09": "Planet-specific retained edit ledger and reconstruction delivered; one retained site per planet; old sampler retained through flight until destination install.",
     "C2.11": "Physical reference frame flight and accelerated guidance delivered; full atmospheric dynamics and visual continuity outstanding.",
     "C2.12": "Destination preparation, landing clearance, return journey delivered; orbital collision avoidance and production streaming outstanding."
-  }
+  },
+  "cut3Baseline": "acf77bbb28862dbb47ebc487b679f1be2029a5d5",
+  "cut3ValidationExecuted": false,
+  "cut3Stories": [
+    {
+      "id": "C3.01",
+      "issue": 320
+    },
+    {
+      "id": "C3.02",
+      "issue": 321
+    },
+    {
+      "id": "C3.03",
+      "issue": 322
+    },
+    {
+      "id": "C3.04",
+      "issue": 323
+    },
+    {
+      "id": "C3.05",
+      "issue": 324
+    },
+    {
+      "id": "C3.06",
+      "issue": 325
+    },
+    {
+      "id": "C3.07",
+      "issue": 326
+    },
+    {
+      "id": "C3.08",
+      "issue": 327
+    },
+    {
+      "id": "C3.09",
+      "issue": 328
+    },
+    {
+      "id": "C3.10",
+      "issue": 329
+    },
+    {
+      "id": "C3.11",
+      "issue": 330
+    },
+    {
+      "id": "C3.12",
+      "issue": 331
+    },
+    {
+      "id": "C3.13",
+      "issue": 332
+    },
+    {
+      "id": "C3.14",
+      "issue": 333
+    },
+    {
+      "id": "C3.15",
+      "issue": 334
+    },
+    {
+      "id": "C3.16",
+      "issue": 335
+    }
+  ],
+  "cut3ImplementationCompletePendingValidation": []
 }
