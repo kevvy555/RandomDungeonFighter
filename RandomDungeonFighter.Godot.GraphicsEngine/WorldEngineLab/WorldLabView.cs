@@ -50,7 +50,7 @@ public partial class WorldLabView : SubViewportContainer
     private WorldLaboratorySession? _pendingSession;
     private WorldLabMaterials? _pendingMaterials;
     private bool _showWater=true,_showTrees=true,_showRocks=true,_wireframe;
-    private readonly LabTerrainWireframe _terrainWireframe=new();
+    private LabTerrainWireframe _terrainWireframe=new();
     private LabGlobeBuild? _globeCache;
     private float _pendingDistance=800;
     private MetricPosition? _rebaseFocus;
@@ -478,8 +478,7 @@ public partial class WorldLabView : SubViewportContainer
             if(volume.Native is null&&(HasCharacter||HasShip||result.Candidate is not null&&_volume?.Native is not null))
                 throw new InvalidOperationException("Edit rejected: native transition no longer joins. "+volume.SeamFailure);
             var next=BuildVolumeDisplay(volume);
-            if(result.Candidate is not null)_session.Edits.Publish(result.Candidate,result.ExpectedRevision);
-            Replace(next);
+            Replace(next,result.Candidate is { } candidate ? () => _session.Edits.Publish(candidate,result.ExpectedRevision) : null);
             _extent=volume.Extent;_volume=volume;_mode="Excavation";
             RememberPlanetSite();MarkJourney("Excavation revision published");_focus=Vector3.Zero;
             if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
@@ -505,14 +504,15 @@ public partial class WorldLabView : SubViewportContainer
                 _progress.Report("Uploading surface meshes",surface.Chunks.Count-_pendingSurfaceChunks.Count,surface.Chunks.Count);
                 return;
             }
-            var root=_pendingSurfaceRoot!;
+            var root=_pendingSurfaceRoot!;_pendingSurfaceRoot=null;
+            Replace(root);
             if(!ReferenceEquals(_session,_pendingSession)){ClearShip();RemoveCharacter();_globeCache=null;_lastBenchmark=null;}
             _session=_pendingSession;_materials=_pendingMaterials;_pendingSession=null;_pendingMaterials=null;
             _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
             _surface=surface;_anchor=surface.Anchor;_volume=null;_extent=null;_mode="Surface";_focus=Vector3.Zero;
             _distance=_pendingDistance;
             RestoreRebasedCamera();
-            Replace(root);RestoreCharacterFrame();UpdateCamera();MarkJourney("Surface published");
+            RestoreCharacterFrame();UpdateCamera();MarkJourney("Surface published");
             var stats=surface.Diagnostics;
             Publish($"{surface.Chunks.Count} surface chunks ({surface.ReusedChunks} CPU reused) | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
                 $"Elevation {stats.MinHeight:F1} to {stats.MaxHeight:F1} m (relief {stats.MaxHeight-stats.MinHeight:F1} m) | wet samples {stats.WetPercent:F0}% | max water depth {stats.MaxWaterDepth:F1} m\n"+
@@ -527,15 +527,30 @@ public partial class WorldLabView : SubViewportContainer
         }
     }
 
-    private void Replace(Node3D next)
+    private void Replace(Node3D next,Action? commit=null)
     {
+        // Install and configure the replacement before committing the edit or
+        // releasing the previous scene. Failed staging leaves the old view intact.
+        var staged=new LabTerrainWireframe();
+        try
+        {
+            _scene.AddChild(next);
+            SetGroupVisibility(next,"world-lab-water",_showWater);
+            SetGroupVisibility(next,"world-lab-trees",_showTrees);
+            SetGroupVisibility(next,"world-lab-rocks",_showRocks);
+            if(_wireframe)staged.Apply(next,true);
+            commit?.Invoke();
+        }
+        catch
+        {
+            staged.Clear();
+            if(next.GetParent()==_scene)_scene.RemoveChild(next);
+            next.QueueFree();
+            throw;
+        }
         ClearProbe();_terrainWireframe.Clear();
         if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();}
-        _display=next;_scene.AddChild(next);
-        SetGroupVisibility(next,"world-lab-water",_showWater);
-        SetGroupVisibility(next,"world-lab-trees",_showTrees);
-        SetGroupVisibility(next,"world-lab-rocks",_showRocks);
-        if(_wireframe)_terrainWireframe.Apply(next,true);
+        _display=next;_terrainWireframe=staged;
     }
 
     public override void _GuiInput(InputEvent e)

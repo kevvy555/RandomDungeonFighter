@@ -203,7 +203,7 @@ public partial class WorldLabView
                     return;
                 }
             }
-            Replace(_landingRoot!);_landingRoot=null;
+            var root=_landingRoot!;_landingRoot=null;Replace(root);
             _session=next;_surface=surface;_volume=volume;_materials=_landingMaterials;_anchor=surface.Anchor;
             _extent=volume?.Extent;_globeCache=null;_lastBenchmark=null;
             if(next.Ledger.Site(ActivePlanetId) is { } site){_volumeCells=site.Cells;_spacing=site.Spacing;}
