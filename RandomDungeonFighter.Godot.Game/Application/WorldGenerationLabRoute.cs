@@ -108,6 +108,7 @@ public static class WorldGenerationLabRoute
         page.Toggle(row,"1st person",true,"Switch first and third person camera.",preview.SetFirstPerson);
         page.Toggle(row,"Lamp",true,"Enable the character headlamp.",preview.SetHeadlamp);
         page.Action(section,"Find safe spawn",preview.FindSafeSpawn,()=>preview.CanFindSafeSpawn,"Load a dry low-relief site without resetting the planet or sparse edits; then click Spawn.");
+        page.Action(section,"Cancel terrain job",preview.CancelLoading,()=>preview.CanCancelSparse,"Cancel the background excavation or residency job; keep the previous terrain.");
         var radius=page.Number(section,"Mine radius",1.5,.5,4,.1,"Size of the spherical mining brush.");
         radius.ValueChanged+=preview.SetMiningRadius;
     }
@@ -150,6 +151,7 @@ public static class WorldGenerationLabRoute
         page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics+"\n"+preview.StreamingDiagnostics+"\n"+preview.FarDiagnostics);
         page.SetDiagnostic("Volume",preview.VolumeDiagnostics+"\nSaved sites "+preview.RetainedSiteCount);
         page.SetDiagnostic("Physics",preview.PhysicsDiagnostics+"\n"+preview.CharacterDiagnostics+"\n"+preview.FlightDiagnostics);
-        page.SetDiagnostic("Status",preview.ViewMode+"\n"+preview.StatusText);
+        var stage=preview.Busy&&!preview.ModalLoading?$"\n{progress.Stage} {progress.Completed}/{progress.Total}":"";
+        page.SetDiagnostic("Status",preview.ViewMode+stage+"\n"+preview.StatusText);
     }
 }
