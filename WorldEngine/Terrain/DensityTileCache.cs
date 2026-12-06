@@ -9,7 +9,7 @@ namespace WorldEngine.Terrain;
 public sealed class DensityTileCache
 {
     private readonly record struct Key(MetricPosition Anchor,Vector3D East,Vector3D Up,Vector3D North,
-        Vector3D Minimum,double Spacing,int X,int Y,int Z,int NX,int NY,int NZ);
+        Vector3D Minimum,double Spacing,int NX,int NY,int NZ);
     private sealed record Entry(Key Key,double[] Samples);
     private readonly Dictionary<Key,LinkedListNode<Entry>> _entries=new();
     private readonly LinkedList<Entry> _lru=new();
@@ -29,7 +29,7 @@ public sealed class DensityTileCache
         Func<MetricPosition,double> field,CancellationToken token=default,Action<int,int>? progress=null)
     {
         ArgumentNullException.ThrowIfNull(frame);ArgumentNullException.ThrowIfNull(field);
-        if(cells<1||cells>64)throw new ArgumentOutOfRangeException(nameof(cells));
+        if(cells<1||cells>ExcavationExtent.MaximumCells)throw new ArgumentOutOfRangeException(nameof(cells));
         if(!double.IsFinite(spacing)||spacing<=0)throw new ArgumentOutOfRangeException(nameof(spacing));
         int edge=cells+1;
         var samples=new double[checked(edge*edge*edge)];
@@ -41,7 +41,8 @@ public sealed class DensityTileCache
         {
             token.ThrowIfCancellationRequested();
             int nx=Math.Min(_tileCells,cells-x),ny=Math.Min(_tileCells,cells-y),nz=Math.Min(_tileCells,cells-z);
-            var key=new Key(frame.Anchor,frame.East,frame.Up,frame.North,minimum,spacing,x,y,z,nx,ny,nz);
+            var tileMin=minimum+new Vector3D(x*spacing,y*spacing,z*spacing);
+            var key=new Key(frame.Anchor,frame.East,frame.Up,frame.North,tileMin,spacing,nx,ny,nz);
             var tile=GetOrSample(key,frame,field,token);
             int i=0;
             for(int tz=0;tz<=nz;tz++)
@@ -67,7 +68,7 @@ public sealed class DensityTileCache
             for(int x=0;x<=key.NX;x++)
             {
                 // All tiles use the same integer lattice origin, including overlapping boundary planes.
-                var p=key.Minimum+new Vector3D((key.X+x)*key.Spacing,(key.Y+y)*key.Spacing,(key.Z+z)*key.Spacing);
+                var p=key.Minimum+new Vector3D(x*key.Spacing,y*key.Spacing,z*key.Spacing);
                 var value=field(frame.ToWorld(p));
                 if(!double.IsFinite(value))throw new InvalidOperationException("Non-finite density sample.");
                 tile[i++]=value;

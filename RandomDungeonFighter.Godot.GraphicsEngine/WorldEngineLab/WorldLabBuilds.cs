@@ -20,7 +20,7 @@ public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddr
 public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds,
     int Resolution,bool Decorations,int WindowRadius,int ReusedChunks,LabSurfaceDiagnostics Diagnostics);
 public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology,
-    NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes);
+    NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes,ExcavationExtent Extent);
 
 /// <summary>CPU-only jobs, with the source sampler used serially within each job.</summary>
 public static class WorldLabBuilds
@@ -59,12 +59,14 @@ public static class WorldLabBuilds
     }
 
     public static LabVolumeBuild Volume(WorldLaboratorySession session,CubeSphereSurfaceAddress anchor,
-        int cells,double spacing,DensityGrid? cached,TerrainEditSnapshot edits,CancellationToken token,LabSurfaceBuild? surface,LabLoadProgress? progress=null)
+        int cells,double spacing,DensityGrid? cached,TerrainEditSnapshot edits,CancellationToken token,LabSurfaceBuild? surface,LabLoadProgress? progress=null,ExcavationExtent? requestedExtent=null)
     {
         var watch=Stopwatch.StartNew();
-        var extent=cells*spacing/2;
         var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,anchor);
-        var grid=cached??session.DensityTiles.Sample(frame,new Vector3D(-extent,-extent,-extent),cells,spacing,
+        var region=(requestedExtent??ExcavationExtent.Initial(cells,spacing)).Include(frame,edits.Operations);
+        var extent=region.Size/2;
+        var grid=cached is not null&&cached.Min==region.Min&&cached.Cells==region.Cells&&cached.Spacing==region.Spacing
+            ?cached:session.DensityTiles.Sample(frame,region.Min,region.Cells,region.Spacing,
             session.Density.BaseDensity,token,(done,total)=>progress?.Report("Sampling density tiles",done,total));
         progress?.Report("Polygonising density mesh");
         var patch=MarchingCubes.BuildHybrid(grid,edits,cancellation:token);
@@ -90,6 +92,6 @@ public static class WorldLabBuilds
             catch(InvalidOperationException error) { seamFailure=error.Message; }
         }
         return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology,native,seamFailure,
-            session.DensityTiles.Count,session.DensityTiles.Bytes);
+            session.DensityTiles.Count,session.DensityTiles.Bytes,region);
     }
 }

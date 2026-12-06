@@ -85,6 +85,33 @@ public sealed class TerrainEdits
         return true;
     }
 
+    public TerrainEditSnapshot Propose(IReadOnlyList<Excavation> edits)
+    {
+        var ids=new HashSet<Guid>(_ids);var operations=new List<Excavation>(_edits);
+        foreach(var edit in edits)
+        {
+            ArgumentNullException.ThrowIfNull(edit);edit.Validate();
+            if(edit.Centre.FrameId!=_frameId||!ids.Add(edit.Id))
+                throw new ArgumentException("Duplicate or foreign-frame edit.");
+            operations.Add(edit);
+        }
+        return new(checked(Revision+edits.Count),Array.AsReadOnly(operations.ToArray()));
+    }
+
+    public void Publish(TerrainEditSnapshot candidate,long expectedRevision)
+    {
+        if(Revision!=expectedRevision||candidate.Revision<Revision)
+            throw new InvalidOperationException("Stale terrain edit transaction.");
+        var ids=new HashSet<Guid>();
+        foreach(var edit in candidate.Operations)
+        {
+            edit.Validate();
+            if(edit.Centre.FrameId!=_frameId||!ids.Add(edit.Id))throw new ArgumentException("Invalid edit snapshot.");
+        }
+        _edits.Clear();_edits.AddRange(candidate.Operations);_ids.Clear();_ids.UnionWith(ids);
+        Revision=candidate.Revision;
+    }
+
     public TerrainEditSnapshot Snapshot() => new(Revision,Array.AsReadOnly(_edits.ToArray()));
     public void Reset() { _edits.Clear(); _ids.Clear(); Revision=checked(Revision+1); }
 }

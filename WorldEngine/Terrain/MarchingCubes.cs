@@ -3,7 +3,8 @@ using MineIT.WorldGeneration.Coordinates.Geometry;
 namespace WorldEngine.Terrain;
 
 public sealed record DensityMesh(Vector3D[] Vertices,Vector3D[] Normals,int[] Indices,long Revision);
-public sealed record HybridDensityPatch(DensityMesh Volume,DensityMesh HeightShell,int PromotedColumns);
+public sealed record HybridDensityPatch(DensityMesh Volume,DensityMesh HeightShell,int PromotedColumns,
+    IReadOnlyList<DensityMesh>? VolumeChunks=null,IReadOnlyList<DensityMesh>? ShellChunks=null);
 
 /// <summary>
 /// Cube-edge isosurface polygoniser. Face ambiguity is resolved from the bilinear saddle sign,
@@ -47,8 +48,20 @@ public static class MarchingCubes
                 IsSingleSurface(grid,values,x,z+1)&&IsSingleSurface(grid,values,x+1,z+1);
             if(!shell[x,z])promoted++;
         }
-        return new(BuildPartition(grid,values,edits.Revision,(x,z)=>!shell[x,z],cancellation),
-            BuildPartition(grid,values,edits.Revision,(x,z)=>shell[x,z],cancellation),promoted);
+        var volumeChunks=new List<DensityMesh>();var shellChunks=new List<DensityMesh>();
+        for(int z=0;z<grid.Cells;z+=ExcavationExtent.TileCells)
+        for(int y=0;y<grid.Cells;y+=ExcavationExtent.TileCells)
+        for(int x=0;x<grid.Cells;x+=ExcavationExtent.TileCells)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var bounds=(x,y,z,Math.Min(x+ExcavationExtent.TileCells,grid.Cells),
+                Math.Min(y+ExcavationExtent.TileCells,grid.Cells),Math.Min(z+ExcavationExtent.TileCells,grid.Cells));
+            var volume=BuildPartition(grid,values,edits.Revision,(cx,cz)=>!shell[cx,cz],cancellation,bounds);
+            var height=BuildPartition(grid,values,edits.Revision,(cx,cz)=>shell[cx,cz],cancellation,bounds);
+            if(volume.Indices.Length>0)volumeChunks.Add(volume);
+            if(height.Indices.Length>0)shellChunks.Add(height);
+        }
+        return new(Combine(volumeChunks,edits.Revision),Combine(shellChunks,edits.Revision),promoted,volumeChunks,shellChunks);
     }
 
     private static bool IsSingleSurface(DensityGrid grid,double[] values,int x,int z)
@@ -63,8 +76,20 @@ public static class MarchingCubes
         return air;
     }
 
+    private static DensityMesh Combine(IReadOnlyList<DensityMesh> chunks,long revision)
+    {
+        var vertices=new List<Vector3D>();var normals=new List<Vector3D>();var indices=new List<int>();
+        foreach(var chunk in chunks)
+        {
+            int offset=vertices.Count;
+            vertices.AddRange(chunk.Vertices);normals.AddRange(chunk.Normals);
+            indices.AddRange(chunk.Indices.Select(i=>i+offset));
+        }
+        return new(vertices.ToArray(),normals.ToArray(),indices.ToArray(),revision);
+    }
+
     private static DensityMesh BuildPartition(DensityGrid grid,double[] values,long revision,
-        Func<int,int,bool>? include,CancellationToken cancellation)
+        Func<int,int,bool>? include,CancellationToken cancellation,(int X,int Y,int Z,int EndX,int EndY,int EndZ)? bounds=null)
     {
         var vertices=new List<Vector3D>();
         var normals=new List<Vector3D>();
@@ -72,11 +97,12 @@ public static class MarchingCubes
         var d=new double[8];
         var positions=new Vector3D[8];
         var gradients=new Vector3D[8];
-        for(int z=0;z<grid.Cells;z++)
-        for(int y=0;y<grid.Cells;y++)
+        var range=bounds??(0,0,0,grid.Cells,grid.Cells,grid.Cells);
+        for(int z=range.Z;z<range.EndZ;z++)
+        for(int y=range.Y;y<range.EndY;y++)
         {
             cancellation.ThrowIfCancellationRequested();
-            for(int x=0;x<grid.Cells;x++)
+            for(int x=range.X;x<range.EndX;x++)
             {
                 if(include is not null&&!include(x,z))continue;
                 int count=0;

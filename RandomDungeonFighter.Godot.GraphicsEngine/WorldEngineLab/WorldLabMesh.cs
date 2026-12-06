@@ -46,8 +46,8 @@ public static class WorldLabMesh
     public static Node3D Hybrid(HybridDensityPatch patch,Material rock,Material shell)
     {
         var root=new Node3D();
-        root.AddChild(SolidVolume(patch.Volume,rock));
-        root.AddChild(SolidVolume(patch.HeightShell,shell));
+        foreach(var chunk in patch.VolumeChunks??new[]{patch.Volume})root.AddChild(SolidVolume(chunk,rock));
+        foreach(var chunk in patch.ShellChunks??new[]{patch.HeightShell})root.AddChild(SolidVolume(chunk,shell));
         return root;
     }
 
@@ -82,7 +82,7 @@ public static class WorldLabMesh
         var terrain=new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(chunk.Mesh),MaterialOverride=materials.Surface};
         SurfaceChunkMeshFactory.ApplyChunkTransform(terrain,SurfaceTangentFrame.Create(chunk.Centre,radius),
             MineIT.WorldGeneration.Coordinates.CubeSphere.CubeSphereProjection.ToPlanetPosition(chunk.Centre,radius),frame,radius);
-        root.AddChild(terrain);
+        AddCollision(terrain);root.AddChild(terrain);
         var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,frame,radius,materials.Water);
         if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
         WorldLabDecoration.Add(root,chunk.Decoration,frame,radius);

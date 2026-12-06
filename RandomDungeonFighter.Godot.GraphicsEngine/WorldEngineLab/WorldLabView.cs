@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
 public partial class WorldLabView : SubViewportContainer
 {
-    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null);
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0);
     private readonly CancellationTokenSource _lifetime=new();
     private CancellationTokenSource? _jobCancellation;
     private readonly LabLoadProgress _progress=new();
@@ -38,6 +38,7 @@ public partial class WorldLabView : SubViewportContainer
     private float _yaw=.8f,_pitch=.6f,_distance=800;
     private int _surfaceResolution=24,_volumeCells=24,_windowRadius=1;
     private double _spacing=1;
+    private ExcavationExtent? _extent;
     private bool _decorations=true;
     private bool _orbit;
     private double _statusElapsed;
@@ -68,7 +69,7 @@ public partial class WorldLabView : SubViewportContainer
         ?$"Chunks {surface.Chunks.Count} | reused {surface.ReusedChunks}\nTriangles {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0}\nRelief {surface.Diagnostics.MaxHeight-surface.Diagnostics.MinHeight:F1} m\nElevation {surface.Diagnostics.MinHeight:F1}..{surface.Diagnostics.MaxHeight:F1} m\nWet {surface.Diagnostics.WetPercent:F0}% | depth {surface.Diagnostics.MaxWaterDepth:F1} m\nTrees {surface.Diagnostics.Trees:N0} | rocks {surface.Diagnostics.Rocks:N0}\nCPU build {surface.Milliseconds:F0} ms"
         :"No surface loaded.";
     public string VolumeDiagnostics=>_volume is { } volume
-        ?$"Revision {volume.Patch.Volume.Revision} | edits {_session?.Edits.Count}\nCells {volume.Grid.Cells} | spacing {volume.Grid.Spacing:F2} m\nTriangles {(volume.Patch.Volume.Indices.Length+volume.Patch.HeightShell.Indices.Length)/3:N0}\nTiles {volume.ResidentTiles} | cache {volume.TileBytes/1048576d:F2} MiB\nNative seam {(volume.Native is null?"fallback":"joined")} | CPU {volume.Milliseconds:F0} ms"
+        ?$"Revision {volume.Patch.Volume.Revision} | edits {_session?.Edits.Count}\nCells {volume.Grid.Cells} | spacing {volume.Grid.Spacing:F2} m\nMesh chunks {(volume.Patch.VolumeChunks?.Count??0)+(volume.Patch.ShellChunks?.Count??0)}\nTriangles {(volume.Patch.Volume.Indices.Length+volume.Patch.HeightShell.Indices.Length)/3:N0}\nTiles {volume.ResidentTiles} | cache {volume.TileBytes/1048576d:F2} MiB\nNative seam {(volume.Native is null?"fallback":"joined")} | CPU {volume.Milliseconds:F0} ms"
         :"No density patch loaded.";
     public string CoordinateDiagnostics=>_session is null?"No active frame.":
         $"Planet frame {_session.World.Planet.PlanetId}\n{_anchor.FaceId} U {_anchor.U:F4} V {_anchor.V:F4}\nAnchor elevation {_anchor.ElevationMeters:F1} m\nFocus {_focus.X:F1}, {_focus.Y:F1}, {_focus.Z:F1} m";
@@ -142,7 +143,7 @@ public partial class WorldLabView : SubViewportContainer
         {
             Publish("Reset edits before changing the active patch resolution or extent.");return;
         }
-        if(cells!=_volumeCells||Math.Abs(spacing-_spacing)>1e-9)_volume=null;
+        if(cells!=_volumeCells||Math.Abs(spacing-_spacing)>1e-9){_volume=null;_extent=null;}
         _volumeCells=Math.Clamp(cells,8,64);_spacing=Math.Clamp(spacing,.1,4);
         RebuildVolume();
     }
@@ -162,12 +163,7 @@ public partial class WorldLabView : SubViewportContainer
         var grid=_volume!.Grid;
         var edit=new Excavation(Guid.NewGuid(),kind,shape,grid.Frame.ToWorld(local),
             new Vector3D(radius,radius,radius),BrushBasis.FromFrame(grid.Frame));
-        if(!grid.ContainsEdit(edit))
-        {
-            Publish("Brush exceeds the active patch or its one-cell transition collar.");return;
-        }
-        _session!.Edits.Commit(edit);
-        RebuildVolume();
+        ProposeEdits([edit]);
     }
 
     public void HighlightHybrid(bool enabled)
@@ -252,20 +248,15 @@ public partial class WorldLabView : SubViewportContainer
             Cut(BrushKind.Box,new(extent*.36,-extent*.35,0),new(r,r,r*1.4)),
             Cut(BrushKind.Box,new(0,-extent*.35,0),new(extent*.4,r*.65,r*.65)),
             Cut(BrushKind.Capsule,new(-extent*.36,-extent*.10,0),new(r*.6,extent*.4,r*.6))];
-        if(cuts.Any(c=>!grid.ContainsEdit(c)))
-        {
-            Publish("Test dungeon exceeds the active patch transition collar.");return;
-        }
-        foreach(var cut in cuts)_session!.Edits.Commit(cut);
-        RebuildVolume();
+        ProposeEdits(cuts);
     }
 
     public void ResetEdits()
     {
         if(Busy||_session is null)return;
-        _session.Edits.Reset();
-        if(_mode=="Excavation")RebuildVolume();
-        else { _volume=null;Publish("Terrain edits reset."); }
+        if(_mode=="Excavation")
+            RebuildVolume(new TerrainEditSnapshot(checked(_session.Edits.Revision+1),Array.Empty<Excavation>()));
+        else { _session.Edits.Reset();_volume=null;_extent=null;Publish("Terrain edits reset."); }
     }
 
     public void PlanetGlobe()
@@ -378,15 +369,29 @@ public partial class WorldLabView : SubViewportContainer
         }
     }
 
-    private void RebuildVolume()
+    private void ProposeEdits(IReadOnlyList<Excavation> edits)
+    {
+        try
+        {
+            var candidate=_session!.Edits.Propose(edits);
+            var grid=_volume!.Grid;
+            (_extent??ExcavationExtent.Initial(_volumeCells,_spacing)).Include(grid.Frame,candidate.Operations);
+            RebuildVolume(candidate);
+        }
+        catch(ArgumentException error){Publish("Edit rejected: "+error.Message);}
+        catch(InvalidOperationException error){Publish("Edit rejected: "+error.Message);}
+    }
+
+    private void RebuildVolume(TerrainEditSnapshot? candidate=null)
     {
         ClearProbe();
         var session=_session!;
-        var snapshot=session.Edits.Snapshot();
-        var grid=_volume?.Grid;
-        var surface=_surface;
-        Start("Building bounded density mesh...",token=>new(session,null,
-            WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token,surface,_progress)));
+        var expected=session.Edits.Revision;
+        var snapshot=candidate??session.Edits.Snapshot();
+        var grid=_volume?.Grid;var surface=_surface;var region=_extent;
+        Start("Building editable terrain chunks...",token=>new(session,null,
+            WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token,surface,_progress,region),
+            Candidate:candidate,ExpectedRevision:expected));
     }
 
     private void Start(string message,Func<CancellationToken,JobResult> work)
@@ -457,11 +462,15 @@ public partial class WorldLabView : SubViewportContainer
         }
         if(result.Volume is { } volume)
         {
-            if(volume.Patch.Volume.Revision!=_session!.Edits.Revision)
+            if(result.ExpectedRevision!=_session!.Edits.Revision||
+                volume.Patch.Volume.Revision!=(result.Candidate?.Revision??_session.Edits.Revision))
                 throw new InvalidOperationException("Rejected stale terrain build.");
+            if(result.Candidate is not null&&_volume?.Native is not null&&volume.Native is null)
+                throw new InvalidOperationException("Edit rejected: native transition no longer joins. "+volume.SeamFailure);
             var next=BuildVolumeDisplay(volume);
+            if(result.Candidate is not null)_session.Edits.Publish(result.Candidate,result.ExpectedRevision);
             Replace(next);
-            _volume=volume;_mode="Excavation";_focus=Vector3.Zero;
+            _extent=volume.Extent;_volume=volume;_mode="Excavation";_focus=Vector3.Zero;
             if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
             UpdateCamera();
             Publish($"Hybrid lab patch | {volume.Patch.Volume.Indices.Length/3:N0} volume triangles | {volume.Patch.HeightShell.Indices.Length/3:N0} shell triangles | revision {volume.Patch.Volume.Revision}\n"+
@@ -489,7 +498,7 @@ public partial class WorldLabView : SubViewportContainer
             if(!ReferenceEquals(_session,_pendingSession)){_globeCache=null;_lastBenchmark=null;}
             _session=_pendingSession;_materials=_pendingMaterials;_pendingSession=null;_pendingMaterials=null;
             _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
-            _surface=surface;_anchor=surface.Anchor;_volume=null;_mode="Surface";_focus=Vector3.Zero;
+            _surface=surface;_anchor=surface.Anchor;_volume=null;_extent=null;_mode="Surface";_focus=Vector3.Zero;
             _distance=_pendingDistance;
             RestoreRebasedCamera();
             Replace(root);UpdateCamera();
