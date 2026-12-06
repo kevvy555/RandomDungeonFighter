@@ -114,7 +114,7 @@ public static class WorldGenerationLabRoute
 
     private static void BuildShip(CompactLabPage page,WorldLabView preview)
     {
-        var section=page.Section("Ship / flight","Deploy beside a grounded character, board within 5 m, launch. In space WASD/QE applies thrust. Select a rocky planet and cruise; land after collider checks. Return to the original planet to recover its edits.", "Ship");
+        var section=page.Section("Ship / flight","Deploy beside a grounded character, board within 5 m, launch. Right drag orbits the ship; wheel zooms during autopilot. In space WASD/QE applies thrust. Select a rocky planet and cruise; land after collider checks. Return to the original planet to recover its edits.", "Ship");
         var row=page.ButtonRow(section);
         page.Action(row,"Deploy",preview.SpawnShip,()=>preview.CanSpawnShip,"Create a primitive ship on a clear nearby pad.");
         page.Action(row,"Board",preview.BoardShip,()=>preview.CanBoard,"Board within five metres.");
