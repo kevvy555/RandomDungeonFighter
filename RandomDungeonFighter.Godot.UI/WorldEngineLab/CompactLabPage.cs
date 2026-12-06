@@ -5,7 +5,8 @@ namespace RandomDungeonFighter.Godot.UI.WorldEngineLab;
 /// <summary>Presentation only. Polls operation state each frame, independent of infrequent status events.</summary>
 public partial class CompactLabPage : VBoxContainer
 {
-    private VBoxContainer _controls=null!;
+    private TabContainer _controlTabs=null!;
+    private readonly Dictionary<string,VBoxContainer> _controlPages=new();
     private VBoxContainer _diagnostics=null!;
     private PanelContainer _loading=null!;
     private Label _stage=null!,_elapsed=null!,_error=null!;
@@ -42,10 +43,26 @@ public partial class CompactLabPage : VBoxContainer
         _diagnostics=new VBoxContainer {CustomMinimumSize=new Vector2(235,0)};columns.AddChild(_diagnostics);
         var center=new Control {SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill,CustomMinimumSize=new Vector2(320,240)};
         columns.AddChild(center);center.AddChild(viewport);viewport.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _controls=new VBoxContainer {CustomMinimumSize=new Vector2(365,0)};columns.AddChild(_controls);
+        BuildControlTabs(columns);
         BuildOverlay(center);
         _error=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,MaxLinesVisible=3,Text="No recent errors."};
         _diagnostics.AddChild(_error);
+    }
+
+    private void BuildControlTabs(Container columns)
+    {
+        _controlTabs=new TabContainer {CustomMinimumSize=new Vector2(365,0),SizeFlagsVertical=SizeFlags.ExpandFill,ClipTabs=true};
+        columns.AddChild(_controlTabs);
+        foreach(var category in new[]{"World","Graphics","Terrain","Character","Ship","Benchmarks"})
+        {
+            var scroll=new ScrollContainer {Name=category,HorizontalScrollMode=ScrollContainer.ScrollMode.Auto,
+                VerticalScrollMode=ScrollContainer.ScrollMode.Auto,SizeFlagsVertical=SizeFlags.ExpandFill};
+            _controlTabs.AddChild(scroll);
+            var content=new VBoxContainer {SizeFlagsHorizontal=SizeFlags.ExpandFill};
+            scroll.AddChild(content);
+            _controlPages.Add(category,content);
+        }
+        _controlTabs.CurrentTab=0;
     }
 
     private void BuildOverlay(Control center)
@@ -63,9 +80,9 @@ public partial class CompactLabPage : VBoxContainer
         _loading.Hide();
     }
 
-    public VBoxContainer Section(string title,string help)
+    public VBoxContainer Section(string title,string help,string category="World")
     {
-        var panel=new VBoxContainer();_controls.AddChild(panel);
+        var panel=new VBoxContainer();_controlPages[category].AddChild(panel);
         panel.AddChild(new HSeparator());var row=ButtonRow(panel);
         row.AddChild(new Label {Text=title,SizeFlagsHorizontal=SizeFlags.ExpandFill});
         var question=new Button {Text="?",TooltipText=help};row.AddChild(question);
