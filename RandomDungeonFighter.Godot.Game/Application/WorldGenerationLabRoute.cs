@@ -31,9 +31,9 @@ public static class WorldGenerationLabRoute
         page.Action(world,"Generate / reset",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
             radiusOverride.Value==0?null:radiusOverride.Value*1000),()=>!preview.Busy,"Create a new world; clears session edits.");
         var nav=page.ButtonRow(world);
-        page.Action(nav,"Galaxy",preview.GalaxyOverview,()=>!preview.Busy&&preview.HasWorld,"Show generated catalogue regions.");
-        page.Action(nav,"System",preview.SolarSystem,()=>!preview.Busy&&preview.HasWorld,"Show bodies and orbital paths.");
-        page.Action(nav,"Globe",preview.PlanetGlobe,()=>!preview.Busy&&preview.HasWorld,"Sample planet globe; click a location to land.");
+        page.Action(nav,"Galaxy",preview.GalaxyOverview,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Show generated catalogue regions.");
+        page.Action(nav,"System",preview.SolarSystem,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Show bodies and orbital paths.");
+        page.Action(nav,"Globe",preview.PlanetGlobe,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Sample planet globe; click a location to land.");
         var face=new OptionButton {TooltipText="Cube-sphere face to load.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var f in Enum.GetValues<CubeSphereFaceId>())face.AddItem(f.ToString(),(int)f);
         for(int i=0;i<face.ItemCount;i++)if(face.GetItemId(i)==(int)CubeSphereFaceId.PositiveZ)face.Select(i);
@@ -51,6 +51,7 @@ public static class WorldGenerationLabRoute
         page.Action(world,"Load surface",()=>preview.Surface(new((CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),
             (int)resolution.Value,trees.ButtonPressed,(int)window.Value),()=>preview.CanLoadSurface,"Load selected surface; requires a world and no conflicting active edits.");
         BuildTerrain(page,preview);
+        BuildCharacter(page,preview);
         var bench=page.Section("Benchmarks","Run repeatable CPU rebuilds or a 2 km surface route; export actual measured frame intervals and memory.");
         var runs=page.ButtonRow(bench);
         page.Action(runs,"Rebuild x5",preview.Benchmark,()=>preview.CanBenchmark,"Benchmark the current surface or density view.");
@@ -80,8 +81,20 @@ public static class WorldGenerationLabRoute
         page.Action(tools,"Add",()=>Brush(EditKind.Add),()=>preview.CanEdit,"Add material at brush coordinates.");
         page.Action(tools,"Carve cave",preview.TestDungeon,()=>preview.CanEdit,"Carve the test chambers, corridor and shaft.");
         var other=page.ButtonRow(terrain);
-        page.Action(other,"Reset edits",preview.ResetEdits,()=>!preview.Busy&&preview.HasWorld,"Clear edits in the current planet.");
+        page.Action(other,"Reset edits",preview.ResetEdits,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Clear edits in the current planet.");
         page.Action(other,"Drop probe",preview.DropProbe,()=>preview.CanEdit,"Drop a physical radial-gravity probe.");
+    }
+
+    private static void BuildCharacter(CompactLabPage page,WorldLabView preview)
+    {
+        var section=page.Section("Character","Spawn on solid terrain. Focus viewport: WASD, Shift run, Space jump, right drag aim, C camera, left click mine. First click on ordinary surface loads an editable patch.");
+        var row=page.ButtonRow(section);
+        page.Action(row,"Spawn",preview.SpawnCharacter,()=>preview.CanSpawnCharacter&&!preview.HasCharacter,"Find a clear terrain collider and spawn a human-sized capsule.");
+        page.Action(row,"Remove",preview.RemoveCharacter,()=>!preview.Busy&&preview.HasCharacter,"Return to the orbit camera.");
+        page.Toggle(row,"1st person",true,"Switch first and third person camera.",preview.SetFirstPerson);
+        page.Toggle(row,"Lamp",true,"Enable the character headlamp.",preview.SetHeadlamp);
+        var radius=page.Number(section,"Mine radius",1.5,.5,4,.1,"Size of the spherical mining brush.");
+        radius.ValueChanged+=preview.SetMiningRadius;
     }
 
     private static void Refresh(CompactLabPage page,WorldLabView preview)
@@ -94,7 +107,7 @@ public static class WorldGenerationLabRoute
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
         page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics);
         page.SetDiagnostic("Volume",preview.VolumeDiagnostics);
-        page.SetDiagnostic("Physics",preview.PhysicsDiagnostics);
+        page.SetDiagnostic("Physics",preview.PhysicsDiagnostics+"\n"+preview.CharacterDiagnostics);
         page.SetDiagnostic("Status",preview.ViewMode+"\n"+preview.StatusText);
     }
 }

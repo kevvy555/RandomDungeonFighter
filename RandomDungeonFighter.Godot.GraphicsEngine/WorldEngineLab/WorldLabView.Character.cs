@@ -1,0 +1,139 @@
+using Godot;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using WorldEngine.Spatial;
+using WorldEngine.Terrain;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+public partial class WorldLabView
+{
+    private LabCharacter? _character;
+    private bool _firstPerson=true,_headlamp=true,_pendingSpawn,_pendingJump;
+    private float _lookYaw,_lookPitch;
+    private double _mineRadius=1.5;
+    private MetricPosition? _actorRebase;
+    private Vector3D _actorVelocityWorld;
+    public bool HasCharacter=>_character is not null;
+    public bool CanSpawnCharacter=>!Busy&&_session is not null&&(_mode is "Surface" or "Excavation")&&
+        (_mode!="Excavation"||CurrentVolume&&_volume!.Native is not null);
+    public string CharacterDiagnostics=>_character is null?"Character not spawned":
+        $"Character {(_character.IsOnFloor()?"grounded":"airborne")} | {_character.Velocity.Length():F1} m/s\nLocal {_character.Position.X:F1}, {_character.Position.Y:F1}, {_character.Position.Z:F1} m";
+    private LocalPlanetFrame ActorFrame()=>new(_session!.World.Planet.PlanetId,_session.World.Planet.RadiusMeters,_anchor);
+    private static Vector3D Physical(Vector3 p)=>new(p.X,p.Y,p.Z);
+    public void SpawnCharacter()
+    {
+        if(!CanSpawnCharacter)return;
+        _pendingSpawn=true;GrabFocus();Publish("Checking character spawn clearance...");
+    }
+    public void RemoveCharacter()
+    {
+        _pendingSpawn=false;_pendingJump=false;_actorRebase=null;
+        if(_character is not null){_scene.RemoveChild(_character);_character.QueueFree();_character=null;}
+        if(_camera is not null)UpdateCamera();
+    }
+    public void SetFirstPerson(bool first){_firstPerson=first;if(_character is not null)UpdateActorCamera();}
+    public void SetHeadlamp(bool enabled)=>_headlamp=enabled;
+    public void SetMiningRadius(double radius)=>_mineRadius=Math.Clamp(radius,.5,4);
+    private bool TryGround(float x,float z,out Vector3 ground)
+    {
+        var hit=_scene.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(new(x,1500,z),new(x,-1500,z),1));
+        ground=default;if(hit.Count==0)return false;
+        ground=hit["position"].AsVector3();return hit["normal"].AsVector3().Dot(Vector3.Up)>.65f;
+    }
+    private bool CapsuleClear(Vector3 centre)
+    {
+        var query=new PhysicsShapeQueryParameters3D {Shape=new CapsuleShape3D {Radius=LabCharacter.Radius,Height=LabCharacter.Height},
+            Transform=new Transform3D(Basis.Identity,centre),CollisionMask=1};
+        return _scene.GetWorld3D().DirectSpaceState.IntersectShape(query,1).Count==0;
+    }
+    private void FinishSpawn()
+    {
+        _pendingSpawn=false;if(!CanSpawnCharacter)return;
+        foreach(var offset in new Vector2[]{new(0,8),new(8,0),new(-8,0),new(0,-8),new(15,15),new(0,0)})
+        {
+            if(!TryGround(offset.X,offset.Y,out var ground))continue;
+            var centre=ground+Vector3.Up*(LabCharacter.Height/2+.12f);
+            if(!CapsuleClear(centre))continue;
+            RemoveCharacter();_character=new LabCharacter {Position=centre};_scene.AddChild(_character);
+            _lookYaw=0;_lookPitch=0;UpdateActorCamera();
+            Publish("Character spawned. WASD move, Shift run, Space jump, right-drag aim, left click mine, C camera.");return;
+        }
+        Publish("Lab error: No clear character spawn found.");
+    }
+    private Vector3 Aim=>new(MathF.Sin(_lookYaw)*MathF.Cos(_lookPitch),MathF.Sin(_lookPitch),-MathF.Cos(_lookYaw)*MathF.Cos(_lookPitch));
+    private void UpdateActorCamera()
+    {
+        if(_character is null)return;
+        var aim=Aim;var eye=_character.Position+Vector3.Up*.65f;
+        _camera.Position=_firstPerson?eye:eye-aim*4+Vector3.Up*.7f;
+        _camera.LookAt(eye+aim*10,Vector3.Up);_character.View(_firstPerson,aim,_headlamp);
+    }
+    private bool ActorInput(InputEvent e)
+    {
+        if(_character is null)return false;
+        if(e is InputEventMouseButton b)
+        {
+            if(b.ButtonIndex==MouseButton.Right){_orbit=b.Pressed;GrabFocus();}
+            if(b.ButtonIndex==MouseButton.Left&&b.Pressed){GrabFocus();_pendingMine=true;}
+            return true;
+        }
+        if(e is InputEventMouseMotion m&&_orbit)
+        {
+            _lookYaw+=m.Relative.X*.005f;_lookPitch=Math.Clamp(_lookPitch-m.Relative.Y*.005f,-1.45f,1.45f);
+            UpdateActorCamera();return true;
+        }
+        if(e is InputEventKey k&&k.Pressed&&!k.Echo)
+        {
+            if(k.PhysicalKeycode==Key.C){SetFirstPerson(!_firstPerson);return true;}
+            if(k.PhysicalKeycode==Key.Space){_pendingJump=true;return true;}
+        }
+        return false;
+    }
+    private bool _pendingMine;
+    public void MineAhead()=>_pendingMine=true;
+    private void ExecuteMining()
+    {
+        _pendingMine=false;if(Busy||_character is null)return;
+        if(!CanEdit){if(_mode=="Surface")Excavation(_volumeCells,_spacing);else Publish("Load a density patch before mining.");return;}
+        var eye=_character.Position+Vector3.Up*.65f;
+        var hit=_scene.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye,eye+Aim*6,1));
+        if(hit.Count==0){Publish("No terrain within mining reach.");return;}
+        Edit(EditKind.Remove,BrushKind.Sphere,Physical(hit["position"].AsVector3()+Aim*(float)(_mineRadius*.25)),_mineRadius);
+    }
+    private bool ActorBlocksAddition(Excavation edit)=>_character is not null&&edit.Kind==EditKind.Add&&
+        edit.Distance(ActorFrame().ToWorld(Physical(_character.Position)))<LabCharacter.Height/2+.1;
+    private void StepCharacter(float delta)
+    {
+        if(_pendingSpawn&&!Busy)FinishSpawn();
+        if(_pendingMine&&!Busy)ExecuteMining();
+        if(_character is null||Busy||_mode is not ("Surface" or "Excavation"))return;
+        var move=Vector3.Zero;
+        if(HasFocus())
+        {
+            float x=(Input.IsPhysicalKeyPressed(Key.D)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)?1:0);
+            float z=(Input.IsPhysicalKeyPressed(Key.W)?1:0)-(Input.IsPhysicalKeyPressed(Key.S)?1:0);
+            move=new Vector3(MathF.Sin(_lookYaw),0,-MathF.Cos(_lookYaw))*z+
+                new Vector3(MathF.Cos(_lookYaw),0,MathF.Sin(_lookYaw))*x;
+        }
+        var frame=ActorFrame();var world=frame.ToWorld(Physical(_character.Position));
+        var g=PlanetCoordinates.RadialGravity(world,_session!.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
+        var local=new Vector3D(Vector3D.Dot(g,frame.East),Vector3D.Dot(g,frame.Up),Vector3D.Dot(g,frame.North));
+        _character.Step(move,Input.IsPhysicalKeyPressed(Key.Shift)?6:3.5f,_pendingJump,WorldLabMesh.Render(local),delta);
+        _pendingJump=false;
+        if(_character.Position.Y<-500){RemoveCharacter();Publish("Character left resident terrain; respawn at surface.");return;}
+        UpdateActorCamera();
+        if(_mode=="Surface"&&_session.Edits.Count==0&&new Vector2(_character.Position.X,_character.Position.Z).Length()>500)
+        {
+            _actorRebase=frame.ToWorld(Physical(_character.Position));var vel=_character.Velocity;
+            _actorVelocityWorld=frame.East*vel.X+frame.Up*vel.Y+frame.North*vel.Z;
+            Surface(PlanetCoordinates.ToSurface(world,_session.World.Planet.RadiusMeters),_surfaceResolution,_decorations);
+        }
+    }
+    private void RestoreCharacterFrame()
+    {
+        if(_actorRebase is not { } position||_character is null)return;
+        _actorRebase=null;var frame=ActorFrame();_character.Position=WorldLabMesh.Render(frame.ToLocal(position));
+        _character.Velocity=WorldLabMesh.Render(new(Vector3D.Dot(_actorVelocityWorld,frame.East),
+            Vector3D.Dot(_actorVelocityWorld,frame.Up),Vector3D.Dot(_actorVelocityWorld,frame.North)));
+        UpdateActorCamera();
+    }
+}
