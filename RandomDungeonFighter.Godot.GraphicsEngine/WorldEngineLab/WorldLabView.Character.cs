@@ -75,7 +75,7 @@ public partial class WorldLabView
             var sparse=session.Ledger.UsesSparse(session.World.Planet.PlanetId)?BodyVolumeSceneBuilder.Build(session,surface,
                 PlanetCoordinates.FromSurface(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor),
                 snapshot,radius,budget,token,_progress):null;
-            return new(session,surface,null,ExpectedRevision:snapshot.Revision,Sparse:sparse);
+            return new(session,surface,null,ExpectedRevision:snapshot.Revision,Sparse:sparse,Relocate:true);
         });
     }
     private bool CapsuleClear(Vector3 centre)
