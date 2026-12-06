@@ -62,6 +62,23 @@ public partial class WorldLabView : SubViewportContainer
     private string _probeStatus="";
     private string _benchmarkLabel="";
 
+    public string StatusText=>_last;
+    public string ViewMode=>_mode;
+    public string TerrainDiagnostics=>_surface is { } surface
+        ?$"Chunks {surface.Chunks.Count} | reused {surface.ReusedChunks}\nTriangles {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0}\nRelief {surface.Diagnostics.MaxHeight-surface.Diagnostics.MinHeight:F1} m\nElevation {surface.Diagnostics.MinHeight:F1}..{surface.Diagnostics.MaxHeight:F1} m\nWet {surface.Diagnostics.WetPercent:F0}% | depth {surface.Diagnostics.MaxWaterDepth:F1} m\nTrees {surface.Diagnostics.Trees:N0} | rocks {surface.Diagnostics.Rocks:N0}\nCPU build {surface.Milliseconds:F0} ms"
+        :"No surface loaded.";
+    public string VolumeDiagnostics=>_volume is { } volume
+        ?$"Revision {volume.Patch.Volume.Revision} | edits {_session?.Edits.Count}\nCells {volume.Grid.Cells} | spacing {volume.Grid.Spacing:F2} m\nTriangles {(volume.Patch.Volume.Indices.Length+volume.Patch.HeightShell.Indices.Length)/3:N0}\nTiles {volume.ResidentTiles} | cache {volume.TileBytes/1048576d:F2} MiB\nNative seam {(volume.Native is null?"fallback":"joined")} | CPU {volume.Milliseconds:F0} ms"
+        :"No density patch loaded.";
+    public string CoordinateDiagnostics=>_session is null?"No active frame.":
+        $"Planet frame {_session.World.Planet.PlanetId}\n{_anchor.FaceId} U {_anchor.U:F4} V {_anchor.V:F4}\nAnchor elevation {_anchor.ElevationMeters:F1} m\nFocus {_focus.X:F1}, {_focus.Y:F1}, {_focus.Z:F1} m";
+    public string PhysicsDiagnostics=>_session is null?"No active world.":
+        $"Gravity {_session.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665:F2} m/s2\n{(_probe is null?"No gravity probe":_probeStatus)}";
+    public int MissingTextures=>_materials?.MissingTextures??0;
+    public void SetWireframe(bool enabled)
+    {
+        if(_viewport is not null)_viewport.DebugDraw=enabled?Viewport.DebugDrawEnum.Wireframe:Viewport.DebugDrawEnum.Disabled;
+    }
     public event Action<string>? StatusChanged;
     public bool Busy=>_job is not null||_pendingSurfaceChunks is not null;
     public bool HasWorld=>_session is not null;
@@ -77,6 +94,7 @@ public partial class WorldLabView : SubViewportContainer
         _viewport=new SubViewport {OwnWorld3D=true,Size=new Vector2I(1000,650),
             RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
         AddChild(_viewport);
+        RenderingServer.SetDebugGenerateWireframes(true);
         _scene=new Node3D();_viewport.AddChild(_scene);
         var environment=new global::Godot.Environment {BackgroundMode=global::Godot.Environment.BGMode.Color,
             BackgroundColor=new Color("#a7c4da"),AmbientLightSource=global::Godot.Environment.AmbientSource.Color,

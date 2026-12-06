@@ -2,121 +2,99 @@ using Godot;
 using MineIT.WorldGeneration.Coordinates.CubeSphere;
 using MineIT.WorldGeneration.Coordinates.Geometry;
 using RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+using RandomDungeonFighter.Godot.UI.WorldEngineLab;
 using WorldEngine.Terrain;
 
 namespace RandomDungeonFighter.Godot.Game.Application;
 
-/// <summary>Host composition for the laboratory; independent of the current campaign.</summary>
+/// <summary>Composition only: compact presentation and commands into the isolated lab.</summary>
 public static class WorldGenerationLabRoute
 {
     public static Control Create(Action back)
     {
-        var root=new VBoxContainer();
-        root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var top=new HBoxContainer();
-        root.AddChild(top);
-        top.AddChild(new Label {Text="World Generation Lab"});
-        Button(top,"Back",back);
-        var split=new HSplitContainer {SizeFlagsVertical=Control.SizeFlags.ExpandFill};
-        root.AddChild(split);
-        var preview=new WorldLabView {CustomMinimumSize=new Vector2(480,320),
-            SizeFlagsHorizontal=Control.SizeFlags.ExpandFill,SizeFlagsVertical=Control.SizeFlags.ExpandFill};
-        split.AddChild(preview);
-        var scroll=new ScrollContainer {CustomMinimumSize=new Vector2(400,0),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled};
-        split.AddChild(scroll);
-        var margin=new MarginContainer {SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
-        margin.AddThemeConstantOverride("margin_left",12);margin.AddThemeConstantOverride("margin_right",18);
-        margin.AddThemeConstantOverride("margin_top",8);margin.AddThemeConstantOverride("margin_bottom",12);
-        scroll.AddChild(margin);
-        var panel=new VBoxContainer {SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
-        margin.AddChild(panel);
-        var summary=new Label {Text="No world generated.",AutowrapMode=TextServer.AutowrapMode.WordSmart};
-        var status=new Label {Text="Generate a planet to begin.",AutowrapMode=TextServer.AutowrapMode.WordSmart};
-        root.AddChild(summary);root.AddChild(status);
-        root.MoveChild(summary,1);root.MoveChild(status,2);
-        var progressLabel=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart};
-        var progress=new ProgressBar {MinValue=0,MaxValue=100,CustomMinimumSize=new Vector2(0,22)};
-        var cancel=new Button {Text="Cancel loading",Disabled=true};cancel.Pressed+=preview.CancelLoading;
-        var loadRow=new HBoxContainer();root.AddChild(loadRow);root.MoveChild(loadRow,3);
-        progress.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;
-        loadRow.AddChild(progressLabel);loadRow.AddChild(progress);loadRow.AddChild(cancel);
-        progress.Visible=progressLabel.Visible=false;
-        var availability=new List<(Button Button,Func<bool> Enabled)>();
-        void ActionButton(string caption,Action action,Func<bool> enabled)
-        {
-            var button=new Button {Text=caption};button.Pressed+=action;panel.AddChild(button);
-            availability.Add((button,enabled));button.Disabled=!enabled();
-            button.TooltipText="Requires the relevant lab view and no active loading job.";
-        }
-        preview.StatusChanged+=message=>
-        {
-            summary.Text=preview.WorldSummary;status.Text=message;
-            var current=preview.LoadingProgress;
-            progress.Visible=progressLabel.Visible=preview.Busy;
-            progress.Indeterminate=current.Indeterminate;progress.Value=current.Percent;
-            progressLabel.Text=current.Indeterminate?current.Stage:$"{current.Stage} ({current.Completed}/{current.Total})";
-            cancel.Disabled=!preview.Busy;
-            foreach(var (button,enabled) in availability)button.Disabled=!enabled();
-        };
-        var seed=Number(panel,"Universe seed",1729,int.MinValue,int.MaxValue,1);
-        var showcase=new CheckButton {Text="MineIT showcase preset",ButtonPressed=true};panel.AddChild(showcase);
-        var radiusOverride=Number(panel,"Planet radius km (0 = generated)",0,0,12000,10);
-        ActionButton("Generate world (reset edits)",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
-            radiusOverride.Value==0?null:radiusOverride.Value*1000),()=>!preview.Busy);
-        ActionButton("Galaxy catalogue overview",preview.GalaxyOverview,()=>!preview.Busy&&preview.HasWorld);
-        ActionButton("Solar system overview",preview.SolarSystem,()=>!preview.Busy&&preview.HasWorld);
-        ActionButton("Planet globe (click to land)",preview.PlanetGlobe,()=>!preview.Busy&&preview.HasWorld);
-        var face=new OptionButton();
+        var preview=new WorldLabView {CustomMinimumSize=new Vector2(320,240)};
+        var page=new CompactLabPage();
+        page.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        page.Build(preview,back);
+        BuildControls(page,preview);
+        page.Poll=()=>Refresh(page,preview);
+        preview.StatusChanged+=page.NoteStatus;
+        return page;
+    }
+
+    private static void BuildControls(CompactLabPage page,WorldLabView preview)
+    {
+        var world=page.Section("World / navigation","Generate an original seeded world. Open catalogue, system or globe; click globe to choose a surface location.");
+        var seed=page.Number(world,"Seed",1729,int.MinValue,int.MaxValue,1,"Deterministic universe seed.",false);
+        var showcase=page.Toggle(world,"MineIT showcase",true,"Use the original showcase system and planet.");
+        var radiusOverride=page.Number(world,"Radius km",0,0,12000,10,"Zero uses generated radius; otherwise override initial planet radius.",false);
+        page.Action(world,"Generate / reset",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
+            radiusOverride.Value==0?null:radiusOverride.Value*1000),()=>!preview.Busy,"Create a new world; clears session edits.");
+        var nav=page.ButtonRow(world);
+        page.Action(nav,"Galaxy",preview.GalaxyOverview,()=>!preview.Busy&&preview.HasWorld,"Show generated catalogue regions.");
+        page.Action(nav,"System",preview.SolarSystem,()=>!preview.Busy&&preview.HasWorld,"Show bodies and orbital paths.");
+        page.Action(nav,"Globe",preview.PlanetGlobe,()=>!preview.Busy&&preview.HasWorld,"Sample planet globe; click a location to land.");
+        var face=new OptionButton {TooltipText="Cube-sphere face to load.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var f in Enum.GetValues<CubeSphereFaceId>())face.AddItem(f.ToString(),(int)f);
         for(int i=0;i<face.ItemCount;i++)if(face.GetItemId(i)==(int)CubeSphereFaceId.PositiveZ)face.Select(i);
-        panel.AddChild(new Label {Text="Surface location"});panel.AddChild(face);
-        var u=Number(panel,"U",0,-1,1,.01);
-        var v=Number(panel,"V",0,-1,1,.01);
-        var resolution=Number(panel,"Surface subdivisions",24,8,64,8);
-        var windowRadius=Number(panel,"Surface window radius (chunks)",1,1,3,1);
-        var trees=new CheckButton {Text="Trees and rocks",ButtonPressed=true};panel.AddChild(trees);
-        var water=new CheckButton {Text="Show water",ButtonPressed=true};panel.AddChild(water);water.Toggled+=preview.ShowWater;
-        ActionButton("Load surface",()=>preview.Surface(new CubeSphereSurfaceAddress(
-            (CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),(int)resolution.Value,trees.ButtonPressed,(int)windowRadius.Value),()=>preview.CanLoadSurface);
-        panel.AddChild(new HSeparator());
-        panel.AddChild(new Label {Text="Hybrid volumetric patch"});
-        var hybrid=new CheckButton {Text="Highlight height shell"};panel.AddChild(hybrid);
-        hybrid.Toggled+=preview.HighlightHybrid;
-        var cells=Number(panel,"Density cells per axis",24,8,64,8);
-        var spacing=Number(panel,"Spacing (m)",1,.1,4,.1);
-        ActionButton("Load density patch",()=>preview.Excavation((int)cells.Value,spacing.Value),()=>preview.CanLoadPatch);
-        ActionButton("Resume active excavation",preview.ResumeExcavation,()=>preview.CanLoadPatch);
-        var shape=new OptionButton();
+        world.AddChild(face);
+        var u=page.Number(world,"U",0,-1,1,.01,"Horizontal coordinate on the selected cube face.");
+        var v=page.Number(world,"V",0,-1,1,.01,"Vertical coordinate on the selected cube face.");
+        var graphics=page.Section("Graphics / streaming","Wireframe is a viewport diagnostic; source textures are used when present. Reload surface to apply resolution, window and decorations.");
+        var resolution=page.Number(graphics,"Subdivisions",24,8,64,8,"Surface mesh subdivisions per 1 km chunk.");
+        var window=page.Number(graphics,"Window radius",1,1,3,1,"Number of chunks around the centre; higher values cost memory.");
+        var toggles=page.ButtonRow(graphics);
+        var trees=page.Toggle(toggles,"Trees/rocks",true,"Generate surface decorations on the next load.");
+        page.Toggle(toggles,"Water",true,"Show or hide water meshes.",preview.ShowWater);
+        page.Toggle(toggles,"Wireframe",false,"Switch viewport between normal graphics and wireframe.",preview.SetWireframe);
+        page.Toggle(graphics,"Height shell",false,"Highlight the height-representable volume collar.",preview.HighlightHybrid);
+        page.Action(world,"Load surface",()=>preview.Surface(new((CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),
+            (int)resolution.Value,trees.ButtonPressed,(int)window.Value),()=>preview.CanLoadSurface,"Load selected surface; requires a world and no conflicting active edits.");
+        BuildTerrain(page,preview);
+        var bench=page.Section("Benchmarks","Run repeatable CPU rebuilds or a 2 km surface route; export actual measured frame intervals and memory.");
+        var runs=page.ButtonRow(bench);
+        page.Action(runs,"Rebuild x5",preview.Benchmark,()=>preview.CanBenchmark,"Benchmark the current surface or density view.");
+        page.Action(runs,"Route 2 km",preview.BenchmarkTravel,()=>preview.CanTravelBenchmark,"Measure five surface stations.");
+        page.Action(bench,"Export JSON",preview.ExportBenchmark,()=>preview.CanExportBenchmark,"Write the last measured report to the user directory.");
+    }
+
+    private static void BuildTerrain(CompactLabPage page,WorldLabView preview)
+    {
+        var terrain=page.Section("Terrain / excavation","Load a density patch, then use brushes in local metres or carve test rooms. Right drag orbits; wheel zooms; WASD/QE pans.");
+        var cells=page.Number(terrain,"Cells",32,8,64,8,"Density cells per axis.");
+        var spacing=page.Number(terrain,"Spacing m",1,.1,4,.1,"Distance between density samples.");
+        var loads=page.ButtonRow(terrain);
+        page.Action(loads,"Load patch",()=>preview.Excavation((int)cells.Value,spacing.Value),()=>preview.CanLoadPatch,"Build editable terrain at the current surface.");
+        page.Action(loads,"Resume",preview.ResumeExcavation,()=>preview.CanLoadPatch,"Return to the active excavation.");
+        var shape=new OptionButton {TooltipText="Brush shape: sphere, box or capsule.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var s in Enum.GetValues<BrushKind>())shape.AddItem(s.ToString(),(int)s);
-        panel.AddChild(shape);
-        var x=Number(panel,"Brush X (m)",0,-128,128,.25);
-        var y=Number(panel,"Brush Y (m)",-1,-128,128,.25);
-        var z=Number(panel,"Brush Z (m)",0,-128,128,.25);
-        var radius=Number(panel,"Brush radius / half extent (m)",3,.1,32,.1);
-        void Brush(EditKind kind)=>preview.Edit(kind,(BrushKind)shape.GetSelectedId(),
-            new Vector3D(x.Value,y.Value,z.Value),radius.Value);
-        ActionButton("Remove terrain",()=>Brush(EditKind.Remove),()=>preview.CanEdit);
-        ActionButton("Add terrain",()=>Brush(EditKind.Add),()=>preview.CanEdit);
-        ActionButton("Carve test rooms and shaft",preview.TestDungeon,()=>preview.CanEdit);
-        ActionButton("Reset edits",preview.ResetEdits,()=>!preview.Busy&&preview.HasWorld);
-        ActionButton("Drop gravity probe",preview.DropProbe,()=>preview.CanEdit);
-        ActionButton("Benchmark view (5 rebuilds)",preview.Benchmark,()=>preview.CanBenchmark);
-        ActionButton("Benchmark 2 km surface route",preview.BenchmarkTravel,()=>preview.CanTravelBenchmark);
-        ActionButton("Export last benchmark JSON",preview.ExportBenchmark,()=>preview.CanExportBenchmark);
-        panel.AddChild(new Label {Text="Right-drag orbit; wheel zoom; focused viewport WASD, Q/E pan.\nOne active edited patch in memory. Reset edits before changing location or patch size. Bounded native seam and collision probe. Mixed LOD, production gameplay and asset parity are pending.",
-            AutowrapMode=TextServer.AutowrapMode.WordSmart});
-        return root;
+        terrain.AddChild(shape);
+        var xyz=page.ButtonRow(terrain);
+        var x=page.Number(xyz,"X",0,-128,128,.25,"Brush local east offset, metres.",false);
+        var y=page.Number(xyz,"Y",-1,-128,128,.25,"Brush local height offset, metres.",false);
+        var z=page.Number(xyz,"Z",0,-128,128,.25,"Brush local north offset, metres.",false);
+        var radius=page.Number(terrain,"Brush m",3,.1,32,.1,"Sphere radius or box half extent in metres.");
+        void Brush(EditKind kind)=>preview.Edit(kind,(BrushKind)shape.GetSelectedId(),new Vector3D(x.Value,y.Value,z.Value),radius.Value);
+        var tools=page.ButtonRow(terrain);
+        page.Action(tools,"Remove",()=>Brush(EditKind.Remove),()=>preview.CanEdit,"Subtract material at brush coordinates.");
+        page.Action(tools,"Add",()=>Brush(EditKind.Add),()=>preview.CanEdit,"Add material at brush coordinates.");
+        page.Action(tools,"Carve cave",preview.TestDungeon,()=>preview.CanEdit,"Carve the test chambers, corridor and shaft.");
+        var other=page.ButtonRow(terrain);
+        page.Action(other,"Reset edits",preview.ResetEdits,()=>!preview.Busy&&preview.HasWorld,"Clear edits in the current planet.");
+        page.Action(other,"Drop probe",preview.DropProbe,()=>preview.CanEdit,"Drop a physical radial-gravity probe.");
     }
 
-    private static SpinBox Number(Container parent,string label,double value,double min,double max,double step)
+    private static void Refresh(CompactLabPage page,WorldLabView preview)
     {
-        parent.AddChild(new Label {Text=label});
-        var input=new SpinBox {MinValue=min,MaxValue=max,Step=step,Value=value};
-        parent.AddChild(input);return input;
-    }
-
-    private static void Button(Container parent,string label,Action action)
-    {
-        var button=new Button {Text=label};button.Pressed+=action;parent.AddChild(button);
+        var progress=preview.LoadingProgress;
+        page.UpdateLoading(preview.Busy,progress.Stage,progress.Completed,progress.Total,preview.CancelLoading);
+        page.SetDiagnostic("Performance",$"FPS {Engine.GetFramesPerSecond():F0}\nFrame interval {page.FrameMilliseconds:F2} ms\nGPU time N/A");
+        page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing textures {preview.MissingTextures}");
+        page.SetDiagnostic("World",preview.WorldSummary);
+        page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
+        page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics);
+        page.SetDiagnostic("Volume",preview.VolumeDiagnostics);
+        page.SetDiagnostic("Physics",preview.PhysicsDiagnostics);
+        page.SetDiagnostic("Status",preview.ViewMode+"\n"+preview.StatusText);
     }
 }
