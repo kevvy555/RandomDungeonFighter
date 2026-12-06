@@ -9,10 +9,17 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Source placement records rendered with bounded primitive instances until the asset transfer is complete.</summary>
 public static class WorldLabDecoration
 {
-    public static void Add(Node3D root,DecorationChunkResult data,SurfaceTangentFrame frame,double radius,Func<Vector3,bool>? exclude=null)
+    public static void Add(Node3D root,DecorationChunkResult data,SurfaceTangentFrame frame,double radius,Func<Vector3,bool>? exclude=null,Func<Vector3,Vector3?>? project=null)
     {
-        var trees=data.Vegetation.Where(t=>exclude is null||!exclude(frame.ToLocalRenderPosition(t.SurfaceAddress,radius))).Take(2500).ToArray();
-        var rocks=data.Rocks.Where(t=>exclude is null||!exclude(frame.ToLocalRenderPosition(t.SurfaceAddress,radius))).Take(1500).ToArray();
+        Vector3? Place(Vector3 p)
+        {
+            Vector3? position=project is null?p:project(p);
+            return position is { } ground&&(exclude is null||!exclude(ground))?ground:null;
+        }
+        var trees=data.Vegetation.Select(t=>(Item:t,Position:Place(frame.ToLocalRenderPosition(t.SurfaceAddress,radius))))
+            .Where(t=>t.Position.HasValue).Take(2500).ToArray();
+        var rocks=data.Rocks.Select(t=>(Item:t,Position:Place(frame.ToLocalRenderPosition(t.SurfaceAddress,radius))))
+            .Where(t=>t.Position.HasValue).Take(1500).ToArray();
         var trunk=new CylinderMesh {TopRadius=.65f,BottomRadius=1f,Height=1f,RadialSegments=6};
         var crown=new SphereMesh {Radius=.5f,Height=1f,RadialSegments=6,Rings=4};
         var stone=new SphereMesh {Radius=.5f,Height=1f,RadialSegments=6,Rings=4};
@@ -24,8 +31,8 @@ public static class WorldLabDecoration
         var stones=Instances(stone,rocks.Length);
         for(int i=0;i<trees.Length;i++)
         {
-            var tree=trees[i];
-            var p=frame.ToLocalRenderPosition(tree.SurfaceAddress,radius);
+            var tree=trees[i].Item;
+            var p=trees[i].Position!.Value;
             var height=(float)tree.TrunkHeightMeters;
             var width=(float)tree.TrunkRadiusMeters;
             trunks.SetInstanceTransform(i,new Transform3D(Basis.Identity.Scaled(new Vector3(width,height,width)),
@@ -36,9 +43,9 @@ public static class WorldLabDecoration
         }
         for(int i=0;i<rocks.Length;i++)
         {
-            var rock=rocks[i];
+            var rock=rocks[i].Item;
             var size=(float)rock.SizeMeters;
-            var p=frame.ToLocalRenderPosition(rock.SurfaceAddress,radius);
+            var p=rocks[i].Position!.Value;
             stones.SetInstanceTransform(i,new Transform3D(Basis.Identity.Scaled(new Vector3(size,size*.65f,size)),
                 p+Vector3.Up*size*(.325f-(float)rock.EmbedFraction)));
         }
