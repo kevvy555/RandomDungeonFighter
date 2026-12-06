@@ -9,7 +9,7 @@ namespace WorldEngine.Generation;
 /// Final native collider clearance is checked before disembarking.</summary>
 public static class LabLandingSite
 {
-    public static CubeSphereSurfaceAddress Find(WorldLaboratorySession session,CancellationToken token,bool reuseKnown=true)
+    public static CubeSphereSurfaceAddress Find(WorldLaboratorySession session,CancellationToken token,bool reuseKnown=true,CubeSphereSurfaceAddress? avoid=null)
     {
         if(reuseKnown&&session.Ledger.Site(session.World.Planet.PlanetId) is { } known)return known.Anchor;
         var planet=session.World.Planet;
@@ -19,6 +19,7 @@ public static class LabLandingSite
         {
             token.ThrowIfCancellationRequested();
             var address=new CubeSphereSurfaceAddress(face,u,v,0);
+            if(avoid is { } previous&&(CubeSphereProjection.ToUnitSphere(address)-CubeSphereProjection.ToUnitSphere(previous)).Length()*planet.RadiusMeters<2000)continue;
             var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,address));
             if(sample.WaterDepthMeters>.01||sample.Slope>.25)continue;
             var anchor=address with {ElevationMeters=sample.HeightMeters};
