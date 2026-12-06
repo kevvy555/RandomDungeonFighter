@@ -33,10 +33,10 @@ public partial class LabPlanetLodView : Node3D
         Transform=new(axes.Scaled(Vector3.One*(float)(radius*scale)),camera+axes*WorldLabMesh.Render(observer*(-scale)));
         _material??=new ShaderMaterial {Shader=new Shader {Code="""
             shader_type spatial;
-            render_mode unshaded,cull_back,fog_disabled;
+            render_mode unshaded,cull_disabled,fog_disabled;
             void vertex() {
                 POSITION=PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.0);
-                POSITION.z=CLIP_SPACE_FAR*POSITION.w;
+                POSITION.z=mix(CLIP_SPACE_FAR,1.0,0.00001)*POSITION.w;
             }
             void fragment() { ALBEDO=COLOR.rgb; }
             """}};

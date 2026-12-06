@@ -81,6 +81,12 @@ public static class WorldLabMesh
     public static Node3D SparseBody(BodyVolumeSceneBuild build,string planetId,double radius,WorldLabMaterials materials,bool showWater)
     {
         var root=new Node3D();
+        foreach(var part in SparseParts(build,planetId,radius,materials,showWater))root.AddChild(part);
+        return root;
+    }
+
+    public static IEnumerable<Node3D> SparseParts(BodyVolumeSceneBuild build,string planetId,double radius,WorldLabMaterials materials,bool showWater)
+    {
         var frame=new LocalPlanetFrame(planetId,radius,build.Surface.Anchor);
         var tangent=SurfaceTangentFrame.Create(build.Surface.Anchor,radius);
         foreach(var pair in build.Chunks)
@@ -90,10 +96,11 @@ public static class WorldLabMesh
             node.Transform=new(new Basis(Axis(new(1,0,0)),Axis(new(0,1,0)),Axis(new(0,0,1))),Render(frame.ToLocal(key.Origin)));
             node.AddChild(SolidVolume(pair.Value,materials.Rock));
             foreach(var seam in build.Join.Seams[key])node.AddChild(SolidVolume(seam,materials.Rock));
-            root.AddChild(node);
+            yield return node;
         }
         for(int i=0;i<build.Surface.Chunks.Count;i++)
         {
+            var root=new Node3D();
             var chunk=build.Surface.Chunks[i];var geometry=build.Join.Outside[i];
             if(geometry.Indices.Length>0)
             {
@@ -104,8 +111,8 @@ public static class WorldLabMesh
             if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
             WorldLabDecoration.Add(root,chunk.Decoration,tangent,radius,
                 p=>build.Chunks.ContainsKey(BodyVolumeChunk.At(frame.ToWorld(new(p.X,p.Y,p.Z)))));
+            yield return root;
         }
-        return root;
     }
 
     public static Node3D SurfaceChunk(LabSurfaceChunk chunk,SurfaceTangentFrame frame,double radius,WorldLabMaterials materials,bool showWater=true)

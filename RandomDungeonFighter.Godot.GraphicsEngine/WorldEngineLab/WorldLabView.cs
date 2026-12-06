@@ -94,7 +94,7 @@ public partial class WorldLabView : SubViewportContainer
         foreach(var child in root.GetChildren())SetGroupVisibility(child,group,enabled);
     }
     public event Action<string>? StatusChanged;
-    public bool Busy=>_job is not null||_pendingSurfaceChunks is not null||_landingUploadPending;
+    public bool Busy=>_job is not null||_pendingSurfaceChunks is not null||_landingUploadPending||_pendingSparse is not null;
     public bool ModalLoading=>Busy&&!_flightPrefetch&&!_landingUploadPending&&!_sparseStreamingJob;
     public bool HasWorld=>_session is not null;
     public string WorldSummary => _session is null ? "No world generated." :
@@ -436,6 +436,7 @@ public partial class WorldLabView : SubViewportContainer
     public void CancelLoading()
     {
         if(_landingUploadPending){CancelLandingUpload();return;}
+        if(_pendingSparse is not null){CancelSparseUpload();Publish("Sparse upload cancelled; previous terrain retained.");return;}
         _jobCancellation?.Cancel();
         if(_job is not null)_progress.Report("Cancelling after current sampling step");
         if(_pendingSurfaceChunks is not null)
@@ -460,6 +461,7 @@ public partial class WorldLabView : SubViewportContainer
             catch(Exception error) { _sparseStreamingJob=false;CancelFlightPreparation();_actorRebase=null;_benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
         if(_landingUploadPending) AdvanceLandingUpload();
+        if(_pendingSparse is not null) AdvanceSparseUpload();
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
         if(HasFocus()&&(!Busy||_sparseStreamingJob)&&!HasCharacter&&!HasShip) Move((float)Math.Min(delta,.1));
         TickSurfaceStream();TickSparseResidency();TickPlanetPresentation(delta);
@@ -658,6 +660,7 @@ public partial class WorldLabView : SubViewportContainer
     private void Publish(string text){_last=text;StatusChanged?.Invoke(text);}
     public override void _ExitTree()
     {
+        CancelSparseUpload();_landingParts?.Dispose();
         _surfaceStream.Dispose();
         _lifetime.Cancel();
         _jobCancellation?.Cancel();

@@ -18,6 +18,7 @@ public partial class WorldLabView
     private WorldLabMaterials? _landingMaterials;
     private int _landingChunk;
     private bool _landingUploadReady;
+    private IEnumerator<Node3D>? _landingParts;
     private double _cruiseRate=1;
     private const double SpaceHeight=100_000;
     private const float ShipClearance=.85f;
@@ -228,7 +229,18 @@ public partial class WorldLabView
             }
             if(!_landingUploadReady)
             {
-            if(sparse is not null)_landingRoot=WorldLabMesh.SparseBody(sparse,next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,_landingMaterials,_showWater);
+            if(sparse is not null)
+            {
+                _landingRoot??=new Node3D();
+                _landingParts??=WorldLabMesh.SparseParts(sparse,next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,_landingMaterials,_showWater).GetEnumerator();
+                if(_landingParts.MoveNext())
+                {
+                    _landingRoot.AddChild(_landingParts.Current);
+                    _progress.Report("Staging destination sparse meshes",++_landingChunk,sparse.Chunks.Count+surface.Chunks.Count);
+                    return;
+                }
+                _landingParts.Dispose();_landingParts=null;
+            }
             else if(volume is not null)
                 _landingRoot=WorldLabMesh.NativeHybrid(surface,volume,next.World.Planet.RadiusMeters,_landingMaterials,_landingMaterials.Rock,_showWater);
             else
@@ -261,6 +273,7 @@ public partial class WorldLabView
 
     private void CancelLandingUpload()
     {
+        _landingParts?.Dispose();_landingParts=null;
         _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;
         _preparedLanding=null;_landingInstalled=false;
         _landingUploadReady=false;_visualDestination=null;
@@ -373,6 +386,7 @@ public partial class WorldLabView
         if(_labEnvironment is not null)_labEnvironment.BackgroundColor=new Color("#a7c4da");
         if(_ship is not null){_scene.RemoveChild(_ship);_ship.QueueFree();_ship=null;}
         if(_space is not null){_scene.RemoveChild(_space);_space.QueueFree();_space=null;}
+        _landingParts?.Dispose();_landingParts=null;
         _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;_flightPrefetch=false;
         if(_flight is not null)_session?.Ledger.RememberEpoch(_flight.Epoch);
         _flight=null;_preparedLanding=null;_landingInstalled=false;_visualDestination=null;_landingUploadReady=false;

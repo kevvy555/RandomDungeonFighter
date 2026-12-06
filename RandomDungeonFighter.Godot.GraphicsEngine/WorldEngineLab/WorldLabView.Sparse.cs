@@ -10,9 +10,15 @@ public partial class WorldLabView
 {
     private BodyVolumeSceneBuild? _sparseVolume;
     private bool _sparseStreamingJob;
+    private JobResult? _pendingSparse;
+    private Node3D? _pendingSparseRoot;
+    private IEnumerator<Node3D>? _pendingSparseParts;
+    private int _sparseAttached;
     private double _sparseRadius=64;
     private int _sparseBudget=256;
     private double _sparseRetrySeconds;
+    public int OriginRebaseCount=>_originRebases;
+    public MetricPosition? CharacterWorldPosition=>_character is null?null:ActorFrame().ToWorld(Physical(_character.Position));
     public bool SparseActive=>_sparseVolume is not null;
     public int SparseResidentChunks=>_sparseVolume?.Chunks.Count??0;
     public void SetSparseRadius(double radius)=>_sparseRadius=Math.Clamp(radius,32,128);
@@ -36,7 +42,9 @@ public partial class WorldLabView
     {
         if(Busy||_session is null||_surface is null)return;
         var session=_session;var surface=_surface;var expected=session.Edits.Revision;
-        var snapshot=candidate??session.Edits.Snapshot();
+        var committed=session.Edits.Snapshot();var snapshot=candidate??committed;
+        var oldIds=committed.Operations.Select(e=>e.Id).ToHashSet();
+        var added=snapshot.Operations.Where(e=>!oldIds.Contains(e.Id)).ToArray();
         var radius=_sparseRadius;var budget=_sparseBudget;var resolution=_surfaceResolution;
         var decorate=_decorations;var window=_windowRadius;
         var frame=ActorFrame();var offset=frame.ToLocal(centre);
@@ -54,6 +62,8 @@ public partial class WorldLabView
                 current=current with {Anchor=address};
             }
             var build=BodyVolumeSceneBuilder.Build(session,current,centre,snapshot,radius,budget,token,_progress);
+            if(added.SelectMany(BodyVolumeChunk.Affected).Any(key=>!build.Chunks.ContainsKey(key)))
+                throw new InvalidOperationException("Edit exceeds resident neighbourhood; move nearer or increase resident radius.");
             return new(session,current,null,Candidate:candidate,ExpectedRevision:expected,Sparse:build);
         });
     }
@@ -64,8 +74,42 @@ public partial class WorldLabView
         if(!ReferenceEquals(result.Session,_session)||result.ExpectedRevision!=_session!.Edits.Revision||
             build.Revision!=(result.Candidate?.Revision??_session.Edits.Revision))
             throw new InvalidOperationException("Sparse neighbourhood result is stale.");
+        _pendingSparse=result;_pendingSparseRoot=new Node3D();_sparseAttached=0;
+        _pendingSparseParts=WorldLabMesh.SparseParts(build,ActivePlanetId,_session.World.Planet.RadiusMeters,_materials!,_showWater).GetEnumerator();
+        _progress.Report("Staging sparse meshes",0,build.Chunks.Count+build.Surface.Chunks.Count);
+    }
+
+    private void AdvanceSparseUpload()
+    {
+        if(_pendingSparse is not {Sparse:{ } build} result)return;
+        try
+        {
+            for(int i=0;i<_streamAttaches;i++)
+            {
+                if(_pendingSparseParts!.MoveNext())
+                {
+                    _pendingSparseRoot!.AddChild(_pendingSparseParts.Current);
+                    _progress.Report("Staging sparse meshes",++_sparseAttached,build.Chunks.Count+build.Surface.Chunks.Count);
+                    continue;
+                }
+                _pendingSparseParts.Dispose();_pendingSparseParts=null;
+                var root=_pendingSparseRoot!;_pendingSparseRoot=null;_pendingSparse=null;
+                CommitSparse(result,root);return;
+            }
+        }
+        catch(Exception error){CancelSparseUpload();GD.PushError(error.ToString());Publish("Lab error: Sparse upload failed: "+error.Message);}
+    }
+    private void CancelSparseUpload()
+    {
+        _pendingSparseParts?.Dispose();_pendingSparseParts=null;
+        _pendingSparseRoot?.Free();_pendingSparseRoot=null;_pendingSparse=null;_sparseStreamingJob=false;
+    }
+    private void CommitSparse(JobResult result,Node3D root)
+    {
+        var build=result.Sparse!;
+        if(!ReferenceEquals(result.Session,_session)||result.ExpectedRevision!=_session!.Edits.Revision)
+        {root.Free();throw new InvalidOperationException("Sparse upload became stale.");}
         var old=ActorFrame();var next=new LocalPlanetFrame(ActivePlanetId,_session.World.Planet.RadiusMeters,build.Surface.Anchor);
-        var root=WorldLabMesh.SparseBody(build,ActivePlanetId,_session.World.Planet.RadiusMeters,_materials!,_showWater);
         Replace(root,result.Candidate is { } candidate?()=>_session.Edits.Publish(candidate,result.ExpectedRevision):null);
         _session.Ledger.MarkSparse(ActivePlanetId);
         if(_anchor!=build.Surface.Anchor){RebaseLocalState(old,next);_originRebases++;}
@@ -76,6 +120,7 @@ public partial class WorldLabView
         if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
         UpdateCamera();MarkJourney("Sparse neighbourhood published");
         Publish($"Sparse terrain revision {build.Revision}: {build.Chunks.Count} resident / {build.IndexedChunks} indexed chunks, {build.CacheHits} reused.");
+        RecordBenchmark(build.Milliseconds,build.Chunks.Count,build.CacheHits,build.CacheBytes);
     }
 
     private void TickSparseResidency()

@@ -7,13 +7,14 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 
 public sealed record BodyVolumeSceneBuild(MetricPosition Centre,double Radius,LabSurfaceBuild Surface,
     IReadOnlyDictionary<BodyVolumeChunk,DensityMesh> Chunks,BodySurfaceJoin Join,long Revision,
-    int IndexedChunks,int CacheHits,int CacheMisses,long CacheBytes);
+    int IndexedChunks,int CacheHits,int CacheMisses,long CacheBytes,double Milliseconds);
 
 public static class BodyVolumeSceneBuilder
 {
     public static BodyVolumeSceneBuild Build(WorldLaboratorySession session,LabSurfaceBuild surface,MetricPosition centre,
         TerrainEditSnapshot snapshot,double radius,int budget,CancellationToken token,LabLoadProgress? progress=null)
     {
+        var watch=System.Diagnostics.Stopwatch.StartNew();
         var index=new BodyVolumeEditIndex(session.World.Planet.PlanetId,snapshot);
         var selected=BodyVolumeResidency.Select(index,centre,radius,budget);
         var chunks=new Dictionary<BodyVolumeChunk,DensityMesh>();session.BodyMeshes.BeginBuild();
@@ -28,6 +29,6 @@ public static class BodyVolumeSceneBuilder
         progress?.Report("Joining sparse volume and height terrain");
         var join=NativeBodyVolumeSurface.Build(surface,frame,session.World.Planet.RadiusMeters,chunks,index,session.Density.BaseDensity,token);
         return new(centre,radius,surface,chunks,join,snapshot.Revision,index.IndexedChunks,
-            session.BodyMeshes.Hits,session.BodyMeshes.Misses,session.BodyMeshes.Bytes);
+            session.BodyMeshes.Hits,session.BodyMeshes.Misses,session.BodyMeshes.Bytes,watch.Elapsed.TotalMilliseconds);
     }
 }

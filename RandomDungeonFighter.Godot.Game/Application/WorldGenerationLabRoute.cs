@@ -80,6 +80,7 @@ public static class WorldGenerationLabRoute
         page.Action(loads,"Legacy patch",()=>preview.Excavation((int)cells.Value,spacing.Value),()=>preview.CanLoadPatch,"Optional Cut 2 bounded patch diagnostic. Normal first-click mining uses sparse chunks.");
         page.Action(loads,"Resume",preview.ResumeExcavation,()=>preview.CanLoadPatch,"Return to the active excavation.");
         var sparse=page.Number(terrain,"Resident m",64,32,128,16,"Sparse neighbourhood radius; edits outside remain retained.");sparse.ValueChanged+=preview.SetSparseRadius;
+        var sparseBudget=page.Number(terrain,"Chunk budget",256,64,1024,64,"Maximum resident sparse body chunks; never limits the edit ledger.");sparseBudget.ValueChanged+=preview.SetSparseBudget;
         var shape=new OptionButton {TooltipText="Brush shape: sphere, box or capsule.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var s in Enum.GetValues<BrushKind>())shape.AddItem(s.ToString(),(int)s);
         terrain.AddChild(shape);
@@ -145,7 +146,7 @@ public static class WorldGenerationLabRoute
         page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nProcess {preview.ProcessWorkingSetBytes/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing textures {preview.MissingTextures}");
         page.SetDiagnostic("World",preview.WorldSummary);
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
-        page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics+"\n"+preview.StreamingDiagnostics);
+        page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics+"\n"+preview.StreamingDiagnostics+"\n"+preview.FarDiagnostics);
         page.SetDiagnostic("Volume",preview.VolumeDiagnostics+"\nSaved sites "+preview.RetainedSiteCount);
         page.SetDiagnostic("Physics",preview.PhysicsDiagnostics+"\n"+preview.CharacterDiagnostics+"\n"+preview.FlightDiagnostics);
         page.SetDiagnostic("Status",preview.ViewMode+"\n"+preview.StatusText);

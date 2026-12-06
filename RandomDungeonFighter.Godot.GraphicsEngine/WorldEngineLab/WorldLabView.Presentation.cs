@@ -36,12 +36,12 @@ public partial class WorldLabView
         {
             var ship=session.Frames.Convert(_flight!.Motion,session.World.Planet.PlanetId,_flight.Epoch).Position;
             observer=ship.ToMetres();
-            var pose=PlanetaryFrameFactory.Pose(session.World.HomeSystem,session.World.Planet.PlanetId,_flight.Epoch);
+            var pose=PlanetaryFrameFactory.Pose(session.World.HomeSystem.StarSystemId,session.World.ActivePlanetHeader,_flight.Epoch);
             axes=new(WorldLabMesh.Render(pose.Rotation.X),WorldLabMesh.Render(pose.Rotation.Y),WorldLabMesh.Render(pose.Rotation.Z));
         }
         var planet=session.World.Planet;
         var altitude=observer.Length()-planet.RadiusMeters;
-        var density=planet.ArchetypeAttributes.Atmosphere.AtmosphericDensity;
+        var density=planet.AtmosphereType==MineIT.WorldGeneration.Planet.Types.AtmosphereType.None?0:planet.ArchetypeAttributes.Atmosphere.AtmosphericDensity;
         var weight=(float)AtmospherePresentation.SkyWeight(altitude,planet.RadiusMeters,density);
         var colour=SpaceColour.Lerp(ToColour(planet.Sky.HorizonColor),weight);
         _labEnvironment.BackgroundColor=colour;
