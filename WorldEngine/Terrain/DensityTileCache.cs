@@ -25,6 +25,8 @@ public sealed class DensityTileCache
         _budget=budgetBytes;_tileCells=tileCells;
     }
 
+    public void Clear(){_entries.Clear();_lru.Clear();Bytes=0;}
+
     public DensityGrid Sample(LocalPlanetFrame frame,Vector3D minimum,int cells,double spacing,
         Func<MetricPosition,double> field,CancellationToken token=default,Action<int,int>? progress=null)
     {

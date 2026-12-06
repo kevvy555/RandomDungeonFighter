@@ -12,14 +12,14 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
 public partial class WorldLabView : SubViewportContainer
 {
-    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0);
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false);
     private readonly CancellationTokenSource _lifetime=new();
     private CancellationTokenSource? _jobCancellation;
     private readonly LabLoadProgress _progress=new();
     public LabProgressSnapshot LoadingProgress=>_progress.Current;
-    public bool CanEdit=>!Busy&&CurrentVolume&&_mode=="Excavation";
-    public bool CanLoadPatch=>!Busy&&_surface is not null;
-    public bool CanLoadSurface=>!Busy&&_session is not null&&_session.Edits.Count==0&&!HasCharacter;
+    public bool CanEdit=>!Busy&&!FlightActive&&CurrentVolume&&_mode=="Excavation";
+    public bool CanLoadPatch=>!Busy&&!FlightActive&&_surface is not null;
+    public bool CanLoadSurface=>!Busy&&_session is not null&&_session.Edits.Count==0&&!HasCharacter&&!HasShip;
     public bool CanTravelBenchmark=>CanLoadSurface&&_mode=="Surface";
     public bool CanBenchmark=>!Busy&&(_mode=="Surface"&&CanLoadSurface||CanEdit);
     public bool CanExportBenchmark=>!Busy&&_lastBenchmark is not null;
@@ -109,8 +109,8 @@ public partial class WorldLabView : SubViewportContainer
 
     public void Generate(int seed,bool showcase=true,double? radiusOverride=null)
     {
-        if(Busy)return;
-        RemoveCharacter();
+        if(!CanGenerate)return;
+        ClearShip();RemoveCharacter();
         var root=Path.Combine(AppContext.BaseDirectory,"WorldEngine","GenerationContent");
         var address=new CubeSphereSurfaceAddress(CubeSphereFaceId.PositiveZ,0,0,0);
         Start("Generating original MineIT world...",token=>
@@ -123,7 +123,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public void Surface(CubeSphereSurfaceAddress address,int resolution,bool decorations,int? windowRadius=null)
     {
-        if(Busy||_session is null)return;
+        if(Busy||_session is null||HasShip)return;
         if(HasCharacter&&_actorRebase is null){Publish("Remove character before selecting another surface site.");return;}
         if(_session.Edits.Count>0)
         {
@@ -226,7 +226,8 @@ public partial class WorldLabView : SubViewportContainer
 
     public override void _PhysicsProcess(double delta)
     {
-        StepCharacter((float)Math.Min(delta,.1));
+        StepShip((float)Math.Min(delta,.1));
+        if(!FlightActive)StepCharacter((float)Math.Min(delta,.1));
         if(_probe is null||_session is null||_volume is null)return;
         var grid=_volume.Grid;
         if(_probe.Position.Y<grid.Min.Y-100){ClearProbe();Publish("Probe left the bounded patch.");return;}
@@ -256,7 +257,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public void ResetEdits()
     {
-        if(Busy||_session is null||HasCharacter)return;
+        if(Busy||_session is null||HasCharacter||HasShip)return;
         if(_mode=="Excavation")
             RebuildVolume(new TerrainEditSnapshot(checked(_session.Edits.Revision+1),Array.Empty<Excavation>()));
         else { _session.Edits.Reset();_volume=null;_extent=null;Publish("Terrain edits reset."); }
@@ -264,7 +265,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public void PlanetGlobe()
     {
-        if(Busy||_session is null||HasCharacter)return;
+        if(Busy||_session is null||HasCharacter||HasShip)return;
         var session=_session;
         if(_globeCache is { } cached){Apply(new(session,null,null,cached));return;}
         Start("Sampling all six planet faces...",token=>new(session,null,null,WorldLabGlobe.Build(session,12,token,_progress)));
@@ -290,7 +291,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public void GalaxyOverview()
     {
-        if(Busy||_session is null||HasCharacter)return;
+        if(Busy||_session is null||HasCharacter||HasShip)return;
         var regions=GalaxyLabCatalogue.Scan(_session);
         _mode="Galaxy catalogue";_focus=Vector3.Zero;_distance=35;
         Replace(WorldLabGalaxy.Create(_session,regions));UpdateCamera();
@@ -302,7 +303,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public void SolarSystem()
     {
-        if(Busy||_session is null||HasCharacter)return;
+        if(Busy||_session is null||HasCharacter||HasShip)return;
         _mode="Solar system";_focus=Vector3.Zero;_distance=60;
         Replace(WorldLabSolarSystem.Create(_session.World.HomeSystem));UpdateCamera();
         Publish("Generated star system. Orbit distances scaled; body sizes exaggerated for display.");
@@ -314,7 +315,7 @@ public partial class WorldLabView : SubViewportContainer
 
     private void BeginBenchmark(bool travel)
     {
-        if(Busy||_session is null||HasCharacter)return;
+        if(Busy||_session is null||HasCharacter||HasShip)return;
         if(travel?_mode!="Surface":_mode is not ("Excavation" or "Surface"))return;
         _benchmark=new LabBenchmarkCapture();_benchmarkTravel=travel;
         _benchmarkOrigin=new LocalPlanetFrame(_session.World.Planet.PlanetId,_session.World.Planet.RadiusMeters,_anchor);
@@ -432,7 +433,7 @@ public partial class WorldLabView : SubViewportContainer
             catch(Exception error) { _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
-        if(HasFocus()&&!Busy&&!HasCharacter) Move((float)Math.Min(delta,.1));
+        if(HasFocus()&&!Busy&&!HasCharacter&&!HasShip) Move((float)Math.Min(delta,.1));
         _statusElapsed+=delta;
         if(_statusElapsed>=.5)
         {
@@ -443,6 +444,7 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Apply(JobResult result)
     {
+        if(result.FlightPreparation){BeginPreparedCruise(result);return;}
         // Keep the existing session and its display paired until a new surface upload succeeds.
         if(!ReferenceEquals(_session,result.Session)&&result.Surface is null)
             throw new InvalidOperationException("Unexpected session replacement.");
@@ -530,6 +532,7 @@ public partial class WorldLabView : SubViewportContainer
     public override void _GuiInput(InputEvent e)
     {
         if(ActorInput(e)){AcceptEvent();return;}
+        if(FlightActive){if(e is InputEventMouseButton b&&b.Pressed)GrabFocus();return;}
         if(_rebaseFocus.HasValue||_benchmarkRemaining>0){_orbit=false;return;}
         if(e is InputEventMouseButton b)
         {
@@ -589,6 +592,7 @@ public partial class WorldLabView : SubViewportContainer
     private void UpdateCamera()
     {
         if(HasCharacter){UpdateActorCamera();return;}
+        if(FlightActive){PresentShip();return;}
         _camera.Position=_focus+new Vector3(MathF.Sin(_yaw)*MathF.Cos(_pitch),MathF.Sin(_pitch),
             MathF.Cos(_yaw)*MathF.Cos(_pitch))*_distance;
         _camera.LookAt(_focus,Vector3.Up);

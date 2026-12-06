@@ -13,7 +13,7 @@ public partial class WorldLabView
     private MetricPosition? _actorRebase;
     private Vector3D _actorVelocityWorld;
     public bool HasCharacter=>_character is not null;
-    public bool CanSpawnCharacter=>!Busy&&_session is not null&&(_mode is "Surface" or "Excavation")&&
+    public bool CanSpawnCharacter=>!Busy&&!FlightActive&&_session is not null&&(_mode is "Surface" or "Excavation")&&
         (_mode!="Excavation"||CurrentVolume&&_volume!.Native is not null);
     public string CharacterDiagnostics=>_character is null?"Character not spawned":
         $"Character {(_character.IsOnFloor()?"grounded":"airborne")} | {_character.Velocity.Length():F1} m/s\nLocal {_character.Position.X:F1}, {_character.Position.Y:F1}, {_character.Position.Z:F1} m";
@@ -121,7 +121,7 @@ public partial class WorldLabView
         _pendingJump=false;
         if(_character.Position.Y<-500){RemoveCharacter();Publish("Character left resident terrain; respawn at surface.");return;}
         UpdateActorCamera();
-        if(_mode=="Surface"&&_session.Edits.Count==0&&new Vector2(_character.Position.X,_character.Position.Z).Length()>500)
+        if(_mode=="Surface"&&!HasShip&&_session.Edits.Count==0&&new Vector2(_character.Position.X,_character.Position.Z).Length()>500)
         {
             _actorRebase=frame.ToWorld(Physical(_character.Position));var vel=_character.Velocity;
             _actorVelocityWorld=frame.East*vel.X+frame.Up*vel.Y+frame.North*vel.Z;

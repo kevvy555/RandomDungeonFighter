@@ -12,7 +12,7 @@ public sealed class LabFlight
 {
     private readonly ReferenceFrameRegistry _frames;
     private readonly string _systemId;
-    private readonly double _gravity;
+    private double _gravity;
     private FrameMotion _start,_end;
     private double _duration,_elapsed;
     public FrameMotion Motion {get;private set;}
@@ -32,6 +32,12 @@ public sealed class LabFlight
         Motion=new(landed,default);Epoch=epoch;
     }
 
+    public void SetSurfaceGravity(double gravity)
+    {
+        Require(LabFlightPhase.Boarded);
+        if(!double.IsFinite(gravity)||gravity<0)throw new ArgumentOutOfRangeException(nameof(gravity));
+        _gravity=gravity;
+    }
     public void Board(MetricPosition actor,double reach=5)
     {
         Require(LabFlightPhase.Landed);

@@ -1,0 +1,274 @@
+using Godot;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using MineIT.Godot.GraphicsEngine.World.Coordinates;
+using WorldEngine.Generation;
+using WorldEngine.Motion;
+using WorldEngine.Spatial;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+
+public partial class WorldLabView
+{
+    private LabFlight? _flight;
+    private Node3D? _ship;
+    private LabSpaceView? _space;
+    private JobResult? _preparedLanding;
+    private bool _requestShip,_requestDisembark,_landingInstalled;
+    private double _cruiseRate=1;
+    private const double SpaceHeight=100_000;
+    private const float ShipClearance=.85f;
+
+    public bool HasShip=>_flight is not null;
+    public bool FlightActive=>_flight is not null&&_flight.Phase!=LabFlightPhase.Landed;
+    public bool CanOverview=>!Busy&&HasWorld&&!HasCharacter&&!HasShip;
+    public bool CanGenerate=>!Busy&&!FlightActive;
+    public bool CanSpawnShip=>!Busy&&_character is not null&&_character.IsOnFloor()&&!HasShip;
+    public bool CanBoard=>!Busy&&_flight?.Phase==LabFlightPhase.Landed&&_character is not null;
+    public bool CanLaunch=>!Busy&&_flight?.Phase==LabFlightPhase.Boarded;
+    public bool CanDisembark=>CanLaunch;
+    public bool CanCruise=>!Busy&&_flight?.Phase==LabFlightPhase.Space;
+    public bool CanAbortCruise=>!Busy&&_flight?.Phase==LabFlightPhase.Cruise;
+    public string ActivePlanetId=>_session?.World.Planet.PlanetId??"";
+    public IReadOnlyList<(string Id,string Name)> FlightDestinations=>_session?.Destinations
+        .Select(p=>(p.PlanetId,p.DisplayName)).ToArray()??[];
+    public string FlightDiagnostics=>_flight is null?"No ship":
+        $"{_flight.Phase} | {_flight.Motion.Velocity.Length():N1} m/s\nFrame {_flight.Motion.Position.FrameId}\n"+
+        $"Epoch {_flight.Epoch:N0} s | leg {_flight.Progress:P0}\n"+
+        $"Visited {_session?.Ledger.Visited??0} | retained edits {_session?.Ledger.RetainedEdits??0}";
+
+    public void SpawnShip(){if(CanSpawnShip)_requestShip=true;}
+    public void BoardShip()
+    {
+        if(!CanBoard)return;
+        try
+        {
+            _flight!.Board(ActorFrame().ToWorld(Physical(_character!.Position)));
+            RemoveCharacter();GrabFocus();PresentShip();Publish("Boarded ship. Take off or disembark.");
+        }
+        catch(InvalidOperationException e){Publish("Boarding refused: "+e.Message);}
+    }
+    public void DisembarkShip(){if(CanDisembark)_requestDisembark=true;}
+    public void LaunchShip()
+    {
+        if(!CanLaunch)return;
+        RememberPlanetSite();
+        _flight!.Launch();GrabFocus();Publish("Ascending under radial gravity. WASD steers; altitude and time are physical.");
+    }
+    public void AbortCruise()
+    {
+        if(!CanAbortCruise)return;
+        _flight!.AbortCruise();_preparedLanding=null;Publish("Cruise aborted; manual space flight.");
+    }
+    private void RememberPlanetSite()
+    {
+        if(_session is null)return;
+        _session.Ledger.Remember(ActivePlanetId,new(_anchor,_volumeCells,_spacing,_extent));
+    }
+
+    private bool TryPad(float x,float z,out Vector3 centre)
+    {
+        centre=default;
+        if(!TryGround(x,z,out var ground))return false;
+        float high=ground.Y;
+        foreach(var offset in new Vector2[]{new(-1.3f,-1.8f),new(-1.3f,1.8f),new(1.3f,-1.8f),new(1.3f,1.8f)})
+        {
+            if(!TryGround(x+offset.X,z+offset.Y,out var corner)||Math.Abs(corner.Y-ground.Y)>.6f)return false;
+            high=Math.Max(high,corner.Y);
+        }
+        centre=new(x,high+ShipClearance,z);
+        var query=new PhysicsShapeQueryParameters3D {Shape=new BoxShape3D {Size=new(2.6f,1.4f,3.6f)},
+            Transform=new Transform3D(Basis.Identity,centre),CollisionMask=1};
+        return _scene.GetWorld3D().DirectSpaceState.IntersectShape(query,1).Count==0;
+    }
+
+    private void FinishShipSpawn()
+    {
+        _requestShip=false;if(!CanSpawnShip)return;
+        var p=_character!.Position;
+        foreach(var off in new Vector2[]{new(3.5f,0),new(-3.5f,0),new(0,3.5f),new(0,-3.5f)})
+        {
+            if(!TryPad(p.X+off.X,p.Z+off.Y,out var centre))continue;
+            var frame=ActorFrame();
+            _flight=new(_session!.Frames,_session.World.HomeSystem.StarSystemId,frame.ToWorld(Physical(centre)),
+                _session.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
+            _ship=LabSpaceView.CreateShip();_scene.AddChild(_ship);_ship.Position=centre;
+            Publish("Ship deployed nearby. Approach and board within 5 metres.");return;
+        }
+        Publish("Lab error: No clear nearby ship pad. Move to level terrain.");
+    }
+
+    private void FinishDisembark()
+    {
+        _requestDisembark=false;if(!CanDisembark)return;
+        var local=WorldLabMesh.Render(ActorFrame().ToLocal(_flight!.Motion.Position));
+        foreach(var off in new Vector2[]{new(3.5f,0),new(-3.5f,0),new(0,3.5f),new(0,-3.5f)})
+        {
+            if(!TryGround(local.X+off.X,local.Z+off.Y,out var ground))continue;
+            var centre=ground+Vector3.Up*(LabCharacter.Height/2+.12f);
+            if(!CapsuleClear(centre))continue;
+            _flight.Disembark();_character=new LabCharacter {Position=centre};_scene.AddChild(_character);
+            _lookYaw=0;_lookPitch=0;GrabFocus();UpdateActorCamera();Publish("Disembarked on "+_session!.World.Planet.DisplayName);return;
+        }
+        Publish("Lab error: No clear disembarkation point.");
+    }
+
+    public void TravelTo(string planetId)
+    {
+        if(!CanCruise||_session is null)return;
+        var source=_session;
+        Start("Preparing destination terrain...",token=>
+        {
+            var next=source.Visit(planetId);token.ThrowIfCancellationRequested();
+            var site=next.Ledger.Site(planetId);
+            _progress.Report("Selecting safe landing site");
+            var anchor=LabLandingSite.Find(next,token);
+            var surface=WorldLabBuilds.Surface(next,anchor,_surfaceResolution,_decorations,token,_windowRadius,progress:_progress);
+            LabVolumeBuild? volume=null;
+            if(next.Edits.Count>0)
+            {
+                if(site is null)throw new InvalidOperationException("Retained edits lack their original site.");
+                volume=WorldLabBuilds.Volume(next,surface.Anchor,site.Cells,site.Spacing,null,next.Edits.Snapshot(),
+                    token,surface,_progress,site.Extent);
+                if(volume.Native is null)throw new InvalidOperationException("Cannot restore native excavation: "+volume.SeamFailure);
+            }
+            return new(next,surface,volume,FlightPreparation:true);
+        });
+    }
+
+    private void BeginPreparedCruise(JobResult result)
+    {
+        if(_flight?.Phase!=LabFlightPhase.Space||result.Surface is null)throw new InvalidOperationException("Flight preparation is stale.");
+        var planet=result.Session.World.Planet;
+        var address=result.Surface.Anchor with {ElevationMeters=result.Surface.Anchor.ElevationMeters+SpaceHeight};
+        var approach=PlanetCoordinates.FromSurface(planet.PlanetId,planet.RadiusMeters,address);
+        var target=result.Session.Frames.Convert(new(approach,default),result.Session.World.HomeSystem.StarSystemId,_flight.Epoch);
+        var distance=target.Position.RelativeTo(_flight.Motion.Position).Length();
+        // Limit the physical trajectory speed scale; compress the presentation time, not the coordinates.
+        var duration=Math.Max(300,distance/1_000_000);
+        _flight.BeginCruise(approach,duration);_cruiseRate=duration/15;
+        _preparedLanding=result;_landingInstalled=false;
+        Publish($"Cruise to {planet.DisplayName}; initial range {distance/1000:N0} km. Accelerated simulation clock.");
+    }
+
+    private void InstallLanding()
+    {
+        if(_preparedLanding is not {Surface:{ } surface} result)throw new InvalidOperationException("Destination build missing.");
+        var next=result.Session;var volume=result.Volume;
+        var materials=new WorldLabMaterials(next.World.Planet.PlanetType);
+        Node3D root;
+        if(volume is not null)
+            root=WorldLabMesh.NativeHybrid(surface,volume,next.World.Planet.RadiusMeters,materials,materials.Rock,_showWater);
+        else
+        {
+            root=new Node3D();var frame=SurfaceTangentFrame.Create(surface.Anchor,next.World.Planet.RadiusMeters);
+            foreach(var chunk in surface.Chunks)root.AddChild(WorldLabMesh.SurfaceChunk(chunk,frame,next.World.Planet.RadiusMeters,materials,_showWater));
+        }
+        // Publish complete destination scene before descent. The next physics tick checks its colliders.
+        Replace(root);
+        _session=next;_surface=surface;_volume=volume;_materials=materials;_anchor=surface.Anchor;
+        _extent=volume?.Extent;_globeCache=null;_lastBenchmark=null;
+        if(next.Ledger.Site(ActivePlanetId) is { } site){_volumeCells=site.Cells;_spacing=site.Spacing;}
+        _mode=volume is null?"Surface":"Excavation";_landingInstalled=true;_preparedLanding=null;
+        Publish("Destination terrain installed. Checking landing clearance.");
+    }
+
+    private void BeginSafeDescent()
+    {
+        var positions=new Vector2[]{new(8,0),new(-8,0),new(0,8),new(0,-8),new(18,18),new(-18,-18),new(0,0)};
+        foreach(var p in positions)
+        {
+            if(!TryPad(p.X,p.Y,out var centre))continue;
+            _flight!.BeginDescent(ActorFrame().ToWorld(Physical(centre)),120);
+            Publish("Landing pad checked; descending.");return;
+        }
+        _flight!.AbortCruise();_landingInstalled=false;
+        Publish("Lab error: No safe native landing pad. Returned to manual space flight.");
+    }
+
+    private void StepShip(float delta)
+    {
+        if(Busy)return;
+        if(_requestShip)FinishShipSpawn();
+        if(_requestDisembark)FinishDisembark();
+        if(_flight is null)return;
+        try
+        {
+            switch(_flight.Phase)
+            {
+                case LabFlightPhase.Ascent:
+                    var frame=ActorFrame();
+                    var altitude=_flight.Motion.Position.ToMetres().Length()-_session!.World.Planet.RadiusMeters;
+                    var steer=altitude>100?frame.East*Axis(Key.D,Key.A)+frame.North*Axis(Key.S,Key.W):default;
+                    _flight.Ascend(delta*8,_session.World.Planet.RadiusMeters+_anchor.ElevationMeters+SpaceHeight,steer);
+                    if(_flight.Phase==LabFlightPhase.Space){ReleaseSurfaceForFlight();Publish("In space. Choose destination and engage cruise.");}
+                    break;
+                case LabFlightPhase.Space:
+                    var direction=Physical(new Vector3(Axis(Key.D,Key.A),Axis(Key.E,Key.Q),Axis(Key.S,Key.W)));
+                    _flight.Steer(direction*1000,delta*100);break;
+                case LabFlightPhase.Cruise:
+                    _flight.AdvanceGuided(delta*_cruiseRate);
+                    if(_flight.Phase==LabFlightPhase.Approach)
+                    {
+                        _progress.Report("Uploading destination terrain");
+                        Publish("Arrived at destination approach.");
+                    }
+                    break;
+                case LabFlightPhase.Approach:
+                    if(_landingInstalled)BeginSafeDescent();
+                    else InstallLanding();
+                    break;
+                case LabFlightPhase.Descent:
+                    _flight.AdvanceGuided(delta*10);
+                    if(_flight.Phase==LabFlightPhase.Boarded)
+                    {
+                        _flight.SetSurfaceGravity(_session!.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
+                        _landingInstalled=false;RememberPlanetSite();Publish("Landed. Disembark to explore or excavate.");
+                    }
+                    break;
+            }
+            PresentShip();
+        }
+        catch(Exception e)
+        {
+            if(_flight.Phase is LabFlightPhase.Cruise or LabFlightPhase.Approach)_flight.AbortCruise();
+            _preparedLanding=null;_landingInstalled=false;
+            GD.PushError(e.ToString());Publish("Lab error: Flight failed: "+e.Message);
+        }
+    }
+    private float Axis(Key positive,Key negative)=>HasFocus()?((Input.IsPhysicalKeyPressed(positive)?1:0)-(Input.IsPhysicalKeyPressed(negative)?1:0)):0;
+
+    private void ReleaseSurfaceForFlight()
+    {
+        if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();_display=null;}
+        _surface=null;_volume=null;_extent=null;_globeCache=null;_mode="Space";
+        _session!.DensityTiles.Clear();
+    }
+
+    private void PresentShip()
+    {
+        if(_flight is null||_ship is null)return;
+        if(_flight.Phase==LabFlightPhase.Landed&&HasCharacter)return;
+        bool planetary=_flight.Motion.Position.FrameId==ActivePlanetId&&_surface is not null;
+        var local=planetary?WorldLabMesh.Render(ActorFrame().ToLocal(_flight.Motion.Position)):Vector3.Zero;
+        bool near=planetary&&Math.Abs(local.Y)<1500;
+        if(_display is not null)_display.Visible=near;
+        if(near)
+        {
+            if(_space is not null)_space.Visible=false;
+            _ship.Position=local;_camera.Position=local+new Vector3(6,4,8);
+            _camera.LookAt(local,Vector3.Up);return;
+        }
+        if(_space is null){_space=new LabSpaceView();_scene.AddChild(_space);}
+        _space.Visible=true;_space.Refresh(_session!,_flight);
+        _ship.Position=Vector3.Zero;
+        _camera.Position=new Vector3(MathF.Sin(_yaw)*22,8,MathF.Cos(_yaw)*22);
+        _camera.LookAt(Vector3.Zero,Vector3.Up);
+    }
+    private void ClearShip()
+    {
+        if(_ship is not null){_scene.RemoveChild(_ship);_ship.QueueFree();_ship=null;}
+        if(_space is not null){_scene.RemoveChild(_space);_space.QueueFree();_space=null;}
+        _flight=null;_preparedLanding=null;_landingInstalled=false;
+        _requestShip=_requestDisembark=false;
+    }
+}

@@ -29,11 +29,11 @@ public static class WorldGenerationLabRoute
         var showcase=page.Toggle(world,"MineIT showcase",true,"Use the original showcase system and planet.");
         var radiusOverride=page.Number(world,"Radius km",0,0,12000,10,"Zero uses generated radius; otherwise override initial planet radius.",false);
         page.Action(world,"Generate / reset",()=>preview.Generate((int)seed.Value,showcase.ButtonPressed,
-            radiusOverride.Value==0?null:radiusOverride.Value*1000),()=>!preview.Busy,"Create a new world; clears session edits.");
+            radiusOverride.Value==0?null:radiusOverride.Value*1000),()=>preview.CanGenerate,"Create a new world; clears session edits.");
         var nav=page.ButtonRow(world);
-        page.Action(nav,"Galaxy",preview.GalaxyOverview,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Show generated catalogue regions.");
-        page.Action(nav,"System",preview.SolarSystem,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Show bodies and orbital paths.");
-        page.Action(nav,"Globe",preview.PlanetGlobe,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Sample planet globe; click a location to land.");
+        page.Action(nav,"Galaxy",preview.GalaxyOverview,()=>preview.CanOverview,"Show generated catalogue regions.");
+        page.Action(nav,"System",preview.SolarSystem,()=>preview.CanOverview,"Show bodies and orbital paths.");
+        page.Action(nav,"Globe",preview.PlanetGlobe,()=>preview.CanOverview,"Sample planet globe; click a location to land.");
         var face=new OptionButton {TooltipText="Cube-sphere face to load.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var f in Enum.GetValues<CubeSphereFaceId>())face.AddItem(f.ToString(),(int)f);
         for(int i=0;i<face.ItemCount;i++)if(face.GetItemId(i)==(int)CubeSphereFaceId.PositiveZ)face.Select(i);
@@ -52,6 +52,7 @@ public static class WorldGenerationLabRoute
             (int)resolution.Value,trees.ButtonPressed,(int)window.Value),()=>preview.CanLoadSurface,"Load selected surface; requires a world and no conflicting active edits.");
         BuildTerrain(page,preview);
         BuildCharacter(page,preview);
+        BuildShip(page,preview);
         var bench=page.Section("Benchmarks","Run repeatable CPU rebuilds or a 2 km surface route; export actual measured frame intervals and memory.");
         var runs=page.ButtonRow(bench);
         page.Action(runs,"Rebuild x5",preview.Benchmark,()=>preview.CanBenchmark,"Benchmark the current surface or density view.");
@@ -97,6 +98,32 @@ public static class WorldGenerationLabRoute
         radius.ValueChanged+=preview.SetMiningRadius;
     }
 
+    private static void BuildShip(CompactLabPage page,WorldLabView preview)
+    {
+        var section=page.Section("Ship / flight","Deploy beside a grounded character, board within 5 m, launch. In space WASD/QE applies thrust. Select a rocky planet and cruise; land after collider checks. Return to the original planet to recover its edits.");
+        var row=page.ButtonRow(section);
+        page.Action(row,"Deploy",preview.SpawnShip,()=>preview.CanSpawnShip,"Create a primitive ship on a clear nearby pad.");
+        page.Action(row,"Board",preview.BoardShip,()=>preview.CanBoard,"Board within five metres.");
+        page.Action(row,"Launch",preview.LaunchShip,()=>preview.CanLaunch,"Ascend into the solar-system frame.");
+        page.Action(row,"Exit",preview.DisembarkShip,()=>preview.CanDisembark,"Disembark onto clear ground.");
+        var destination=new OptionButton {TooltipText="Select a generated rocky planet in the same system.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
+        section.AddChild(destination);
+        string[] ids=[];
+        void Update()
+        {
+            var options=preview.FlightDestinations;
+            if(ids.SequenceEqual(options.Select(x=>x.Id)))return;
+            ids=options.Select(x=>x.Id).ToArray();destination.Clear();
+            foreach(var p in options)destination.AddItem(p.Name);
+            if(ids.Length>0)destination.Select(0);
+        }
+        preview.StatusChanged+=_=>Update();
+        var travel=page.ButtonRow(section);
+        page.Action(travel,"Cruise / land",()=>{if(destination.Selected>=0&&destination.Selected<ids.Length)preview.TravelTo(ids[destination.Selected]);},
+            ()=>preview.CanCruise&&ids.Length>0,"Prepare destination, fly at accelerated simulation speed, then land.");
+        page.Action(travel,"Abort cruise",preview.AbortCruise,()=>preview.CanAbortCruise,"Cancel guidance and retain physical position and velocity.");
+    }
+
     private static void Refresh(CompactLabPage page,WorldLabView preview)
     {
         var progress=preview.LoadingProgress;
@@ -107,7 +134,7 @@ public static class WorldGenerationLabRoute
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
         page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics);
         page.SetDiagnostic("Volume",preview.VolumeDiagnostics);
-        page.SetDiagnostic("Physics",preview.PhysicsDiagnostics+"\n"+preview.CharacterDiagnostics);
+        page.SetDiagnostic("Physics",preview.PhysicsDiagnostics+"\n"+preview.CharacterDiagnostics+"\n"+preview.FlightDiagnostics);
         page.SetDiagnostic("Status",preview.ViewMode+"\n"+preview.StatusText);
     }
 }
