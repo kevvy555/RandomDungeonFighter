@@ -12,6 +12,7 @@ public partial class WorldLabView
     private WorldLaboratorySession? _visualDestination;
     private bool _localFlightView;
     private double _fogElapsed;
+    private bool _undergroundView;
     private static readonly Color SpaceColour=new("#080d18");
     public string FarDiagnostics=>_farPlanet?.Diagnostics??"Far globe inactive";
     private static Color ToColour(MineIT.WorldGeneration.Sky.RgbColor c)=>new(c.Red,c.Green,c.Blue);
@@ -50,10 +51,11 @@ public partial class WorldLabView
         // The camera-relative globe is a distant visual proxy, not local
         // terrain. Do not draw it through an excavation or below ground.
         bool localView=!FlightActive||_localFlightView;
-        bool underground=localView&&_character is not null&&_sparseVolume is not null&&
-            _session.Density.BaseDensity(ActorFrame().ToWorld(Physical(_camera.Position)))<-.25;
-        _farPlanet.Visible=!underground;
-        if(!underground)_farPlanet.Tick(session,observer,axes,localView?_camera.Position:Vector3.Zero,delta,!Busy,localView);
+        if(!localView||_character is null||_sparseVolume is null)_undergroundView=false;
+        else if(!Busy&&_fogElapsed+delta>=.5)
+            _undergroundView=_session.Density.BaseDensity(ActorFrame().ToWorld(Physical(_camera.Position)))<-.25;
+        _farPlanet.Visible=!_undergroundView;
+        if(!_undergroundView)_farPlanet.Tick(session,observer,axes,localView?_camera.Position:Vector3.Zero,delta,!Busy,localView);
         _fogElapsed+=delta;
         if(_fogElapsed>=.5)
         {
