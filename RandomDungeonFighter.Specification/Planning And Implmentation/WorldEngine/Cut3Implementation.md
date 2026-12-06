@@ -42,3 +42,14 @@ Feature #269. Stories #320–#335. Code checkpoint: `023fa18ff91f01b7677e8668ea0
 6. Export journey evidence. Existing native journey script has optional `-Cut3` switch. Run only after compiling locally if desired: `./scripts/Run-WorldEngineNativeJourney.ps1 -GodotExecutable <path-to-Godot> -Cut3`. Use `-Headless` only if desired. Existing Cut 2 scenario remains default. The new scenario attempts first-click sparse mining, long tunnel and A/B/A with a no-modal-flight assertion. It is authored, not verified, and may fail on terrain/spawn/seam assumptions.
 
 Do not close stories or merge until acceptance. No MineIT source changes or development branch merge. CI remains dispatch-only.
+
+
+## C3.17 - Laboratory tab layout regression (#336)
+
+Branch: `feature/procedural-volumetric-world`. Code checkpoints: `8580422d5eedce046dc780995a6e10dc3a69011d`, `d41a20811b23db66797034cfe49dfddb14b71513`, `ae2de2a69a951ceafa25cdff5698187964a35c78`.
+
+The expanded Cut 3 controls exceeded the unscrollable right column. The UI now owns a native TabContainer with six persistent, independently scrollable category pages: World, Graphics, Terrain, Character, Ship, Benchmarks. Game composition assigns the six existing sections explicitly; no action, enablement predicate, tooltip, value, callback or gameplay logic was removed or modified. The left diagnostics also scroll to prevent their minimum height forcing the entire layout beyond the window. The viewport, overlay, font selection and status polling remain unchanged. Tab clipping uses native navigation; both axes can scroll when necessary. World is the initial tab.
+
+Actual diff reviewed: only CompactLabPage and WorldGenerationLabRoute source changes; UI owns presentation, host owns composition, no engine/domain dependency changes, no duplicated controls or state, no oversized methods. Native layout change does not warrant a domain unit test. Existing regression coverage retained. No compilation, runtime, test execution or CI performed. The existing three-column minimum width and native tab/scroll behavior remain local visual acceptance risks. Direct GitHub commits preserve remote history; local worktrees were not accessible or modified.
+
+Manual acceptance: at 1920x1080 and 1280x720 with font 11, 13 and 16, verify all six tabs (use native tab overflow arrows if shown), scroll as needed, generate under World, spawn under Character, focus viewport, move and mine without loading a legacy patch; check Character Remove and Ship Deploy/Board/Launch/Exit/Remove and cruise controls when eligible. Verify input values survive tab changes, help, diagnostics and modal progress remain usable. Keep #336 open pending local acceptance.
