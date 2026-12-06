@@ -40,7 +40,11 @@ public partial class CompactLabPage : VBoxContainer
         scale.Select(2);scale.ItemSelected+=i=>Theme.DefaultFontSize=scale.GetItemId((int)i);header.AddChild(scale);
         var exit=new Button {Text="Back",TooltipText="Leave the laboratory."};exit.Pressed+=back;header.AddChild(exit);
         var columns=new HBoxContainer {SizeFlagsVertical=SizeFlags.ExpandFill};AddChild(columns);
-        _diagnostics=new VBoxContainer {CustomMinimumSize=new Vector2(235,0)};columns.AddChild(_diagnostics);
+        var diagnosticsScroll=new ScrollContainer {CustomMinimumSize=new Vector2(235,0),
+            HorizontalScrollMode=ScrollContainer.ScrollMode.Auto,VerticalScrollMode=ScrollContainer.ScrollMode.Auto};
+        columns.AddChild(diagnosticsScroll);
+        _diagnostics=new VBoxContainer {SizeFlagsHorizontal=SizeFlags.ExpandFill};
+        diagnosticsScroll.AddChild(_diagnostics);
         var center=new Control {SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill,CustomMinimumSize=new Vector2(320,240)};
         columns.AddChild(center);center.AddChild(viewport);viewport.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         BuildControlTabs(columns);
