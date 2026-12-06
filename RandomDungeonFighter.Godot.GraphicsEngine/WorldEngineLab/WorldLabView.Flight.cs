@@ -20,6 +20,8 @@ public partial class WorldLabView
     private bool _landingUploadReady;
     private IEnumerator<Node3D>? _landingParts;
     private double _cruiseRate=1;
+    private float _shipYaw=.65f,_shipPitch=.35f,_shipDistance=11;
+    private bool _shipOrbit;
     private const double SpaceHeight=100_000;
     private const float ShipClearance=.85f;
 
@@ -44,9 +46,41 @@ public partial class WorldLabView
         $"{_flight.Phase} | {_flight.Motion.Velocity.Length():N1} m/s\nFrame {_flight.Motion.Position.FrameId}\n"+
         $"Epoch {_flight.Epoch:N0} s | leg {_flight.Progress:P0}\n"+
         $"Visited {_session?.Ledger.Visited??0} | retained edits {_session?.Ledger.RetainedEdits??0}\n"+
-        $"Altitude {(FlightAltitude is double altitude?$"{altitude:N0} m":"system frame")}"; 
+        $"Altitude {(FlightAltitude is double altitude?$"{altitude:N0} m":"system frame")}" +
+        (DestinationRangeKm is double range?$"\nDestination range {range:N0} km":""); 
     public double? FlightAltitude=>_flight is not null&&_flight.Motion.Position.FrameId==ActivePlanetId&&_session is not null
         ?_flight.Motion.Position.ToMetres().Length()-_session.World.Planet.RadiusMeters:null;
+
+    private double? DestinationRangeKm
+    {
+        get
+        {
+            if(_flight?.DestinationId is null||_visualDestination is not { } destination)return null;
+            var p=destination.Frames.Convert(_flight.Motion,destination.World.Planet.PlanetId,_flight.Epoch).Position;
+            return Math.Max(0,p.ToMetres().Length()-destination.World.Planet.RadiusMeters)/1000;
+        }
+    }
+
+    private bool ShipCameraInput(InputEvent e)
+    {
+        if(!FlightActive)return false;
+        if(e is InputEventMouseButton b)
+        {
+            if(b.Pressed)GrabFocus();
+            if(b.ButtonIndex==MouseButton.Right){_shipOrbit=b.Pressed;return true;}
+            if(b.Pressed&&b.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                _shipDistance=Math.Clamp(_shipDistance*(b.ButtonIndex==MouseButton.WheelUp?.82f:1.22f),3,100);
+                PresentShip();return true;
+            }
+        }
+        if(e is InputEventMouseMotion m&&_shipOrbit)
+        {
+            _shipYaw-=m.Relative.X*.008f;_shipPitch=Math.Clamp(_shipPitch+m.Relative.Y*.008f,-1.4f,1.4f);
+            PresentShip();return true;
+        }
+        return false;
+    }
 
     public void SpawnShip(){if(CanSpawnShip)_requestShip=true;}
     public void BoardShip()
@@ -176,7 +210,7 @@ public partial class WorldLabView
         var target=next.Frames.Convert(new(approach,default),next.World.HomeSystem.StarSystemId,_flight!.Epoch);
         var distance=target.Position.RelativeTo(_flight.Motion.Position).Length();
         var duration=Math.Max(300,distance/1_000_000);
-        _flight.BeginCruise(approach,duration);_cruiseRate=duration/15;
+        _flight.BeginCruise(approach,duration);_cruiseRate=duration/45;
         _landingInstalled=false;MarkJourney("Cruise started");
         Publish($"Cruise to {planet.DisplayName}; initial range {distance/1000:N0} km. Destination streaming during flight.");
     }
@@ -318,7 +352,11 @@ public partial class WorldLabView
                 case LabFlightPhase.Cruise:
                     // Slow the final approach if the worker has not finished,
                     // but never stop physical simulation during terrain preparation.
-                    var rate=(_flightPrefetch||_landingUploadPending&&!_landingUploadReady)&&_flight.Progress>.85?_cruiseRate*.2:_cruiseRate;
+                    var rate=_cruiseRate;
+                    // Stretch the final visible approach in real time instead of
+                    // consuming the whole final leg at the transfer acceleration.
+                    if(_flight.Progress>.90)rate*=.20;
+                    if((_flightPrefetch||_landingUploadPending&&!_landingUploadReady)&&_flight.Progress>.85)rate*=.5;
                     _flight.AdvanceGuided(delta*rate);
                     if(_flight.Phase==LabFlightPhase.Approach)
                     {
@@ -332,7 +370,7 @@ public partial class WorldLabView
                     else _flight.HoldApproach(delta*10);
                     break;
                 case LabFlightPhase.Descent:
-                    _flight.AdvanceGuided(delta*10);
+                    _flight.AdvanceGuided(delta*4);
                     if(_flight.Phase==LabFlightPhase.Boarded)
                     {
                         _flight.SetSurfaceGravity(_session!.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
@@ -373,14 +411,18 @@ public partial class WorldLabView
         if(near)
         {
             if(_space is not null)_space.Visible=false;
-            _ship.Position=local;_camera.Position=local+new Vector3(6,4,8);
-            _camera.LookAt(local,Vector3.Up);return;
+            _ship.Position=local;PositionShipCamera(local);return;
         }
         if(_space is null){_space=new LabSpaceView();_scene.AddChild(_space);}
         _space.Visible=true;_space.Refresh(_session!,_flight,(_visualDestination??_session!).World.Planet.PlanetId);
         _ship.Position=Vector3.Zero;
-        _camera.Position=new Vector3(6,4,8);
-        _camera.LookAt(Vector3.Zero,Vector3.Up);
+        PositionShipCamera(Vector3.Zero);
+    }
+    private void PositionShipCamera(Vector3 target)
+    {
+        var offset=new Vector3(MathF.Sin(_shipYaw)*MathF.Cos(_shipPitch),MathF.Sin(_shipPitch),
+            MathF.Cos(_shipYaw)*MathF.Cos(_shipPitch))*_shipDistance;
+        _camera.Position=target+offset;_camera.LookAt(target,Vector3.Up);
     }
     private void ClearShip()
     {
@@ -391,6 +433,6 @@ public partial class WorldLabView
         _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;_flightPrefetch=false;
         if(_flight is not null)_session?.Ledger.RememberEpoch(_flight.Epoch);
         _flight=null;_preparedLanding=null;_landingInstalled=false;_visualDestination=null;_landingUploadReady=false;
-        _requestShip=_requestDisembark=false;
+        _requestShip=_requestDisembark=false;_shipOrbit=false;
     }
 }
