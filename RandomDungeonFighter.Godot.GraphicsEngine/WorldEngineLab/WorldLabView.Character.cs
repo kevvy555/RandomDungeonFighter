@@ -12,6 +12,26 @@ public partial class WorldLabView
     private double _mineRadius=1.5;
     private MetricPosition? _actorRebase;
     private Vector3D _actorVelocityWorld;
+    private Vector2? _characterMoveTarget;
+    private Vector2? _requestedSpawn;
+    public Vector3? CharacterPosition=>_character?.Position;
+    public bool CharacterGrounded=>_character?.IsOnFloor()==true;
+    public long ActiveEditRevision=>_session?.Edits.Revision??0;
+    public IReadOnlyList<Guid> ActiveEditIds=>_session?.Edits.Snapshot().Operations.Select(e=>e.Id).ToArray()??[];
+    public bool NativeTerrainJoined=>_volume?.Native is not null;
+    public Vector3? ShipLocalPosition=>_flight is not null&&_flight.Motion.Position.FrameId==ActivePlanetId&&_surface is not null
+        ?WorldLabMesh.Render(ActorFrame().ToLocal(_flight.Motion.Position)):null;
+    public void MoveCharacterToward(Vector2? target)=>_characterMoveTarget=target;
+    public void AimCharacterAt(Vector3 target)
+    {
+        if(_character is null)return;
+        var d=target-(_character.Position+Vector3.Up*.65f);
+        if(d.LengthSquared()<.00001f)return;
+        _lookYaw=MathF.Atan2(d.X,-d.Z);_lookPitch=Math.Clamp(MathF.Asin(d.Normalized().Y),-1.45f,1.45f);
+        UpdateActorCamera();
+    }
+    public void RequestJump()=>_pendingJump=true;
+    public void SpawnCharacterNear(Vector2 point){if(!CanSpawnCharacter)return;_requestedSpawn=point;SpawnCharacter();}
     public bool HasCharacter=>_character is not null;
     public bool CanSpawnCharacter=>!Busy&&!FlightActive&&_session is not null&&(_mode is "Surface" or "Excavation")&&
         (_mode!="Excavation"||CurrentVolume&&_volume!.Native is not null);
@@ -26,7 +46,7 @@ public partial class WorldLabView
     }
     public void RemoveCharacter()
     {
-        _pendingSpawn=false;_pendingJump=false;_actorRebase=null;
+        _pendingSpawn=false;_pendingJump=false;_actorRebase=null;_characterMoveTarget=null;_pendingMine=false;
         if(_character is not null){_scene.RemoveChild(_character);_character.QueueFree();_character=null;}
         if(_camera is not null)UpdateCamera();
     }
@@ -48,7 +68,9 @@ public partial class WorldLabView
     private void FinishSpawn()
     {
         _pendingSpawn=false;if(!CanSpawnCharacter)return;
-        foreach(var offset in new Vector2[]{new(0,8),new(8,0),new(-8,0),new(0,-8),new(15,15),new(0,0)})
+        var offsets=_requestedSpawn is { } requested?new[]{requested}:new Vector2[]{new(0,18),new(18,0),new(-18,0),new(0,-18),new(8,0),new(0,0)};
+        _requestedSpawn=null;
+        foreach(var offset in offsets)
         {
             if(!TryGround(offset.X,offset.Y,out var ground))continue;
             var centre=ground+Vector3.Up*(LabCharacter.Height/2+.12f);
@@ -107,7 +129,13 @@ public partial class WorldLabView
         if(_pendingMine&&!Busy)ExecuteMining();
         if(_character is null||Busy||_mode is not ("Surface" or "Excavation"))return;
         var move=Vector3.Zero;
-        if(HasFocus())
+        if(_characterMoveTarget is { } target)
+        {
+            var p=_character.Position;var d=new Vector3(target.X-p.X,0,target.Y-p.Z);
+            if(d.Length()<.2f)_characterMoveTarget=null;
+            else move=d.Normalized()*Math.Min(1,d.Length()*2);
+        }
+        else if(HasFocus())
         {
             float x=(Input.IsPhysicalKeyPressed(Key.D)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)?1:0);
             float z=(Input.IsPhysicalKeyPressed(Key.W)?1:0)-(Input.IsPhysicalKeyPressed(Key.S)?1:0);

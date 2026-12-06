@@ -13,7 +13,10 @@ public partial class WorldLabView
     private Node3D? _ship;
     private LabSpaceView? _space;
     private JobResult? _preparedLanding;
-    private bool _requestShip,_requestDisembark,_landingInstalled;
+    private bool _requestShip,_requestDisembark,_landingInstalled,_landingUploadPending;
+    private Node3D? _landingRoot;
+    private WorldLabMaterials? _landingMaterials;
+    private int _landingChunk;
     private double _cruiseRate=1;
     private const double SpaceHeight=100_000;
     private const float ShipClearance=.85f;
@@ -150,26 +153,58 @@ public partial class WorldLabView
         Publish($"Cruise to {planet.DisplayName}; initial range {distance/1000:N0} km. Accelerated simulation clock.");
     }
 
-    private void InstallLanding()
+    private void QueueLandingUpload()
     {
-        if(_preparedLanding is not {Surface:{ } surface} result)throw new InvalidOperationException("Destination build missing.");
-        var next=result.Session;var volume=result.Volume;
-        var materials=new WorldLabMaterials(next.World.Planet.PlanetType);
-        Node3D root;
-        if(volume is not null)
-            root=WorldLabMesh.NativeHybrid(surface,volume,next.World.Planet.RadiusMeters,materials,materials.Rock,_showWater);
-        else
+        if(_preparedLanding?.Surface is null)throw new InvalidOperationException("Destination build missing.");
+        _landingUploadPending=true;_landingChunk=0;
+        _progress.Report("Preparing destination graphics");
+    }
+
+    private void AdvanceLandingUpload()
+    {
+        try
         {
-            root=new Node3D();var frame=SurfaceTangentFrame.Create(surface.Anchor,next.World.Planet.RadiusMeters);
-            foreach(var chunk in surface.Chunks)root.AddChild(WorldLabMesh.SurfaceChunk(chunk,frame,next.World.Planet.RadiusMeters,materials,_showWater));
+            if(_preparedLanding is not {Surface:{ } surface} result)throw new InvalidOperationException("Destination build missing.");
+            var next=result.Session;var volume=result.Volume;
+            if(_landingMaterials is null)
+            {
+                _landingMaterials=new WorldLabMaterials(next.World.Planet.PlanetType);
+                _progress.Report(volume is null?"Uploading destination chunks":"Uploading restored excavation",0,volume is null?surface.Chunks.Count:0);
+                return;
+            }
+            if(volume is not null)
+                _landingRoot=WorldLabMesh.NativeHybrid(surface,volume,next.World.Planet.RadiusMeters,_landingMaterials,_landingMaterials.Rock,_showWater);
+            else
+            {
+                _landingRoot??=new Node3D();
+                if(_landingChunk<surface.Chunks.Count)
+                {
+                    var frame=SurfaceTangentFrame.Create(surface.Anchor,next.World.Planet.RadiusMeters);
+                    _landingRoot.AddChild(WorldLabMesh.SurfaceChunk(surface.Chunks[_landingChunk++],frame,next.World.Planet.RadiusMeters,_landingMaterials,_showWater));
+                    _progress.Report("Uploading destination chunks",_landingChunk,surface.Chunks.Count);
+                    return;
+                }
+            }
+            Replace(_landingRoot!);_landingRoot=null;
+            _session=next;_surface=surface;_volume=volume;_materials=_landingMaterials;_anchor=surface.Anchor;
+            _extent=volume?.Extent;_globeCache=null;_lastBenchmark=null;
+            if(next.Ledger.Site(ActivePlanetId) is { } site){_volumeCells=site.Cells;_spacing=site.Spacing;}
+            _mode=volume is null?"Surface":"Excavation";_landingInstalled=true;
+            _landingUploadPending=false;_landingMaterials=null;_preparedLanding=null;
+            Publish("Destination terrain installed. Checking landing clearance.");
         }
-        // Publish complete destination scene before descent. The next physics tick checks its colliders.
-        Replace(root);
-        _session=next;_surface=surface;_volume=volume;_materials=materials;_anchor=surface.Anchor;
-        _extent=volume?.Extent;_globeCache=null;_lastBenchmark=null;
-        if(next.Ledger.Site(ActivePlanetId) is { } site){_volumeCells=site.Cells;_spacing=site.Spacing;}
-        _mode=volume is null?"Surface":"Excavation";_landingInstalled=true;_preparedLanding=null;
-        Publish("Destination terrain installed. Checking landing clearance.");
+        catch(Exception error)
+        {
+            CancelLandingUpload();GD.PushError(error.ToString());Publish("Lab error: Destination upload failed: "+error.Message);
+        }
+    }
+
+    private void CancelLandingUpload()
+    {
+        _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;
+        _preparedLanding=null;_landingInstalled=false;
+        if(_flight?.Phase==LabFlightPhase.Approach)_flight.AbortCruise();
+        Publish("Destination loading cancelled; manual space flight retained.");
     }
 
     private void BeginSafeDescent()
@@ -181,7 +216,7 @@ public partial class WorldLabView
             _flight!.BeginDescent(ActorFrame().ToWorld(Physical(centre)),120);
             Publish("Landing pad checked; descending.");return;
         }
-        _flight!.AbortCruise();_landingInstalled=false;
+        _flight!.AbortCruise();_landingInstalled=false;ReleaseSurfaceForFlight();
         Publish("Lab error: No safe native landing pad. Returned to manual space flight.");
     }
 
@@ -215,7 +250,7 @@ public partial class WorldLabView
                     break;
                 case LabFlightPhase.Approach:
                     if(_landingInstalled)BeginSafeDescent();
-                    else InstallLanding();
+                    else QueueLandingUpload();
                     break;
                 case LabFlightPhase.Descent:
                     _flight.AdvanceGuided(delta*10);
@@ -268,6 +303,7 @@ public partial class WorldLabView
     {
         if(_ship is not null){_scene.RemoveChild(_ship);_ship.QueueFree();_ship=null;}
         if(_space is not null){_scene.RemoveChild(_space);_space.QueueFree();_space=null;}
+        _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;
         _flight=null;_preparedLanding=null;_landingInstalled=false;
         _requestShip=_requestDisembark=false;
     }

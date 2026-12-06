@@ -80,15 +80,15 @@ public static class WorldGenerationLabRoute
         var tools=page.ButtonRow(terrain);
         page.Action(tools,"Remove",()=>Brush(EditKind.Remove),()=>preview.CanEdit,"Subtract material at brush coordinates.");
         page.Action(tools,"Add",()=>Brush(EditKind.Add),()=>preview.CanEdit,"Add material at brush coordinates.");
-        page.Action(tools,"Carve cave",preview.TestDungeon,()=>preview.CanEdit,"Carve the test chambers, corridor and shaft.");
+        page.Action(tools,"Carve cave",preview.TestDungeon,()=>preview.CanEdit,"Carve the walkable ramp, two chambers, corridor and shaft.");
         var other=page.ButtonRow(terrain);
-        page.Action(other,"Reset edits",preview.ResetEdits,()=>!preview.Busy&&preview.HasWorld&&!preview.HasCharacter,"Clear edits in the current planet.");
+        page.Action(other,"Reset edits",preview.ResetEdits,()=>preview.CanOverview,"Clear edits in the current planet.");
         page.Action(other,"Drop probe",preview.DropProbe,()=>preview.CanEdit,"Drop a physical radial-gravity probe.");
     }
 
     private static void BuildCharacter(CompactLabPage page,WorldLabView preview)
     {
-        var section=page.Section("Character","Spawn on solid terrain. Focus viewport: WASD, Shift run, Space jump, right drag aim, C camera, left click mine. First click on ordinary surface loads an editable patch.");
+        var section=page.Section("Character","Spawn on solid terrain. Focus viewport: WASD, Shift run, Space jump, right drag aim, C camera, left click mine. First click on ordinary surface loads an editable patch; click again to mine.");
         var row=page.ButtonRow(section);
         page.Action(row,"Spawn",preview.SpawnCharacter,()=>preview.CanSpawnCharacter&&!preview.HasCharacter,"Find a clear terrain collider and spawn a human-sized capsule.");
         page.Action(row,"Remove",preview.RemoveCharacter,()=>!preview.Busy&&preview.HasCharacter,"Return to the orbit camera.");
