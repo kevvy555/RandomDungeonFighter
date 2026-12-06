@@ -33,6 +33,21 @@ public sealed class BodyVolumeChunkTest
     }
 
     [Test]
+    public void OriginalDensitySamplesAreSharedAcrossChunkBoundariesAndRevisions()
+    {
+        var cache=new BodyVolumeMeshCache();int calls=0;
+        double Field(MetricPosition p){calls++;return p.ToMetres().Y+.25*p.ToMetres().X;}
+        var p=MetricPosition.FromMetres("p",new(15.5,3.5,2.5));
+        Assert.That(cache.SampleBase(p,Field),Is.EqualTo(7.375).Within(1e-9));
+        var first=calls;cache.BeginBuild();
+        Assert.That(cache.SampleBase(p,Field),Is.EqualTo(7.375).Within(1e-9));
+        Assert.That(calls,Is.EqualTo(first));
+        Assert.That(cache.SampleBase(p.Translate(new(1,0,0)),Field),Is.EqualTo(7.625).Within(1e-9));
+        Assert.That(calls,Is.LessThan(first*2));
+        cache.Clear();Assert.That(cache.BaseSampleCount,Is.Zero);
+    }
+
+    [Test]
     public void AdjacentMeshesShareBoundaryPositionsAndNormals()
     {
         var a=new BodyVolumeChunk("p",0,0,0);
