@@ -208,7 +208,16 @@ public partial class WorldLabView
         var address=site with {ElevationMeters=site.ElevationMeters+SpaceHeight};
         var approach=PlanetCoordinates.FromSurface(planet.PlanetId,planet.RadiusMeters,address);
         var target=next.Frames.Convert(new(approach,default),next.World.HomeSystem.StarSystemId,_flight!.Epoch);
-        var distance=target.Position.RelativeTo(_flight.Motion.Position).Length();
+        var approachDirection=target.Position.RelativeTo(_flight.Motion.Position);
+        var distance=approachDirection.Length();
+        if(distance>1)
+        {
+            // Start the chase view behind the ship, looking toward its destination.
+            // The player remains free to orbit immediately afterwards.
+            var behind=WorldLabMesh.Render(approachDirection*(-1/distance));
+            _shipYaw=MathF.Atan2(behind.X,behind.Z);
+            _shipPitch=Math.Clamp(MathF.Asin(Math.Clamp(behind.Y,-1f,1f)),-1.4f,1.4f);
+        }
         var duration=Math.Max(300,distance/1_000_000);
         _flight.BeginCruise(approach,duration);_cruiseRate=duration/45;
         _landingInstalled=false;MarkJourney("Cruise started");
@@ -357,6 +366,7 @@ public partial class WorldLabView
                     // consuming the whole final leg at the transfer acceleration.
                     if(_flight.Progress>.90)rate*=.20;
                     if((_flightPrefetch||_landingUploadPending&&!_landingUploadReady)&&_flight.Progress>.85)rate*=.5;
+                    rate=LimitApproachRate(rate);
                     _flight.AdvanceGuided(delta*rate);
                     if(_flight.Phase==LabFlightPhase.Approach)
                     {
@@ -388,6 +398,21 @@ public partial class WorldLabView
             _jobCancellation?.Cancel();_flightPrefetch=false;_preparedLanding=null;_landingInstalled=false;
             GD.PushError(e.ToString());Publish("Lab error: Flight failed: "+e.Message);
         }
+    }
+    private double LimitApproachRate(double requested)
+    {
+        if(_visualDestination is not { } destination||_flight is null)return requested;
+        var motion=destination.Frames.Convert(_flight.Motion,destination.World.Planet.PlanetId,_flight.Epoch);
+        var p=motion.Position.ToMetres();var distance=p.Length();
+        var radius=destination.World.Planet.RadiusMeters;
+        if(distance<1||distance>radius*20)return requested;
+        var closing=-Vector3D.Dot(p*(1/distance),motion.Velocity);
+        if(closing<=1)return requested;
+        // Cap apparent radial closure per real second in the visible approach.
+        // This changes time acceleration only; canonical trajectory and frame
+        // conversion remain authoritative.
+        double allowed=Math.Max(radius*.02,Math.Max(0,distance-radius)*.2);
+        return Math.Min(requested,Math.Max(.01,allowed/closing));
     }
     private float Axis(Key positive,Key negative)=>HasFocus()?((Input.IsPhysicalKeyPressed(positive)?1:0)-(Input.IsPhysicalKeyPressed(negative)?1:0)):0;
 
