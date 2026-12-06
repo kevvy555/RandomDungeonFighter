@@ -24,7 +24,7 @@ public static class WorldGenerationLabRoute
 
     private static void BuildControls(CompactLabPage page,WorldLabView preview)
     {
-        var world=page.Section("World / navigation","Generate an original seeded world. Open catalogue, system or globe; click globe to choose a surface location.");
+        var world=page.Section("World / navigation","Generate an original seeded world. Open catalogue, system or globe; click globe to choose a surface location.", "World");
         var seed=page.Number(world,"Seed",1729,int.MinValue,int.MaxValue,1,"Deterministic universe seed.",false);
         var showcase=page.Toggle(world,"MineIT showcase",true,"Use the original showcase system and planet.");
         var radiusOverride=page.Number(world,"Radius km",0,0,12000,10,"Zero uses generated radius; otherwise override initial planet radius.",false);
@@ -40,7 +40,7 @@ public static class WorldGenerationLabRoute
         world.AddChild(face);
         var u=page.Number(world,"U",0,-1,1,.01,"Horizontal coordinate on the selected cube face.");
         var v=page.Number(world,"V",0,-1,1,.01,"Vertical coordinate on the selected cube face.");
-        var graphics=page.Section("Graphics / streaming","Wireframe is a viewport diagnostic; source textures are used when present. Reload surface to apply resolution, window and decorations.");
+        var graphics=page.Section("Graphics / streaming","Wireframe is a viewport diagnostic; source textures are used when present. Reload surface to apply resolution, window and decorations.", "Graphics");
         var resolution=page.Number(graphics,"Subdivisions",24,8,64,8,"Surface mesh subdivisions per 1 km chunk.");
         var window=page.Number(graphics,"Window radius",1,1,3,1,"Number of chunks around the centre; higher values cost memory.");
         var toggles=page.ButtonRow(graphics);
@@ -60,7 +60,7 @@ public static class WorldGenerationLabRoute
         BuildTerrain(page,preview);
         BuildCharacter(page,preview);
         BuildShip(page,preview);
-        var bench=page.Section("Benchmarks","Run repeatable CPU rebuilds or a 2 km surface route; export actual measured frame intervals and memory.");
+        var bench=page.Section("Benchmarks","Run repeatable CPU rebuilds or a 2 km surface route; export actual measured frame intervals and memory.", "Benchmarks");
         var runs=page.ButtonRow(bench);
         page.Action(runs,"Rebuild x5",preview.Benchmark,()=>preview.CanBenchmark,"Benchmark the current surface or density view.");
         page.Action(runs,"Route 2 km",preview.BenchmarkTravel,()=>preview.CanTravelBenchmark,"Measure five surface stations.");
@@ -73,7 +73,7 @@ public static class WorldGenerationLabRoute
 
     private static void BuildTerrain(CompactLabPage page,WorldLabView preview)
     {
-        var terrain=page.Section("Terrain / excavation","Mine or carve directly for sparse body chunks; Legacy patch retains the old bounded diagnostic. Right drag orbits; wheel zooms; WASD/QE pans.");
+        var terrain=page.Section("Terrain / excavation","Mine or carve directly for sparse body chunks; Legacy patch retains the old bounded diagnostic. Right drag orbits; wheel zooms; WASD/QE pans.", "Terrain");
         var cells=page.Number(terrain,"Cells",32,8,64,8,"Density cells per axis.");
         var spacing=page.Number(terrain,"Spacing m",1,.1,4,.1,"Distance between density samples.");
         var loads=page.ButtonRow(terrain);
@@ -101,7 +101,7 @@ public static class WorldGenerationLabRoute
 
     private static void BuildCharacter(CompactLabPage page,WorldLabView preview)
     {
-        var section=page.Section("Character","Spawn on solid terrain. Focus viewport: WASD, Shift run, Space jump, right drag aim, C camera, left click mine. First mining click raycasts and activates an editable region automatically.");
+        var section=page.Section("Character","Spawn on solid terrain. Focus viewport: WASD, Shift run, Space jump, right drag aim, C camera, left click mine. First mining click raycasts and activates an editable region automatically.", "Character");
         var row=page.ButtonRow(section);
         page.Action(row,"Spawn",preview.SpawnCharacter,()=>preview.CanSpawnCharacter&&!preview.HasCharacter,"Find a clear terrain collider and spawn a human-sized capsule.");
         page.Action(row,"Remove",preview.RemoveCharacter,()=>!preview.Busy&&preview.HasCharacter,"Return to the orbit camera.");
@@ -113,7 +113,7 @@ public static class WorldGenerationLabRoute
 
     private static void BuildShip(CompactLabPage page,WorldLabView preview)
     {
-        var section=page.Section("Ship / flight","Deploy beside a grounded character, board within 5 m, launch. In space WASD/QE applies thrust. Select a rocky planet and cruise; land after collider checks. Return to the original planet to recover its edits.");
+        var section=page.Section("Ship / flight","Deploy beside a grounded character, board within 5 m, launch. In space WASD/QE applies thrust. Select a rocky planet and cruise; land after collider checks. Return to the original planet to recover its edits.", "Ship");
         var row=page.ButtonRow(section);
         page.Action(row,"Deploy",preview.SpawnShip,()=>preview.CanSpawnShip,"Create a primitive ship on a clear nearby pad.");
         page.Action(row,"Board",preview.BoardShip,()=>preview.CanBoard,"Board within five metres.");
