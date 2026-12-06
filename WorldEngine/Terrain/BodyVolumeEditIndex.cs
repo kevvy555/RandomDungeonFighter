@@ -9,6 +9,7 @@ namespace WorldEngine.Terrain;
 public sealed class BodyVolumeEditIndex
 {
     private readonly Dictionary<BodyVolumeChunk,Excavation[]> _chunks;
+    private readonly Dictionary<Guid,int> _order=new();
     public string PlanetId {get;}
     public long Revision {get;}
     public int IndexedChunks=>_chunks.Count;
@@ -21,6 +22,7 @@ public sealed class BodyVolumeEditIndex
         foreach(var edit in snapshot.Operations)
         {
             if(edit.Centre.FrameId!=planetId||!ids.Add(edit.Id))throw new ArgumentException("Foreign or duplicate operation.");
+            _order.Add(edit.Id,_order.Count);
             foreach(var key in BodyVolumeChunk.Affected(edit))
             {
                 if(!builders.TryGetValue(key,out var list))builders.Add(key,list=[]);
@@ -31,6 +33,15 @@ public sealed class BodyVolumeEditIndex
     }
     public IEnumerable<BodyVolumeChunk> Keys=>_chunks.Keys;
     public bool Contains(BodyVolumeChunk key)=>_chunks.ContainsKey(key);
+    public IReadOnlyList<Excavation> HaloOperations(BodyVolumeChunk key)
+    {
+        if(key.PlanetId!=PlanetId)throw new ArgumentException("Wrong planetary frame.");
+        var operations=new Dictionary<Guid,Excavation>();
+        for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)
+            if(_chunks.TryGetValue(key.Offset(x,y,z),out var list))
+                foreach(var operation in list)operations.TryAdd(operation.Id,operation);
+        return operations.Values.OrderBy(e=>_order[e.Id]).ToArray();
+    }
     public double Apply(MetricPosition sample,double density)
     {
         if(sample.FrameId!=PlanetId)throw new ArgumentException("Wrong planetary frame.");

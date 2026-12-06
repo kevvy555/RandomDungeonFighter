@@ -113,7 +113,7 @@ public static class NativeHybridSurface
         }
     }
 
-    private static TerrainSurfaceVertex Lerp(TerrainSurfaceVertex a,TerrainSurfaceVertex b,float t)=>new()
+    internal static TerrainSurfaceVertex Lerp(TerrainSurfaceVertex a,TerrainSurfaceVertex b,float t)=>new()
     {
         Position=a.Position.Lerp(b.Position,t),Normal=a.Normal.Lerp(b.Normal,t).Normalized(),
         TextureCoordinate=a.TextureCoordinate.Lerp(b.TextureCoordinate,t),
