@@ -67,6 +67,36 @@ public static class MarchingCubes
         return new(Combine(volumeChunks,edits.Revision),Combine(shellChunks,edits.Revision),promoted,volumeChunks,shellChunks);
     }
 
+    /// <summary>Polygonise one body-fixed chunk using a one-cell halo, in chunk-local
+    /// Cartesian axes. The halo is used only for normal gradients, never extra geometry.</summary>
+    public static DensityMesh BuildBodyChunk(BodyVolumeChunk chunk,BodyVolumeEditIndex edits,
+        Func<WorldEngine.Spatial.MetricPosition,double> baseDensity,CancellationToken token=default)
+    {
+        if(chunk.PlanetId!=edits.PlanetId)throw new ArgumentException("Wrong planetary frame.");
+        var lattice=new BodyChunkLattice();
+        var values=new double[19*19*19];
+        for(int z=0;z<19;z++)for(int y=0;y<19;y++)
+        {
+            token.ThrowIfCancellationRequested();
+            for(int x=0;x<19;x++)
+            {
+                var point=chunk.Sample(x-1,y-1,z-1);
+                var value=edits.Apply(point,baseDensity(point));
+                if(!double.IsFinite(value))throw new InvalidOperationException("Non-finite density.");
+                values[lattice.Index(x,y,z)]=value;
+            }
+        }
+        return BuildPartition(lattice,values,edits.Revision,null,token,(1,1,1,17,17,17));
+    }
+
+    private sealed class BodyChunkLattice : IDensityLattice
+    {
+        public int Cells=>18;
+        public double Spacing=>1;
+        public int Index(int x,int y,int z)=>(z*19+y)*19+x;
+        public Vector3D Position(int x,int y,int z)=>new(x-1,y-1,z-1);
+    }
+
     private static bool IsSingleSurface(DensityGrid grid,double[] values,int x,int z)
     {
         if(values[grid.Index(x,0,z)]>=0||values[grid.Index(x,grid.Cells,z)]<0)return false;
@@ -91,7 +121,7 @@ public static class MarchingCubes
         return new(vertices.ToArray(),normals.ToArray(),indices.ToArray(),revision);
     }
 
-    private static DensityMesh BuildPartition(DensityGrid grid,double[] values,long revision,
+    private static DensityMesh BuildPartition(IDensityLattice grid,double[] values,long revision,
         Func<int,int,bool>? include,CancellationToken cancellation,(int X,int Y,int Z,int EndX,int EndY,int EndZ)? bounds=null)
     {
         var vertices=new List<Vector3D>();
@@ -128,7 +158,7 @@ public static class MarchingCubes
         return new(vertices.ToArray(),normals.ToArray(),indices.ToArray(),revision);
     }
 
-    private static Vector3D Gradient(DensityGrid grid,double[] values,int x,int y,int z)
+    private static Vector3D Gradient(IDensityLattice grid,double[] values,int x,int y,int z)
     {
         int x0=Math.Max(0,x-1),x1=Math.Min(grid.Cells,x+1);
         int y0=Math.Max(0,y-1),y1=Math.Min(grid.Cells,y+1);

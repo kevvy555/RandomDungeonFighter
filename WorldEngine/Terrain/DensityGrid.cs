@@ -4,7 +4,7 @@ using WorldEngine.Spatial;
 namespace WorldEngine.Terrain;
 
 /// <summary>Bounded, regular, metric sample lattice in a local tangent frame. Samples include all boundary planes.</summary>
-public sealed class DensityGrid
+public sealed class DensityGrid : IDensityLattice
 {
     private readonly double[] _base;
     public LocalPlanetFrame Frame { get; }
