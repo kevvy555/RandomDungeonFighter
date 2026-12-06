@@ -20,7 +20,7 @@ public sealed record LabSurfaceChunk(SurfaceChunkData Data,CubeSphereSurfaceAddr
 public sealed record LabSurfaceBuild(CubeSphereSurfaceAddress Anchor,IReadOnlyList<LabSurfaceChunk> Chunks,double Milliseconds,
     int Resolution,bool Decorations,int WindowRadius,int ReusedChunks,LabSurfaceDiagnostics Diagnostics);
 public sealed record LabVolumeBuild(DensityGrid Grid,HybridDensityPatch Patch,double Milliseconds,string Geology,
-    NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes,ExcavationExtent Extent,int MeshHits=0,int MeshMisses=0,long MeshCacheBytes=0);
+    NativeHybridBuild? Native,string? SeamFailure,int ResidentTiles,long TileBytes,ExcavationExtent Extent,int MeshHits=0,int MeshMisses=0,long MeshCacheBytes=0,IReadOnlyList<Guid>? LocalEditIds=null);
 
 /// <summary>CPU-only jobs, with the source sampler used serially within each job.</summary>
 public static class WorldLabBuilds
@@ -98,6 +98,6 @@ public static class WorldLabBuilds
             catch(InvalidOperationException error) { seamFailure=error.Message; }
         }
         return new(grid,patch,watch.Elapsed.TotalMilliseconds,geology,native,seamFailure,
-            session.DensityTiles.Count,session.DensityTiles.Bytes,region,session.MeshTiles.Hits,session.MeshTiles.Misses,session.MeshTiles.Bytes);
+            session.DensityTiles.Count,session.DensityTiles.Bytes,region,session.MeshTiles.Hits,session.MeshTiles.Misses,session.MeshTiles.Bytes,edits.Operations.Select(e=>e.Id).ToArray());
     }
 }

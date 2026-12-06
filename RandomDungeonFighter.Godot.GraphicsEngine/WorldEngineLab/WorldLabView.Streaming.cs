@@ -57,7 +57,15 @@ public partial class WorldLabView
     private bool CanStepSurface(Vector3 proposed)
     {
         if(!_streamEnabled||_mode!="Surface"||!_surfaceStream.Active)return true;
-        bool ready=_surfaceStream.Ready(ActorFrame().ToWorld(Physical(proposed)));
+        var world=ActorFrame().ToWorld(Physical(proposed));
+        var address=PlanetCoordinates.ToSurface(world,_session!.World.Planet.RadiusMeters);
+        var saved=_session.Ledger.NearestEditedSite(ActivePlanetId,address);
+        if(saved is not null&&_session.Ledger.DistanceToSite(ActivePlanetId,address,saved)<CompatibilitySiteSeparation/2)
+        {
+            _streamWarning="Saved excavation ahead; select its site in the lab until sparse seams are integrated.";
+            return false;
+        }
+        bool ready=_surfaceStream.Ready(world);
         if(!ready)_streamWarning="Waiting for terrain ahead; movement constrained.";
         else if(_streamWarning.StartsWith("Waiting"))_streamWarning="";
         return ready;

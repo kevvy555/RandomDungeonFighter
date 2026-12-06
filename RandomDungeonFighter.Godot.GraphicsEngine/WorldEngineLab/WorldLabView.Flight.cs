@@ -75,7 +75,7 @@ public partial class WorldLabView
     private void RememberPlanetSite()
     {
         if(_session is null)return;
-        _session.Ledger.Remember(ActivePlanetId,new(_anchor,_volumeCells,_spacing,_extent));
+        _session.Ledger.Remember(ActivePlanetId,new(_anchor,_volumeCells,_spacing,_extent,_volume?.LocalEditIds));
     }
 
     private bool ShipBlocksEdit(WorldEngine.Terrain.Excavation edit)
@@ -186,10 +186,9 @@ public partial class WorldLabView
         {
             var surface=WorldLabBuilds.Surface(next,anchor,resolution,decorations,token,radius,progress:_progress);
             LabVolumeBuild? volume=null;
-            if(next.Edits.Count>0)
+            if(site?.HasEdits==true)
             {
-                if(site is null)throw new InvalidOperationException("Retained edits lack their original site.");
-                volume=WorldLabBuilds.Volume(next,surface.Anchor,site.Cells,site.Spacing,null,next.Edits.Snapshot(),
+                volume=WorldLabBuilds.Volume(next,surface.Anchor,site.Cells,site.Spacing,null,site.Select(next.Edits.Snapshot()),
                     token,surface,_progress,site.Extent);
                 if(volume.Native is null)throw new InvalidOperationException("Cannot restore native excavation: "+volume.SeamFailure);
             }

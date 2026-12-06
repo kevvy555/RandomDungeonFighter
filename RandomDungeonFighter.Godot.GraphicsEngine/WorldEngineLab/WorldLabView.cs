@@ -19,8 +19,8 @@ public partial class WorldLabView : SubViewportContainer
     public LabProgressSnapshot LoadingProgress=>_progress.Current;
     public bool CanEdit=>!Busy&&!FlightActive&&CurrentVolume&&_mode=="Excavation";
     public bool CanLoadPatch=>!Busy&&!FlightActive&&_surface is not null;
-    public bool CanLoadSurface=>!Busy&&_session is not null&&_session.Edits.Count==0&&!HasCharacter&&!HasShip;
-    public bool CanTravelBenchmark=>CanLoadSurface&&_mode=="Surface";
+    public bool CanLoadSurface=>!Busy&&_session is not null&&!HasCharacter&&!HasShip;
+    public bool CanTravelBenchmark=>CanLoadSurface&&_session!.Edits.Count==0&&_mode=="Surface";
     public bool CanBenchmark=>!Busy&&!HasCharacter&&!HasShip&&(_mode=="Surface"&&CanLoadSurface||CanEdit);
     public bool CanExportBenchmark=>!Busy&&_lastBenchmark is not null;
     private SubViewport _viewport=null!;
@@ -136,23 +136,34 @@ public partial class WorldLabView : SubViewportContainer
     {
         if(Busy||_session is null||HasShip)return;
         if(HasCharacter&&_actorRebase is null){Publish("Remove character before selecting another surface site.");return;}
-        if(_session.Edits.Count>0)
-        {
-            Publish("An edited patch is active. Resume excavation or reset edits before changing surface location.");
-            return;
-        }
         _surfaceResolution=Math.Clamp(resolution,8,64);_decorations=decorations;
         if(windowRadius is int radius)_windowRadius=Math.Clamp(radius,1,3);
         var session=_session;
         var previous=_benchmarkRemaining>0&&!_benchmarkTravel?null:_surface;
-        Start("Sampling surface chunks...",token=>new(session,
-            WorldLabBuilds.Surface(session,address,_surfaceResolution,_decorations,token,_windowRadius,previous,_progress),null));
+        var nearest=session.Ledger.NearestEditedSite(ActivePlanetId,address);
+        LabPlanetSite? restore=null;
+        if(nearest is not null)
+        {
+            var distance=session.Ledger.DistanceToSite(ActivePlanetId,address,nearest);
+            if(distance<Math.Max(128,nearest.Extent?.Size??0)){restore=nearest;address=nearest.Anchor;}
+            else if(distance<CompatibilitySiteSeparation)
+            {Publish("Select the saved excavation site or a distant new location; simultaneous nearby sites require the sparse seam implementation.");return;}
+        }
+        var requested=address;var site=restore;var snapshot=session.Edits.Snapshot();
+        var subdivisions=_surfaceResolution;var decorate=_decorations;var radiusChunks=_windowRadius;
+        Start("Sampling surface chunks...",token=>
+        {
+            var surface=WorldLabBuilds.Surface(session,requested,subdivisions,decorate,token,radiusChunks,previous,_progress);
+            var volume=site is null?null:WorldLabBuilds.Volume(session,surface.Anchor,site.Cells,site.Spacing,
+                null,site.Select(snapshot),token,surface,_progress,site.Extent);
+            return new(session,surface,volume,ExpectedRevision:snapshot.Revision);
+        });
     }
 
     public void Excavation(int cells,double spacing)
     {
         if(!CanLoadPatch||_session is null||_surface is null)return;
-        if(_session.Edits.Count>0&&(cells!=_volumeCells||Math.Abs(spacing-_spacing)>1e-9))
+        if((_volume?.LocalEditIds?.Count??0)>0&&(cells!=_volumeCells||Math.Abs(spacing-_spacing)>1e-9))
         {
             Publish("Reset edits before changing the active patch resolution or extent.");return;
         }
@@ -261,7 +272,7 @@ public partial class WorldLabView : SubViewportContainer
         if(Busy||_session is null||HasCharacter||HasShip)return;
         if(_mode=="Excavation")
             RebuildVolume(new TerrainEditSnapshot(checked(_session.Edits.Revision+1),Array.Empty<Excavation>()));
-        else { _session.Edits.Reset();_volume=null;_extent=null;Publish("Terrain edits reset."); }
+        else { _session.Edits.Reset();_session.Ledger.ForgetEditedSites(ActivePlanetId);_volume=null;_extent=null;Publish("Terrain edits reset."); }
     }
 
     public void PlanetGlobe()
@@ -382,7 +393,7 @@ public partial class WorldLabView : SubViewportContainer
             if(edits.Any(ShipBlocksEdit))throw new InvalidOperationException("Edit overlaps the landed ship pad.");
             var candidate=_session!.Edits.Propose(edits);
             var frame=_volume?.Grid.Frame??ActorFrame();
-            (_extent??ExcavationExtent.Initial(_volumeCells,_spacing)).Include(frame,candidate.Operations);
+            (_extent??ExcavationExtent.Initial(_volumeCells,_spacing)).Include(frame,LocalSnapshot(candidate).Operations);
             RebuildVolume(candidate);
         }
         catch(ArgumentException error){Publish("Edit rejected: "+error.Message);}
@@ -394,7 +405,7 @@ public partial class WorldLabView : SubViewportContainer
         ClearProbe();
         var session=_session!;
         var expected=session.Edits.Revision;
-        var snapshot=candidate??session.Edits.Snapshot();
+        var snapshot=LocalSnapshot(candidate??session.Edits.Snapshot());
         var grid=_volume?.Grid;var surface=_surface;var region=_extent;
         Start("Building editable terrain chunks...",token=>new(session,null,
             WorldLabBuilds.Volume(session,_anchor,_volumeCells,_spacing,grid,snapshot,token,surface,_progress,region),
@@ -462,6 +473,10 @@ public partial class WorldLabView : SubViewportContainer
             Replace(WorldLabGlobe.Upload(globe));UpdateCamera();
             Publish($"Planet overview | {globe.Resolution} samples per face axis | {globe.Milliseconds:F1} ms CPU | Left click a location to load terrain.");
         }
+        if(result.Surface is not null&&result.Volume is not null)
+        {
+            ApplyRestoredSite(result);return;
+        }
         if(result.Surface is { } surface)
         {
             _pendingSession=result.Session;
@@ -483,6 +498,7 @@ public partial class WorldLabView : SubViewportContainer
             var next=BuildVolumeDisplay(volume);
             Replace(next,result.Candidate is { } candidate ? () => _session.Edits.Publish(candidate,result.ExpectedRevision) : null);
             _extent=volume.Extent;_volume=volume;_mode="Excavation";
+            if(_session.Edits.Count==0)_session.Ledger.ForgetEditedSites(ActivePlanetId);
             RememberPlanetSite();MarkJourney("Excavation revision published");_focus=Vector3.Zero;
             if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
             UpdateCamera();
@@ -514,7 +530,7 @@ public partial class WorldLabView : SubViewportContainer
             _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
             _surface=surface;_anchor=surface.Anchor;_volume=null;_extent=null;_mode="Surface";_focus=Vector3.Zero;
             _distance=_pendingDistance;
-            AdoptSurfaceStream();
+            AdoptSurfaceStream();RememberPlanetSite();
             RestoreRebasedCamera();
             RestoreCharacterFrame();UpdateCamera();MarkJourney("Surface published");
             var stats=surface.Diagnostics;
