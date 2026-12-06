@@ -47,8 +47,13 @@ public partial class WorldLabView
         var colour=SpaceColour.Lerp(ToColour(planet.Sky.HorizonColor),weight);
         _labEnvironment.BackgroundColor=colour;
         _farPlanet??=CreateFarPlanet();
-        _farPlanet.Visible=true;
-        _farPlanet.Tick(session,observer,axes,_camera.Position,delta,!Busy);
+        // The camera-relative globe is a distant visual proxy, not local
+        // terrain. Do not draw it through an excavation or below ground.
+        bool localView=!FlightActive||_localFlightView;
+        bool underground=localView&&_character is not null&&_sparseVolume is not null&&
+            _session.Density.BaseDensity(ActorFrame().ToWorld(Physical(_camera.Position)))<-.25;
+        _farPlanet.Visible=!underground;
+        if(!underground)_farPlanet.Tick(session,observer,axes,_camera.Position,delta,!Busy,localView);
         _fogElapsed+=delta;
         if(_fogElapsed>=.5)
         {
