@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
 public partial class WorldLabView : SubViewportContainer
 {
-    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false);
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false,CubeSphereSurfaceAddress? FlightSite=null);
     private readonly CancellationTokenSource _lifetime=new();
     private CancellationTokenSource? _jobCancellation;
     private readonly LabLoadProgress _progress=new();
@@ -93,6 +93,7 @@ public partial class WorldLabView : SubViewportContainer
     }
     public event Action<string>? StatusChanged;
     public bool Busy=>_job is not null||_pendingSurfaceChunks is not null||_landingUploadPending;
+    public bool ModalLoading=>Busy&&!_flightPrefetch&&!_landingUploadPending;
     public bool HasWorld=>_session is not null;
     public string WorldSummary => _session is null ? "No world generated." :
         $"{_session.World.Universe.Name} | {_session.World.HomeGalaxy.Name} | {_session.World.HomeSystem.Name}\n"+
@@ -380,8 +381,8 @@ public partial class WorldLabView : SubViewportContainer
             if(edits.Any(ActorBlocksAddition))throw new InvalidOperationException("Added material overlaps character.");
             if(edits.Any(ShipBlocksEdit))throw new InvalidOperationException("Edit overlaps the landed ship pad.");
             var candidate=_session!.Edits.Propose(edits);
-            var grid=_volume!.Grid;
-            (_extent??ExcavationExtent.Initial(_volumeCells,_spacing)).Include(grid.Frame,candidate.Operations);
+            var frame=_volume?.Grid.Frame??ActorFrame();
+            (_extent??ExcavationExtent.Initial(_volumeCells,_spacing)).Include(frame,candidate.Operations);
             RebuildVolume(candidate);
         }
         catch(ArgumentException error){Publish("Edit rejected: "+error.Message);}
@@ -433,8 +434,8 @@ public partial class WorldLabView : SubViewportContainer
             var cancelled=_jobCancellation?.IsCancellationRequested==true;
             _jobCancellation?.Dispose();_jobCancellation=null;
             try { var result=completed.GetAwaiter().GetResult();if(cancelled)throw new OperationCanceledException();Apply(result); }
-            catch(OperationCanceledException) { _actorRebase=null;_benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
-            catch(Exception error) { _actorRebase=null;_benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
+            catch(OperationCanceledException) { CancelFlightPreparation();_actorRebase=null;_benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
+            catch(Exception error) { CancelFlightPreparation();_actorRebase=null;_benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
         if(_landingUploadPending) AdvanceLandingUpload();
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
@@ -450,7 +451,7 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Apply(JobResult result)
     {
-        if(result.FlightPreparation){BeginPreparedCruise(result);return;}
+        if(result.FlightPreparation){AcceptFlightPreparation(result);return;}
         // Keep the existing session and its display paired until a new surface upload succeeds.
         if(!ReferenceEquals(_session,result.Session)&&result.Surface is null)
             throw new InvalidOperationException("Unexpected session replacement.");

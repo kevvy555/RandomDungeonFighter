@@ -77,6 +77,13 @@ public sealed class LabFlight
         StartLeg(_frames.Convert(new(approach,default),_systemId,Epoch+duration),duration,LabFlightPhase.Cruise);
     }
 
+    public void HoldApproach(double dt)
+    {
+        Require(LabFlightPhase.Approach);CheckDelta(dt);
+        // A guided station-keeping hold in the rotating destination frame.
+        Epoch+=dt;
+    }
+
     public void BeginDescent(MetricPosition landed,double duration)
     {
         Require(LabFlightPhase.Approach);

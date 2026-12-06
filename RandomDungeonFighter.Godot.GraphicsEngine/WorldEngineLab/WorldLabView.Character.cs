@@ -115,11 +115,22 @@ public partial class WorldLabView
     private void ExecuteMining()
     {
         _pendingMine=false;if(Busy||_character is null)return;
-        if(!CanEdit){if(_mode=="Surface")Excavation(_volumeCells,_spacing);else Publish("Load a density patch before mining.");return;}
+        if(!CanEdit&&_mode!="Surface"){Publish("Mining requires a resident terrain collider.");return;}
         var eye=_character.Position+Vector3.Up*.65f;
         var hit=_scene.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye,eye+Aim*6,1));
         if(hit.Count==0){Publish("No terrain within mining reach.");return;}
-        Edit(EditKind.Remove,BrushKind.Sphere,Physical(hit["position"].AsVector3()+Aim*(float)(_mineRadius*.25)),_mineRadius);
+        var point=hit["position"].AsVector3();
+        var frame=ActorFrame();
+        var centre=frame.ToWorld(Physical(point+Aim*(float)(_mineRadius*.25)));
+        var edit=new Excavation(Guid.NewGuid(),EditKind.Remove,BrushKind.Sphere,centre,new(_mineRadius,_mineRadius,_mineRadius));
+        if(_mode=="Surface"&&_surfaceStream.Active)
+        {
+            // Anchor the temporary compatibility patch at the actual hit, not the
+            // distant diagnostic origin. Rebase preserves actor/camera/ship poses.
+            var address=PlanetCoordinates.ToSurface(frame.ToWorld(Physical(point)),_session!.World.Planet.RadiusMeters);
+            RebaseStream(address);
+        }
+        ProposeEdits([edit]);
     }
     private bool ActorBlocksAddition(Excavation edit)=>_character is not null&&edit.Kind==EditKind.Add&&
         edit.Distance(ActorFrame().ToWorld(Physical(_character.Position)))<LabCharacter.Height/2+.1;

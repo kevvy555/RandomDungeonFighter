@@ -49,6 +49,12 @@ public static class WorldGenerationLabRoute
         page.Toggle(toggles,"Water",true,"Show or hide water meshes.",preview.ShowWater);
         page.Toggle(toggles,"Wireframe",false,"Switch viewport between normal graphics and wireframe.",preview.SetWireframe);
         page.Toggle(graphics,"Height shell",false,"Highlight the height-representable volume collar.",preview.HighlightHybrid);
+        var streaming=page.ButtonRow(graphics);
+        page.Toggle(streaming,"Stream",true,"Incremental surface streaming and origin rebase.",preview.SetStreaming);
+        var predict=page.Number(graphics,"Predict s",6,0,30,1,"Velocity look-ahead in seconds.");predict.ValueChanged+=preview.SetPredictionSeconds;
+        var budgets=page.ButtonRow(graphics);
+        var workers=page.Number(budgets,"Workers",2,1,4,1,"Maximum surface workers including retiring tasks.",false);workers.ValueChanged+=preview.SetStreamWorkers;
+        var attaches=page.Number(budgets,"Attach",1,1,3,1,"Maximum mesh attaches per frame.",false);attaches.ValueChanged+=preview.SetStreamAttaches;
         page.Action(world,"Load surface",()=>preview.Surface(new((CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),
             (int)resolution.Value,true,(int)window.Value),()=>preview.CanLoadSurface,"Load selected surface; requires a world and no conflicting active edits.");
         BuildTerrain(page,preview);
@@ -93,7 +99,7 @@ public static class WorldGenerationLabRoute
 
     private static void BuildCharacter(CompactLabPage page,WorldLabView preview)
     {
-        var section=page.Section("Character","Spawn on solid terrain. Focus viewport: WASD, Shift run, Space jump, right drag aim, C camera, left click mine. First click on ordinary surface loads an editable patch; click again to mine.");
+        var section=page.Section("Character","Spawn on solid terrain. Focus viewport: WASD, Shift run, Space jump, right drag aim, C camera, left click mine. First mining click raycasts and activates an editable region automatically.");
         var row=page.ButtonRow(section);
         page.Action(row,"Spawn",preview.SpawnCharacter,()=>preview.CanSpawnCharacter&&!preview.HasCharacter,"Find a clear terrain collider and spawn a human-sized capsule.");
         page.Action(row,"Remove",preview.RemoveCharacter,()=>!preview.Busy&&preview.HasCharacter,"Return to the orbit camera.");
@@ -133,12 +139,12 @@ public static class WorldGenerationLabRoute
     private static void Refresh(CompactLabPage page,WorldLabView preview)
     {
         var progress=preview.LoadingProgress;
-        page.UpdateLoading(preview.Busy,progress.Stage,progress.Completed,progress.Total,preview.CancelLoading);
+        page.UpdateLoading(preview.ModalLoading,progress.Stage,progress.Completed,progress.Total,preview.CancelLoading);
         page.SetDiagnostic("Performance",$"FPS {Engine.GetFramesPerSecond():F0}\nFrame interval {page.FrameMilliseconds:F2} ms\nGPU time N/A");
         page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nProcess {preview.ProcessWorkingSetBytes/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing textures {preview.MissingTextures}");
         page.SetDiagnostic("World",preview.WorldSummary);
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
-        page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics);
+        page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics+"\n"+preview.StreamingDiagnostics);
         page.SetDiagnostic("Volume",preview.VolumeDiagnostics);
         page.SetDiagnostic("Physics",preview.PhysicsDiagnostics+"\n"+preview.CharacterDiagnostics+"\n"+preview.FlightDiagnostics);
         page.SetDiagnostic("Status",preview.ViewMode+"\n"+preview.StatusText);

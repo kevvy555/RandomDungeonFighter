@@ -35,10 +35,10 @@ public partial class WorldLabView
         var frame=ActorFrame();var local=_character?.Position??_focus;
         var position=frame.ToWorld(Physical(local));
         var velocity=frame.East*_streamIntent.X+frame.Up*_streamIntent.Y+frame.North*_streamIntent.Z;
+        bool changed=false;
         try
         {
-            if(_wireframe)_terrainWireframe.Clear();
-            bool changed=_surfaceStream.Tick(position,velocity,_windowRadius,_predictionSeconds,_streamWorkers,_streamAttaches,_showWater,
+            changed=_surfaceStream.Tick(position,velocity,_windowRadius,_predictionSeconds,_streamWorkers,_streamAttaches,_showWater,
                 (key,error)=>{_streamWarning="Chunk "+key+" failed: "+error.Message;GD.PushWarning(_streamWarning);});
             if(changed)
             {
@@ -51,7 +51,7 @@ public partial class WorldLabView
                 RebaseStream(address with {ElevationMeters=_anchor.ElevationMeters});
             }
         }
-        finally{if(_wireframe)_terrainWireframe.Apply(_display,true);}
+        finally{if(_wireframe&&changed)_terrainWireframe.Apply(_display,true);}
     }
 
     private bool CanStepSurface(Vector3 proposed)
