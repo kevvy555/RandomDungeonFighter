@@ -85,7 +85,9 @@ public static class WorldLabMesh
         return root;
     }
 
-    public static IEnumerable<Node3D> SparseParts(BodyVolumeSceneBuild build,string planetId,double radius,WorldLabMaterials materials,bool showWater)
+    public static string SparseVolumeName(BodyVolumeChunk key)=>$"Volume_{key.X}_{key.Y}_{key.Z}";
+
+    public static IEnumerable<Node3D> SparseParts(BodyVolumeSceneBuild build,string planetId,double radius,WorldLabMaterials materials,bool showWater,Func<string,bool>? include=null)
     {
         var frame=new LocalPlanetFrame(planetId,radius,build.Surface.Anchor);
         var tangent=SurfaceTangentFrame.Create(build.Surface.Anchor,radius);
@@ -95,7 +97,9 @@ public static class WorldLabMesh
         var sourceVertices=build.Join.Outside.SelectMany(g=>g.Vertices).ToArray();
         foreach(var pair in build.Chunks)
         {
-            var key=pair.Key;var node=new Node3D();
+            var key=pair.Key;var name=SparseVolumeName(key);
+            if(include is not null&&!include(name))continue;
+            var node=new Node3D {Name=name};
             Vector3 Axis(Vector3D axis)=>new((float)Vector3D.Dot(axis,frame.East),(float)Vector3D.Dot(axis,frame.Up),(float)Vector3D.Dot(axis,frame.North));
             node.Transform=new(new Basis(Axis(new(1,0,0)),Axis(new(0,1,0)),Axis(new(0,0,1))),Render(frame.ToLocal(key.Origin)));
             if(sourceVertices.Length==0)
@@ -105,7 +109,7 @@ public static class WorldLabMesh
             }
             else
             {
-                var template=sourceVertices.OrderBy(v=>v.Position.DistanceSquaredTo(node.Position)).First();
+                var template=sourceVertices.MinBy(v=>v.Position.DistanceSquaredTo(node.Position));
                 node.AddChild(SparseTerrainMesh(pair.Value,node.Transform,template,materials.Surface));
                 foreach(var seam in build.Join.Seams[key])node.AddChild(SparseTerrainMesh(seam,node.Transform,template,materials.Surface));
             }
@@ -113,7 +117,9 @@ public static class WorldLabMesh
         }
         for(int i=0;i<build.Surface.Chunks.Count;i++)
         {
-            var root=new Node3D();
+            var name=$"Surface_{i}";
+            if(include is not null&&!include(name))continue;
+            var root=new Node3D {Name=name};
             var chunk=build.Surface.Chunks[i];var geometry=build.Join.Outside[i];
             if(geometry.Indices.Length>0)
             {
