@@ -159,6 +159,10 @@ public partial class WorldLabView
         float speed=Input.IsPhysicalKeyPressed(Key.Shift)?6:3.5f;
         _streamIntent=move*speed;
         if(!CanStepSurface(_character.Position+_streamIntent*delta))move=Vector3.Zero;
+        if(_sparseVolume is not null&&!CanStepSparse(_character.Position+_character.Velocity*delta))
+        {
+            _character.Velocity=Vector3.Zero;UpdateActorCamera();return;
+        }
         _character.Step(move,speed,_pendingJump,WorldLabMesh.Render(local),delta);
         _pendingJump=false;
         if(_sparseVolume is null&&_character.Position.Y<-500){RemoveCharacter();Publish("Character left resident terrain; respawn at surface.");return;}

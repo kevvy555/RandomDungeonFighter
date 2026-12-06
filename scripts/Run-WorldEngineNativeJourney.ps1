@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$GodotExecutable,
     [string]$EvidenceDirectory = (Join-Path (Get-Location) "world-lab-evidence"),
-    [switch]$Headless
+    [switch]$Headless,
+    [switch]$Cut3
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -13,6 +14,7 @@ if (Test-Path $resultPath) { Remove-Item -LiteralPath $resultPath }
 $argsList = @("--path", $project)
 if ($Headless) { $argsList += "--headless" }
 $argsList += "res://WorldLabNativeScenario.tscn"
+if ($Cut3) { $argsList += @("--", "--cut3") }
 # Deliberately no restore, build or managed test command here.
 & $GodotExecutable @argsList
 if ($LASTEXITCODE -ne 0) { throw "Native journey failed (exit $LASTEXITCODE). See evidence and Godot output." }

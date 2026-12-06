@@ -1,6 +1,8 @@
 using Godot;
 using System.Diagnostics;
 using System.Text.Json;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using WorldEngine.Terrain;
 using RandomDungeonFighter.Godot.Game.Application;
 using RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 using RandomDungeonFighter.Godot.UI.WorldEngineLab;
@@ -14,6 +16,7 @@ public partial class WorldLabNativeScenario : Node
     private WorldLabView _lab=null!;
     private CompactLabPage _page=null!;
     private string _output="";
+    private bool _cut3,_monitorFlight;
     private readonly List<string> _checkpoints=[];
     public override async void _Ready()
     {
@@ -26,6 +29,7 @@ public partial class WorldLabNativeScenario : Node
             _page=(CompactLabPage)WorldGenerationLabRoute.Create(()=>GetTree().Quit(2));
             AddChild(_page);_lab=Find<WorldLabView>(_page);
             _lab.StartJourneyCapture();
+            _cut3=OS.GetCmdlineUserArgs().Contains("--cut3");
             await RunJourney();
             Finish(true,null);
         }
@@ -43,7 +47,7 @@ public partial class WorldLabNativeScenario : Node
         var a=_lab.ActivePlanetId;
         var b=_lab.FlightDestinations.FirstOrDefault(p=>p.Id!=a&&p.Name.Contains("Barren",StringComparison.OrdinalIgnoreCase));
         if(string.IsNullOrWhiteSpace(b.Id))b=_lab.FlightDestinations.First(p=>p.Id!=a);
-        await CarveAndWalk("planet-a");
+        if(_cut3)await SparseCarveAndWalk();else await CarveAndWalk("planet-a");
         var ids=_lab.ActiveEditIds.ToArray();var revision=_lab.ActiveEditRevision;
         Check(ids.Length>0,"A edits committed");
         await MoveTo(new(0,18),"leave cave A");
@@ -52,10 +56,11 @@ public partial class WorldLabNativeScenario : Node
         Check(_lab.ActivePlanetId==b.Id,"arrived B");
         Check(_lab.ActiveEditIds.Count==0,"B isolated edits");
         _lab.DisembarkShip();await Until(()=>_lab.HasCharacter&&_lab.CharacterGrounded,"exit B");
-        _lab.Excavation(32,1);await Until(()=>_lab.CanEdit&&_lab.NativeTerrainJoined,"B volume");
+        if(!_cut3){_lab.Excavation(32,1);await Until(()=>_lab.CanEdit&&_lab.NativeTerrainJoined,"B volume");}
         _lab.TestDungeon();await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>0,"B excavation");
         var bIds=_lab.ActiveEditIds.ToArray();
         Check(!ids.Intersect(bIds).Any(),"A/B independent operations");
+        if(_cut3)Check(_lab.SparseActive&&_lab.SparseResidentChunks<=256,"B sparse residency budget");
         Capture("planet-b");
         await MoveToShip();
         await BoardAndFly(a);
@@ -67,6 +72,36 @@ public partial class WorldLabNativeScenario : Node
         await MoveTo(new(0,-12),"return cave traversal");
         Check(_lab.CharacterPosition is {Y:<-2},"returned cave remains physically traversable");
         Capture("returned-a");
+    }
+
+    private async Task SparseCarveAndWalk()
+    {
+        _lab.SpawnCharacterNear(new(0,18));await Until(()=>_lab.HasCharacter&&_lab.CharacterGrounded,"spawn on unedited terrain");
+        var p=_lab.CharacterPosition!.Value;var revision=_lab.ActiveEditRevision;
+        _lab.AimCharacterAt(p+new Vector3(0,-1,-2));_lab.SetMiningRadius(1);_lab.MineAhead();
+        await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>revision&&_lab.SparseActive,"first click publishes sparse edit");
+        _lab.TestDungeon();await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>revision+1,"sparse cave");
+        await MoveTo(new(0,-12),"walk sparse cave");
+        Check(_lab.CharacterPosition is {Y:<-2},"sparse collider supports underground actor");
+        // Extend from the actual chamber with overlapping brushes and walk through.
+        // No legacy patch and no fixed extent expansion. The test fails rather than
+        // reporting success when any native seam/collision or residency request fails.
+        var start=_lab.CharacterPosition!.Value;
+        _lab.SetMiningRadius(3);
+        for(int i=1;i<=45;i++)
+        {
+            await Until(()=>!_lab.Busy,"resident neighbourhood ready");
+            var next=start+new Vector3(0,0,-3*i);
+            revision=_lab.ActiveEditRevision;
+            _lab.Edit(EditKind.Remove,BrushKind.Sphere,new Vector3D(next.X,next.Y+1,next.Z),3);
+            await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>revision,"extend tunnel "+i);
+            await MoveTo(new(next.X,next.Z),"traverse tunnel "+i);
+            Check(_lab.SparseResidentChunks<=256,"resident budget "+i);
+        }
+        Check((_lab.CharacterPosition!.Value-start).Length()>128,"travel beyond old patch limit");
+        await MoveTo(new(start.X,start.Z),"return through sparse tunnel");
+        await MoveTo(new(0,18),"leave sparse cave");
+        Capture("sparse-a");
     }
 
     private async Task CarveAndWalk(string label)
@@ -91,13 +126,14 @@ public partial class WorldLabNativeScenario : Node
     private async Task BoardAndFly(string destination)
     {
         _lab.BoardShip();await Until(()=>_lab.CanLaunch,"board");
-        var epoch=_lab.FlightEpoch;_lab.LaunchShip();await Until(()=>_lab.CanCruise,"atmosphere to system");
+        var epoch=_lab.FlightEpoch;_monitorFlight=_cut3;_lab.LaunchShip();await Until(()=>_lab.CanCruise,"atmosphere to system");
         Check(_lab.FlightEpoch>epoch,"ascent advances simulation");
         _lab.TravelTo(destination);
         await Until(()=>_lab.FlightPhase=="Cruise","cruise started");
         await Until(()=>_lab.FlightPhase=="Approach"||_lab.FlightPhase=="Descent","destination approach");
         await Until(()=>_lab.CanDisembark&&_lab.ActivePlanetId==destination,"landed destination");
         Check(_lab.FlightEpoch>epoch,"cruise and landing advance simulation");
+        _monitorFlight=false;
     }
     private async Task MoveToShip()
     {
@@ -116,6 +152,7 @@ public partial class WorldLabNativeScenario : Node
         var clock=Stopwatch.StartNew();var limit=timeout??TimeSpan.FromMinutes(15);
         while(!predicate())
         {
+            if(_monitorFlight&&(_page.LoadingVisible||_lab.ModalLoading))throw new InvalidOperationException("Modal loading during flight: "+label);
             if(_lab.StatusText.StartsWith("Lab error:",StringComparison.Ordinal))
                 throw new InvalidOperationException(label+": "+_lab.StatusText);
             if(clock.Elapsed>limit)throw new TimeoutException(label+": "+_lab.StatusText+" | "+_lab.FlightDiagnostics);

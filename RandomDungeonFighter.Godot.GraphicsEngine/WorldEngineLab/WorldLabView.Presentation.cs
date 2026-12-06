@@ -41,6 +41,7 @@ public partial class WorldLabView
         }
         var planet=session.World.Planet;
         var altitude=observer.Length()-planet.RadiusMeters;
+        if(ReferenceEquals(session,_session)&&_surface is not null)altitude-=_anchor.ElevationMeters;
         var density=planet.AtmosphereType==MineIT.WorldGeneration.Planet.Types.AtmosphereType.None?0:planet.ArchetypeAttributes.Atmosphere.AtmosphericDensity;
         var weight=(float)AtmospherePresentation.SkyWeight(altitude,planet.RadiusMeters,density);
         var colour=SpaceColour.Lerp(ToColour(planet.Sky.HorizonColor),weight);

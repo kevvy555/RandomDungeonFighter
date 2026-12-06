@@ -184,13 +184,14 @@ public partial class WorldLabView
     private void QueueDestinationTerrain(WorldLaboratorySession next,MineIT.WorldGeneration.Coordinates.CubeSphere.CubeSphereSurfaceAddress anchor)
     {
         var site=next.Ledger.Site(next.World.Planet.PlanetId);
+        var sparseRadius=_sparseRadius;var sparseBudget=_sparseBudget;
         var resolution=_surfaceResolution;var decorations=_decorations;var radius=_windowRadius;
         Start("Streaming destination terrain...",token=>
         {
             var surface=WorldLabBuilds.Surface(next,anchor,resolution,decorations,token,radius,progress:_progress);
             LabVolumeBuild? volume=null;
             var sparse=next.Ledger.UsesSparse(next.World.Planet.PlanetId)?BodyVolumeSceneBuilder.Build(next,surface,
-                PlanetCoordinates.FromSurface(next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,surface.Anchor),next.Edits.Snapshot(),_sparseRadius,_sparseBudget,token,_progress):null;
+                PlanetCoordinates.FromSurface(next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,surface.Anchor),next.Edits.Snapshot(),sparseRadius,sparseBudget,token,_progress):null;
             if(sparse is null&&site?.HasEdits==true)
             {
                 volume=WorldLabBuilds.Volume(next,surface.Anchor,site.Cells,site.Spacing,null,site.Select(next.Edits.Snapshot()),
