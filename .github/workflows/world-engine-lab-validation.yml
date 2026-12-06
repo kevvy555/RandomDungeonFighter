@@ -1,7 +1,6 @@
 name: WorldEngine laboratory validation
 on:
-  push:
-    branches: [feature/procedural-volumetric-world]
+  # Cut 2: user explicitly requested no automatic compilation/test execution.
   workflow_dispatch:
 permissions:
   contents: read

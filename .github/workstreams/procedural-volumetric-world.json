@@ -3,7 +3,7 @@
   "branch": "feature/procedural-volumetric-world",
   "base": "Development",
   "baselineSha": "c659d7fe849fd45eddf5125839a936dcc4330d6d",
-  "status": "cut1-bounded-lab-implementation-pending-local-validation",
+  "status": "cut2-implementation-in-progress",
   "stories": [
     {
       "id": "W01",
@@ -153,7 +153,7 @@
   "approvedDecisions": "D01-D33 (conditional approvals and deferrals recorded in parent)",
   "proposedDecisions": "D34-D40",
   "implementationStarted": true,
-  "validationExecuted": false,
+  "validationExecuted": true,
   "mineITChanges": false,
   "sourceDistributionApproved": true,
   "mineITSourceSha": "698b09264a7eb4c35a7d53a091bbbb48756cd97d",
@@ -215,5 +215,74 @@
     "W31",
     "W35"
   ],
-  "cut1ScopeNote": "List refers to bounded laboratory portions only; full issue acceptance remains open."
+  "cut1ScopeNote": "List refers to bounded laboratory portions only; full issue acceptance remains open.",
+  "cut1Validation": {
+    "sha": "b98d99be39d054591fdc1dc4f949a1f9aa9c7a35",
+    "run": 47602590264,
+    "domainPassed": 21,
+    "godotPassed": 4,
+    "failed": 0,
+    "nativeRuntimeValidated": false
+  },
+  "cut2ValidationExecuted": false,
+  "cut2ApprovedDecisions": "D41-D52",
+  "cut2Stories": [
+    {
+      "id": "C2.01",
+      "issue": 306
+    },
+    {
+      "id": "C2.02",
+      "issue": 307
+    },
+    {
+      "id": "C2.03",
+      "issue": 308
+    },
+    {
+      "id": "C2.04",
+      "issue": 309
+    },
+    {
+      "id": "C2.05",
+      "issue": 310
+    },
+    {
+      "id": "C2.06",
+      "issue": 311
+    },
+    {
+      "id": "C2.07",
+      "issue": 312
+    },
+    {
+      "id": "C2.08",
+      "issue": 313
+    },
+    {
+      "id": "C2.09",
+      "issue": 314
+    },
+    {
+      "id": "C2.10",
+      "issue": 315
+    },
+    {
+      "id": "C2.11",
+      "issue": 316
+    },
+    {
+      "id": "C2.12",
+      "issue": 317
+    },
+    {
+      "id": "C2.13",
+      "issue": 318
+    },
+    {
+      "id": "C2.14",
+      "issue": 319
+    }
+  ],
+  "cut2ImplementationCompletePendingValidation": []
 }
