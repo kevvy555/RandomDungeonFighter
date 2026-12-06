@@ -34,7 +34,6 @@ public static class WorldLabBuilds
         var sample=session.Surface.Sample(new SurfaceSampleRequest(planet.PlanetId,address));
         var anchor=address with {ElevationMeters=sample.HeightMeters};
         var addressing=new CubeSphereChunkAddressing(planet.RadiusMeters,1000);
-        var generator=new SurfaceChunkDataGenerator();
         var chunks=new List<LabSurfaceChunk>();
         var reusable=previous is not null&&previous.Resolution==resolution&&previous.Decorations==decorations
             ?previous.Chunks.ToDictionary(c=>c.Data.Coordinate):new();
@@ -45,17 +44,24 @@ public static class WorldLabBuilds
         {
             token.ThrowIfCancellationRequested();
             if(reusable.TryGetValue(coordinate,out var existing)){chunks.Add(existing);reused++;progress?.Report("Reusing surface chunks",chunks.Count,window.Count);continue;}
-            var data=generator.Generate(planet,coordinate,session.Surface,addressing,resolution,false,token);
-            var centre=addressing.GetChunkCenterAddress(coordinate);
-            var mesh=SurfaceChunkMeshFactory.BuildGeometry(data,centre,planet.RadiusMeters,48,token);
-            var water=SurfaceWaterMeshFactory.BuildMeshPlan(data,centre,planet.RadiusMeters);
-            var decoration=SurfaceChunkDecorationGenerator.GenerateDecorationsForChunk(planet,coordinate,data,
-                addressing,session.Surface,decorations,decorations,token);
-            chunks.Add(new(data,centre,mesh,water,decoration));
+            chunks.Add(BuildSurfaceChunk(session,addressing,coordinate,resolution,decorations,token));
             progress?.Report("Sampling surface chunks",chunks.Count,window.Count);
         }
         return new(anchor,chunks,watch.Elapsed.TotalMilliseconds,resolution,decorations,windowRadius,reused,
             LabSurfaceDiagnostics.From(chunks));
+    }
+
+    public static LabSurfaceChunk BuildSurfaceChunk(WorldLaboratorySession session,CubeSphereChunkAddressing addressing,
+        CubeSphereChunkCoordinate coordinate,int resolution,bool decorations,CancellationToken token)
+    {
+        var planet=session.World.Planet;
+        var data=new SurfaceChunkDataGenerator().Generate(planet,coordinate,session.Surface,addressing,resolution,false,token);
+        var centre=addressing.GetChunkCenterAddress(coordinate);
+        var mesh=SurfaceChunkMeshFactory.BuildGeometry(data,centre,planet.RadiusMeters,48,token);
+        var water=SurfaceWaterMeshFactory.BuildMeshPlan(data,centre,planet.RadiusMeters);
+        var decoration=SurfaceChunkDecorationGenerator.GenerateDecorationsForChunk(planet,coordinate,data,
+            addressing,session.Surface,decorations,decorations,token);
+        return new(data,centre,mesh,water,decoration);
     }
 
     public static LabVolumeBuild Volume(WorldLaboratorySession session,CubeSphereSurfaceAddress anchor,

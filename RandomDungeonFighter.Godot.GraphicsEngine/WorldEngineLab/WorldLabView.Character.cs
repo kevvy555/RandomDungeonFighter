@@ -145,11 +145,14 @@ public partial class WorldLabView
         var frame=ActorFrame();var world=frame.ToWorld(Physical(_character.Position));
         var g=PlanetCoordinates.RadialGravity(world,_session!.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
         var local=new Vector3D(Vector3D.Dot(g,frame.East),Vector3D.Dot(g,frame.Up),Vector3D.Dot(g,frame.North));
-        _character.Step(move,Input.IsPhysicalKeyPressed(Key.Shift)?6:3.5f,_pendingJump,WorldLabMesh.Render(local),delta);
+        float speed=Input.IsPhysicalKeyPressed(Key.Shift)?6:3.5f;
+        _streamIntent=move*speed;
+        if(!CanStepSurface(_character.Position+_streamIntent*delta))move=Vector3.Zero;
+        _character.Step(move,speed,_pendingJump,WorldLabMesh.Render(local),delta);
         _pendingJump=false;
         if(_character.Position.Y<-500){RemoveCharacter();Publish("Character left resident terrain; respawn at surface.");return;}
         UpdateActorCamera();
-        if(_mode=="Surface"&&!HasShip&&_session.Edits.Count==0&&new Vector2(_character.Position.X,_character.Position.Z).Length()>500)
+        if(!_streamEnabled&&_mode=="Surface"&&!HasShip&&_session.Edits.Count==0&&new Vector2(_character.Position.X,_character.Position.Z).Length()>500)
         {
             _actorRebase=frame.ToWorld(Physical(_character.Position));var vel=_character.Velocity;
             _actorVelocityWorld=frame.East*vel.X+frame.Up*vel.Y+frame.North*vel.Z;

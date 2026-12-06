@@ -402,6 +402,7 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Start(string message,Func<CancellationToken,JobResult> work)
     {
+        _surfaceStream.Suspend();
         _jobCancellation=CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var token=_jobCancellation.Token;
         _progress.Report(message);
@@ -438,6 +439,7 @@ public partial class WorldLabView : SubViewportContainer
         if(_landingUploadPending) AdvanceLandingUpload();
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
         if(HasFocus()&&!Busy&&!HasCharacter&&!HasShip) Move((float)Math.Min(delta,.1));
+        TickSurfaceStream();
         _statusElapsed+=delta;
         if(_statusElapsed>=.5)
         {
@@ -511,6 +513,7 @@ public partial class WorldLabView : SubViewportContainer
             _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
             _surface=surface;_anchor=surface.Anchor;_volume=null;_extent=null;_mode="Surface";_focus=Vector3.Zero;
             _distance=_pendingDistance;
+            AdoptSurfaceStream();
             RestoreRebasedCamera();
             RestoreCharacterFrame();UpdateCamera();MarkJourney("Surface published");
             var stats=surface.Diagnostics;
@@ -548,7 +551,7 @@ public partial class WorldLabView : SubViewportContainer
             next.QueueFree();
             throw;
         }
-        ClearProbe();_terrainWireframe.Clear();
+        _surfaceStream.Detach();ClearProbe();_terrainWireframe.Clear();
         if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();}
         _display=next;_terrainWireframe=staged;
     }
@@ -583,13 +586,14 @@ public partial class WorldLabView : SubViewportContainer
         float x=(Input.IsPhysicalKeyPressed(Key.D)?1:0)-(Input.IsPhysicalKeyPressed(Key.A)?1:0);
         float z=(Input.IsPhysicalKeyPressed(Key.S)?1:0)-(Input.IsPhysicalKeyPressed(Key.W)?1:0);
         float y=(Input.IsPhysicalKeyPressed(Key.E)?1:0)-(Input.IsPhysicalKeyPressed(Key.Q)?1:0);
-        if(x==0&&y==0&&z==0)return;
+        if(x==0&&y==0&&z==0){_streamIntent=Vector3.Zero;return;}
         var speed=Math.Clamp(_distance*.6f,2,500);
         var right=new Vector3(MathF.Cos(_yaw),0,-MathF.Sin(_yaw));
         var back=new Vector3(MathF.Sin(_yaw),0,MathF.Cos(_yaw));
-        _focus+=(right*x+back*z+Vector3.Up*y)*speed*delta;
+        _streamIntent=(right*x+back*z+Vector3.Up*y)*speed;
+        if(CanStepSurface(_focus+_streamIntent*delta))_focus+=_streamIntent*delta;
         UpdateCamera();
-        if(_mode=="Surface"&&_session is not null&&new Vector2(_focus.X,_focus.Z).Length()>500)
+        if(!_streamEnabled&&_mode=="Surface"&&_session is not null&&new Vector2(_focus.X,_focus.Z).Length()>500)
         {
             var radius=_session.World.Planet.RadiusMeters;
             var frame=new LocalPlanetFrame(_session.World.Planet.PlanetId,radius,_anchor);
@@ -625,6 +629,7 @@ public partial class WorldLabView : SubViewportContainer
     private void Publish(string text){_last=text;StatusChanged?.Invoke(text);}
     public override void _ExitTree()
     {
+        _surfaceStream.Dispose();
         _lifetime.Cancel();
         _jobCancellation?.Cancel();
         _pendingSurfaceRoot?.Free();_landingRoot?.Free();_pendingSession=null;_pendingMaterials=null;

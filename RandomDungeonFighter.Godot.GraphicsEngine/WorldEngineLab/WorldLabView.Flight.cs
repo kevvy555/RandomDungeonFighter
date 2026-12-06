@@ -207,7 +207,7 @@ public partial class WorldLabView
             _session=next;_surface=surface;_volume=volume;_materials=_landingMaterials;_anchor=surface.Anchor;
             _extent=volume?.Extent;_globeCache=null;_lastBenchmark=null;
             if(next.Ledger.Site(ActivePlanetId) is { } site){_volumeCells=site.Cells;_spacing=site.Spacing;}
-            _mode=volume is null?"Surface":"Excavation";_landingInstalled=true;
+            _mode=volume is null?"Surface":"Excavation";if(volume is null)AdoptSurfaceStream();_landingInstalled=true;
             _landingUploadPending=false;_landingMaterials=null;_preparedLanding=null;
             Publish("Destination terrain installed. Checking landing clearance.");
         }
@@ -294,7 +294,7 @@ public partial class WorldLabView
 
     private void ReleaseSurfaceForFlight()
     {
-        _terrainWireframe.Clear();
+        _surfaceStream.Detach();_terrainWireframe.Clear();
         if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();_display=null;}
         _surface=null;_volume=null;_extent=null;_globeCache=null;_mode="Space";
         _session!.DensityTiles.Clear();_session.MeshTiles.Clear();
