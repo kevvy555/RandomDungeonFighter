@@ -18,13 +18,18 @@ public partial class CompactLabPage : VBoxContainer
     private bool _wasBusy;
     public Action? Poll {get;set;}
     public double FrameMilliseconds {get;private set;}
+    public bool LoadingVisible=>_loading?.Visible==true;
+    public string LoadingStage=>_stage?.Text??"";
+    public double LoadingPercent=>_progress?.Value??0;
 
     public void Build(Control viewport,Action back)
     {
         Theme=new Theme {DefaultFontSize=13};
-        var normal=new StyleBoxFlat {BgColor=new Color("#303940"),ContentMarginLeft=5,ContentMarginRight=5,ContentMarginTop=2,ContentMarginBottom=2};
+        var normal=new StyleBoxFlat {BgColor=new Color("#303940"),ContentMarginLeft=4,ContentMarginRight=4,ContentMarginTop=1,ContentMarginBottom=1};
         foreach(var type in new[]{"Button","OptionButton","CheckButton"})
-            foreach(var state in new[]{"normal","hover","pressed","disabled","focus"})Theme.SetStylebox(state,type,normal);
+            foreach(var state in new[]{"normal","hover","pressed","focus"})Theme.SetStylebox(state,type,normal);
+        var disabled=new StyleBoxFlat {BgColor=new Color("#24292d"),ContentMarginLeft=4,ContentMarginRight=4,ContentMarginTop=1,ContentMarginBottom=1};
+        Theme.SetStylebox("disabled","Button",disabled);
         Theme.SetConstant("separation","VBoxContainer",2);
         Theme.SetConstant("separation","HBoxContainer",4);
         var header=new HBoxContainer();AddChild(header);
@@ -105,9 +110,9 @@ public partial class CompactLabPage : VBoxContainer
         {
             var box=new VBoxContainer();_diagnostics.AddChild(box);_diagnostics.MoveChild(box,_diagnostics.GetChildCount()-2);
             box.AddChild(new HSeparator());box.AddChild(new Label {Text=name.ToUpperInvariant()});
-            label=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart};box.AddChild(label);_values.Add(name,label);
+            label=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,MaxLinesVisible=name=="Status"?3:7};box.AddChild(label);_values.Add(name,label);
         }
-        if(label.Text!=value)label.Text=value;
+        if(label.Text!=value){label.Text=value;label.TooltipText=value;}
     }
 
     public void NoteStatus(string text)

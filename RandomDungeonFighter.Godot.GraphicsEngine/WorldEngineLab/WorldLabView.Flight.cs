@@ -23,6 +23,10 @@ public partial class WorldLabView
 
     public bool HasShip=>_flight is not null;
     public bool FlightActive=>_flight is not null&&_flight.Phase!=LabFlightPhase.Landed;
+    public bool CanRemoveShip=>!Busy&&_flight?.Phase==LabFlightPhase.Landed;
+    public void RemoveLandedShip(){if(CanRemoveShip){ClearShip();Publish("Landed ship removed from lab.");}}
+    public string FlightPhase=>_flight?.Phase.ToString()??"None";
+    public double FlightEpoch=>_flight?.Epoch??0;
     public bool CanOverview=>!Busy&&HasWorld&&!HasCharacter&&!HasShip;
     public bool CanGenerate=>!Busy&&!FlightActive;
     public bool CanSpawnShip=>!Busy&&_character is not null&&_character.IsOnFloor()&&!HasShip;
@@ -68,14 +72,25 @@ public partial class WorldLabView
         _session.Ledger.Remember(ActivePlanetId,new(_anchor,_volumeCells,_spacing,_extent));
     }
 
+    private bool ShipBlocksEdit(WorldEngine.Terrain.Excavation edit)
+    {
+        if(_flight?.Phase!=LabFlightPhase.Landed||_flight.Motion.Position.FrameId!=edit.Centre.FrameId)return false;
+        return edit.Distance(_flight.Motion.Position)<2.5;
+    }
+    private bool DryGround(Vector3 point)
+    {
+        var address=PlanetCoordinates.ToSurface(ActorFrame().ToWorld(Physical(point)),_session!.World.Planet.RadiusMeters);
+        var sample=_session.Surface.Sample(new MineIT.WorldGeneration.Terrain.Sampling.SurfaceSampleRequest(ActivePlanetId,address));
+        return sample.WaterDepthMeters<=.01;
+    }
     private bool TryPad(float x,float z,out Vector3 centre)
     {
         centre=default;
-        if(!TryGround(x,z,out var ground))return false;
+        if(!TryGround(x,z,out var ground)||!DryGround(ground))return false;
         float high=ground.Y;
         foreach(var offset in new Vector2[]{new(-1.3f,-1.8f),new(-1.3f,1.8f),new(1.3f,-1.8f),new(1.3f,1.8f)})
         {
-            if(!TryGround(x+offset.X,z+offset.Y,out var corner)||Math.Abs(corner.Y-ground.Y)>.6f)return false;
+            if(!TryGround(x+offset.X,z+offset.Y,out var corner)||Math.Abs(corner.Y-ground.Y)>.6f||!DryGround(corner))return false;
             high=Math.Max(high,corner.Y);
         }
         centre=new(x,high+ShipClearance,z);
@@ -106,7 +121,7 @@ public partial class WorldLabView
         var local=WorldLabMesh.Render(ActorFrame().ToLocal(_flight!.Motion.Position));
         foreach(var off in new Vector2[]{new(3.5f,0),new(-3.5f,0),new(0,3.5f),new(0,-3.5f)})
         {
-            if(!TryGround(local.X+off.X,local.Z+off.Y,out var ground))continue;
+            if(!TryGround(local.X+off.X,local.Z+off.Y,out var ground)||!DryGround(ground))continue;
             var centre=ground+Vector3.Up*(LabCharacter.Height/2+.12f);
             if(!CapsuleClear(centre))continue;
             _flight.Disembark();_character=new LabCharacter {Position=centre};_scene.AddChild(_character);
@@ -265,7 +280,8 @@ public partial class WorldLabView
         }
         catch(Exception e)
         {
-            if(_flight.Phase is LabFlightPhase.Cruise or LabFlightPhase.Approach)_flight.AbortCruise();
+            if(_flight.Phase is LabFlightPhase.Cruise or LabFlightPhase.Approach or LabFlightPhase.Descent)
+            {_flight.AbortCruise();ReleaseSurfaceForFlight();}
             _preparedLanding=null;_landingInstalled=false;
             GD.PushError(e.ToString());Publish("Lab error: Flight failed: "+e.Message);
         }
@@ -274,9 +290,10 @@ public partial class WorldLabView
 
     private void ReleaseSurfaceForFlight()
     {
+        _terrainWireframe.Clear();
         if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();_display=null;}
         _surface=null;_volume=null;_extent=null;_globeCache=null;_mode="Space";
-        _session!.DensityTiles.Clear();
+        _session!.DensityTiles.Clear();_session.MeshTiles.Clear();
     }
 
     private void PresentShip()

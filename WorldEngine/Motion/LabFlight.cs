@@ -106,7 +106,7 @@ public sealed class LabFlight
 
     public void AbortCruise()
     {
-        if(Phase==LabFlightPhase.Approach)Motion=_frames.Convert(Motion,_systemId,Epoch);
+        if(Phase is LabFlightPhase.Approach or LabFlightPhase.Descent)Motion=_frames.Convert(Motion,_systemId,Epoch);
         else if(Phase!=LabFlightPhase.Cruise)throw new InvalidOperationException("No cruise to abort.");
         DestinationId=null;Phase=LabFlightPhase.Space;_elapsed=_duration=0;
     }

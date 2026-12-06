@@ -72,7 +72,7 @@ public partial class WorldLabView
         _requestedSpawn=null;
         foreach(var offset in offsets)
         {
-            if(!TryGround(offset.X,offset.Y,out var ground))continue;
+            if(!TryGround(offset.X,offset.Y,out var ground)||!DryGround(ground))continue;
             var centre=ground+Vector3.Up*(LabCharacter.Height/2+.12f);
             if(!CapsuleClear(centre))continue;
             RemoveCharacter();_character=new LabCharacter {Position=centre};_scene.AddChild(_character);

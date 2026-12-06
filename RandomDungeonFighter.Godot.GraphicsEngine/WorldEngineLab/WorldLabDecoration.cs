@@ -44,10 +44,10 @@ public static class WorldLabDecoration
         }
         if(trees.Length>0)
         {
-            root.AddChild(new MultiMeshInstance3D {Multimesh=trunks});
-            root.AddChild(new MultiMeshInstance3D {Multimesh=crowns});
+            var trunkNode=new MultiMeshInstance3D {Multimesh=trunks};trunkNode.AddToGroup("world-lab-trees");root.AddChild(trunkNode);
+            var crownNode=new MultiMeshInstance3D {Multimesh=crowns};crownNode.AddToGroup("world-lab-trees");root.AddChild(crownNode);
         }
-        if(rocks.Length>0)root.AddChild(new MultiMeshInstance3D {Multimesh=stones});
+        if(rocks.Length>0){var rockNode=new MultiMeshInstance3D {Multimesh=stones};rockNode.AddToGroup("world-lab-rocks");root.AddChild(rockNode);}
     }
 
     private static MultiMesh Instances(Mesh mesh,int count) =>

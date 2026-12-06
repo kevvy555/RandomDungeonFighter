@@ -48,7 +48,8 @@ public partial class WorldLabView : SubViewportContainer
     private LabSurfaceBuild? _pendingSurfaceBuild;
     private WorldLaboratorySession? _pendingSession;
     private WorldLabMaterials? _pendingMaterials;
-    private bool _showWater=true;
+    private bool _showWater=true,_showTrees=true,_showRocks=true,_wireframe;
+    private readonly LabTerrainWireframe _terrainWireframe=new();
     private LabGlobeBuild? _globeCache;
     private float _pendingDistance=800;
     private MetricPosition? _rebaseFocus;
@@ -69,7 +70,7 @@ public partial class WorldLabView : SubViewportContainer
         ?$"Chunks {surface.Chunks.Count} | reused {surface.ReusedChunks}\nTriangles {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0}\nRelief {surface.Diagnostics.MaxHeight-surface.Diagnostics.MinHeight:F1} m\nElevation {surface.Diagnostics.MinHeight:F1}..{surface.Diagnostics.MaxHeight:F1} m\nWet {surface.Diagnostics.WetPercent:F0}% | depth {surface.Diagnostics.MaxWaterDepth:F1} m\nTrees {surface.Diagnostics.Trees:N0} | rocks {surface.Diagnostics.Rocks:N0}\nCPU build {surface.Milliseconds:F0} ms"
         :"No surface loaded.";
     public string VolumeDiagnostics=>_volume is { } volume
-        ?$"Revision {volume.Patch.Volume.Revision} | edits {_session?.Edits.Count}\nCells {volume.Grid.Cells} | spacing {volume.Grid.Spacing:F2} m\nMesh chunks {(volume.Patch.VolumeChunks?.Count??0)+(volume.Patch.ShellChunks?.Count??0)}\nTriangles {(volume.Patch.Volume.Indices.Length+volume.Patch.HeightShell.Indices.Length)/3:N0}\nTiles {volume.ResidentTiles} | cache {volume.TileBytes/1048576d:F2} MiB\nNative seam {(volume.Native is null?"fallback":"joined")} | CPU {volume.Milliseconds:F0} ms"
+        ?$"Revision {volume.Patch.Volume.Revision} | edits {_session?.Edits.Count}\nCells {volume.Grid.Cells} | spacing {volume.Grid.Spacing:F2} m\nMesh chunks {(volume.Patch.VolumeChunks?.Count??0)+(volume.Patch.ShellChunks?.Count??0)}\nTriangles {(volume.Patch.Volume.Indices.Length+volume.Patch.HeightShell.Indices.Length)/3:N0}\nTiles {volume.ResidentTiles} | cache {volume.TileBytes/1048576d:F2} MiB\nMesh reuse {volume.MeshHits}/{volume.MeshHits+volume.MeshMisses} | {volume.MeshCacheBytes/1048576d:F1} MiB\nNative seam {(volume.Native is null?"fallback":"joined")} | CPU {volume.Milliseconds:F0} ms"
         :"No density patch loaded.";
     public string CoordinateDiagnostics=>_session is null?"No active frame.":
         $"Planet frame {_session.World.Planet.PlanetId}\n{_anchor.FaceId} U {_anchor.U:F4} V {_anchor.V:F4}\nAnchor elevation {_anchor.ElevationMeters:F1} m\nFocus {_focus.X:F1}, {_focus.Y:F1}, {_focus.Z:F1} m";
@@ -78,7 +79,16 @@ public partial class WorldLabView : SubViewportContainer
     public int MissingTextures=>_materials?.MissingTextures??0;
     public void SetWireframe(bool enabled)
     {
-        if(_viewport is not null)_viewport.DebugDraw=enabled?Viewport.DebugDrawEnum.Wireframe:Viewport.DebugDrawEnum.Disabled;
+        _wireframe=enabled;_terrainWireframe.Apply(_display,enabled);
+    }
+    public bool WireframeEnabled=>_wireframe;
+    public int WireframeMeshCount=>_terrainWireframe.MeshCount;
+    public void ShowTrees(bool enabled){_showTrees=enabled;if(_display is not null)SetGroupVisibility(_display,"world-lab-trees",enabled);}
+    public void ShowRocks(bool enabled){_showRocks=enabled;if(_display is not null)SetGroupVisibility(_display,"world-lab-rocks",enabled);}
+    private static void SetGroupVisibility(Node root,string group,bool enabled)
+    {
+        if(root is Node3D node&&node.IsInGroup(group))node.Visible=enabled;
+        foreach(var child in root.GetChildren())SetGroupVisibility(child,group,enabled);
     }
     public event Action<string>? StatusChanged;
     public bool Busy=>_job is not null||_pendingSurfaceChunks is not null||_landingUploadPending;
@@ -95,7 +105,6 @@ public partial class WorldLabView : SubViewportContainer
         _viewport=new SubViewport {OwnWorld3D=true,Size=new Vector2I(1000,650),
             RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
         AddChild(_viewport);
-        RenderingServer.SetDebugGenerateWireframes(true);
         _scene=new Node3D();_viewport.AddChild(_scene);
         var environment=new global::Godot.Environment {BackgroundMode=global::Godot.Environment.BGMode.Color,
             BackgroundColor=new Color("#a7c4da"),AmbientLightSource=global::Godot.Environment.AmbientSource.Color,
@@ -110,7 +119,6 @@ public partial class WorldLabView : SubViewportContainer
     public void Generate(int seed,bool showcase=true,double? radiusOverride=null)
     {
         if(!CanGenerate)return;
-        ClearShip();RemoveCharacter();
         var root=Path.Combine(AppContext.BaseDirectory,"WorldEngine","GenerationContent");
         Start("Generating original MineIT world...",token=>
         {
@@ -369,6 +377,7 @@ public partial class WorldLabView : SubViewportContainer
         try
         {
             if(edits.Any(ActorBlocksAddition))throw new InvalidOperationException("Added material overlaps character.");
+            if(edits.Any(ShipBlocksEdit))throw new InvalidOperationException("Edit overlaps the landed ship pad.");
             var candidate=_session!.Edits.Propose(edits);
             var grid=_volume!.Grid;
             (_extent??ExcavationExtent.Initial(_volumeCells,_spacing)).Include(grid.Frame,candidate.Operations);
@@ -421,8 +430,8 @@ public partial class WorldLabView : SubViewportContainer
             var cancelled=_jobCancellation?.IsCancellationRequested==true;
             _jobCancellation?.Dispose();_jobCancellation=null;
             try { var result=completed.GetAwaiter().GetResult();if(cancelled)throw new OperationCanceledException();Apply(result); }
-            catch(OperationCanceledException) { _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
-            catch(Exception error) { _benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
+            catch(OperationCanceledException) { _actorRebase=null;_benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;Publish("Cancelled."); }
+            catch(Exception error) { _actorRebase=null;_benchmarkRemaining=0;_benchmark=null;_benchmarkOrigin=null;_rebaseFocus=null;_rebaseCamera=null;GD.PushError(error.ToString());Publish("Lab error: "+error.Message); }
         }
         if(_landingUploadPending) AdvanceLandingUpload();
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
@@ -495,7 +504,7 @@ public partial class WorldLabView : SubViewportContainer
                 return;
             }
             var root=_pendingSurfaceRoot!;
-            if(!ReferenceEquals(_session,_pendingSession)){_globeCache=null;_lastBenchmark=null;}
+            if(!ReferenceEquals(_session,_pendingSession)){ClearShip();RemoveCharacter();_globeCache=null;_lastBenchmark=null;}
             _session=_pendingSession;_materials=_pendingMaterials;_pendingSession=null;_pendingMaterials=null;
             _pendingSurfaceChunks=null;_pendingSurfaceRoot=null;_pendingSurfaceBuild=null;
             _surface=surface;_anchor=surface.Anchor;_volume=null;_extent=null;_mode="Surface";_focus=Vector3.Zero;
@@ -518,9 +527,13 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Replace(Node3D next)
     {
-        ClearProbe();
+        ClearProbe();_terrainWireframe.Clear();
         if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();}
         _display=next;_scene.AddChild(next);
+        SetGroupVisibility(next,"world-lab-water",_showWater);
+        SetGroupVisibility(next,"world-lab-trees",_showTrees);
+        SetGroupVisibility(next,"world-lab-rocks",_showRocks);
+        if(_wireframe)_terrainWireframe.Apply(next,true);
     }
 
     public override void _GuiInput(InputEvent e)

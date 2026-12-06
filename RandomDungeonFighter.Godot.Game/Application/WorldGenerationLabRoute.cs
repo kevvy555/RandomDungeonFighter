@@ -44,12 +44,13 @@ public static class WorldGenerationLabRoute
         var resolution=page.Number(graphics,"Subdivisions",24,8,64,8,"Surface mesh subdivisions per 1 km chunk.");
         var window=page.Number(graphics,"Window radius",1,1,3,1,"Number of chunks around the centre; higher values cost memory.");
         var toggles=page.ButtonRow(graphics);
-        var trees=page.Toggle(toggles,"Trees/rocks",true,"Generate surface decorations on the next load.");
+        var trees=page.Toggle(toggles,"Trees",true,"Show or hide generated trees.",preview.ShowTrees);
+        var rocks=page.Toggle(toggles,"Rocks",true,"Show or hide generated rocks.",preview.ShowRocks);
         page.Toggle(toggles,"Water",true,"Show or hide water meshes.",preview.ShowWater);
         page.Toggle(toggles,"Wireframe",false,"Switch viewport between normal graphics and wireframe.",preview.SetWireframe);
         page.Toggle(graphics,"Height shell",false,"Highlight the height-representable volume collar.",preview.HighlightHybrid);
         page.Action(world,"Load surface",()=>preview.Surface(new((CubeSphereFaceId)face.GetSelectedId(),u.Value,v.Value,0),
-            (int)resolution.Value,trees.ButtonPressed,(int)window.Value),()=>preview.CanLoadSurface,"Load selected surface; requires a world and no conflicting active edits.");
+            (int)resolution.Value,true,(int)window.Value),()=>preview.CanLoadSurface,"Load selected surface; requires a world and no conflicting active edits.");
         BuildTerrain(page,preview);
         BuildCharacter(page,preview);
         BuildShip(page,preview);
@@ -106,6 +107,7 @@ public static class WorldGenerationLabRoute
         page.Action(row,"Board",preview.BoardShip,()=>preview.CanBoard,"Board within five metres.");
         page.Action(row,"Launch",preview.LaunchShip,()=>preview.CanLaunch,"Ascend into the solar-system frame.");
         page.Action(row,"Exit",preview.DisembarkShip,()=>preview.CanDisembark,"Disembark onto clear ground.");
+        page.Action(row,"Remove",preview.RemoveLandedShip,()=>preview.CanRemoveShip,"Remove the landed laboratory ship; retained edits are not affected.");
         var destination=new OptionButton {TooltipText="Select a generated rocky planet in the same system.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         section.AddChild(destination);
         string[] ids=[];

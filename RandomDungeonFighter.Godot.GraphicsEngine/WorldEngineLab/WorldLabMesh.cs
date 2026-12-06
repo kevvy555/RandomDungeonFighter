@@ -31,6 +31,7 @@ public static class WorldLabMesh
     private static void AddCollision(MeshInstance3D instance)
     {
         if(instance.Mesh is not { } mesh||mesh.GetSurfaceCount()==0)return;
+        instance.AddToGroup("world-lab-terrain");
         var shape=mesh.CreateTrimeshShape();
         shape.BackfaceCollision=true;
         var body=new StaticBody3D();
