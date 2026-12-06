@@ -53,11 +53,30 @@ public partial class WorldLabView
     public void SetFirstPerson(bool first){_firstPerson=first;if(_character is not null)UpdateActorCamera();}
     public void SetHeadlamp(bool enabled)=>_headlamp=enabled;
     public void SetMiningRadius(double radius)=>_mineRadius=Math.Clamp(radius,.5,4);
-    private bool TryGround(float x,float z,out Vector3 ground)
+    private bool TryGround(float x,float z,out Vector3 ground)=>GroundStatus(x,z,out ground)==0;
+    // 0 = walkable, 1 = missing collider, 2 = steep.
+    private int GroundStatus(float x,float z,out Vector3 ground)
     {
         var hit=_scene.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(new(x,1500,z),new(x,-1500,z),1));
-        ground=default;if(hit.Count==0)return false;
-        ground=hit["position"].AsVector3();return hit["normal"].AsVector3().Dot(Vector3.Up)>.65f;
+        ground=default;if(hit.Count==0)return 1;
+        ground=hit["position"].AsVector3();return hit["normal"].AsVector3().Dot(Vector3.Up)>.65f?0:2;
+    }
+    public bool CanFindSafeSpawn=>CanLoadSurface&&_session is not null&&
+        (_session.Edits.Count==0||_session.Ledger.UsesSparse(ActivePlanetId));
+    public void FindSafeSpawn()
+    {
+        if(!CanFindSafeSpawn)return;
+        var session=_session!;var resolution=_surfaceResolution;var decorations=_decorations;var window=_windowRadius;
+        var radius=_sparseRadius;var budget=_sparseBudget;var snapshot=session.Edits.Snapshot();
+        Start("Searching for dry low-relief terrain...",token=>
+        {
+            var address=WorldEngine.Generation.LabLandingSite.Find(session,token,reuseKnown:false);
+            var surface=WorldLabBuilds.Surface(session,address,resolution,decorations,token,window,progress:_progress);
+            var sparse=session.Ledger.UsesSparse(session.World.Planet.PlanetId)?BodyVolumeSceneBuilder.Build(session,surface,
+                PlanetCoordinates.FromSurface(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor),
+                snapshot,radius,budget,token,_progress):null;
+            return new(session,surface,null,ExpectedRevision:snapshot.Revision,Sparse:sparse);
+        });
     }
     private bool CapsuleClear(Vector3 centre)
     {
@@ -68,18 +87,36 @@ public partial class WorldLabView
     private void FinishSpawn()
     {
         _pendingSpawn=false;if(!CanSpawnCharacter)return;
-        var offsets=_requestedSpawn is { } requested?new[]{requested}:new Vector2[]{new(0,18),new(18,0),new(-18,0),new(0,-18),new(8,0),new(0,0)};
+        var offsets=_requestedSpawn is { } requested?new[]{requested}:SpawnCandidates().ToArray();
         _requestedSpawn=null;
+        int missing=0,steep=0,wet=0,blocked=0;
         foreach(var offset in offsets)
         {
-            if(!TryGround(offset.X,offset.Y,out var ground)||!DryGround(ground))continue;
+            var status=GroundStatus(offset.X,offset.Y,out var ground);
+            if(status==1){missing++;continue;}
+            if(status==2){steep++;continue;}
+            if(!DryGround(ground)){wet++;continue;}
             var centre=ground+Vector3.Up*(LabCharacter.Height/2+.12f);
-            if(!CapsuleClear(centre))continue;
+            if(!CapsuleClear(centre)){blocked++;continue;}
             RemoveCharacter();_character=new LabCharacter {Position=centre};_scene.AddChild(_character);
             _lookYaw=0;_lookPitch=0;UpdateActorCamera();
             Publish("Character spawned. WASD move, Shift run, Space jump, right-drag aim, left click mine, C camera.");return;
         }
-        Publish("Lab error: No clear character spawn found.");
+        Publish($"Lab error: No clear character spawn. Water {wet}, steep {steep}, missing collider {missing}, blocked {blocked}. Try Find safe spawn.");
+    }
+    private IEnumerable<Vector2> SpawnCandidates()
+    {
+        var focus=new Vector2(_focus.X,_focus.Z);
+        foreach(var centre in new[]{focus,Vector2.Zero}.Distinct())
+        {
+            yield return centre;
+            foreach(float radius in new[]{8f,18f,40f,80f,160f,320f})
+                for(int i=0;i<8;i++)
+                {
+                    float angle=i*MathF.PI/4;
+                    yield return centre+new Vector2(MathF.Cos(angle),MathF.Sin(angle))*radius;
+                }
+        }
     }
     private Vector3 Aim=>new(MathF.Sin(_lookYaw)*MathF.Cos(_lookPitch),MathF.Sin(_lookPitch),-MathF.Cos(_lookYaw)*MathF.Cos(_lookPitch));
     private void UpdateActorCamera()
