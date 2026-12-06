@@ -3,7 +3,7 @@
   "branch": "feature/procedural-volumetric-world",
   "base": "Development",
   "baselineSha": "c659d7fe849fd45eddf5125839a936dcc4330d6d",
-  "status": "cut2-implementation-in-progress",
+  "status": "cut2-bounded-playable-loop-pending-local-validation",
   "stories": [
     {
       "id": "W01",
@@ -284,5 +284,24 @@
       "issue": 319
     }
   ],
-  "cut2ImplementationCompletePendingValidation": []
+  "cut2ImplementationCompletePendingValidation": [
+    "C2.01",
+    "C2.02",
+    "C2.03",
+    "C2.08",
+    "C2.10",
+    "C2.13",
+    "C2.14"
+  ],
+  "cut2ImplementationCheckpointSha": "220302f2349a1c1c25f2448d153161033a1fb94b",
+  "cut2Status": "Code delivered across all 14 story areas for a bounded lab playable-loop trial. No Cut 2 compilation, tests, CI or runtime acceptance. Full acceptance remains open.",
+  "cut2PartialStories": {
+    "C2.04": "Wireframe and independent decoration controls delivered; original binary assets and complete renderer parity outstanding.",
+    "C2.05": "Expandable aligned region and cached mesh chunks; independently sparse residency and unrestricted multiple regions outstanding.",
+    "C2.06": "Revisioned chunk mesh and native seam staging; full transition and LOD coverage outstanding.",
+    "C2.07": "Capsule and local frame motion delivered; full rebasing and native collision validation outstanding.",
+    "C2.09": "Planet-specific retained edit ledger and reconstruction delivered; one retained site per planet; old sampler retained through flight until destination install.",
+    "C2.11": "Physical reference frame flight and accelerated guidance delivered; full atmospheric dynamics and visual continuity outstanding.",
+    "C2.12": "Destination preparation, landing clearance, return journey delivered; orbital collision avoidance and production streaming outstanding."
+  }
 }
