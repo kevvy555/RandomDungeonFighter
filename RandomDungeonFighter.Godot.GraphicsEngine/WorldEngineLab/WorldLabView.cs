@@ -26,6 +26,7 @@ public partial class WorldLabView : SubViewportContainer
     private SubViewport _viewport=null!;
     private Node3D _scene=null!;
     private Camera3D _camera=null!;
+    private global::Godot.Environment _labEnvironment=null!;
     private Node3D? _display;
     private Task<JobResult>? _job;
     private WorldLaboratorySession? _session;
@@ -106,10 +107,10 @@ public partial class WorldLabView : SubViewportContainer
             RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
         AddChild(_viewport);
         _scene=new Node3D();_viewport.AddChild(_scene);
-        var environment=new global::Godot.Environment {BackgroundMode=global::Godot.Environment.BGMode.Color,
+        _labEnvironment=new global::Godot.Environment {BackgroundMode=global::Godot.Environment.BGMode.Color,
             BackgroundColor=new Color("#a7c4da"),AmbientLightSource=global::Godot.Environment.AmbientSource.Color,
             AmbientLightColor=new Color("#b9c7cf"),AmbientLightEnergy=.65f};
-        _scene.AddChild(new WorldEnvironment {Environment=environment});
+        _scene.AddChild(new WorldEnvironment {Environment=_labEnvironment});
         _scene.AddChild(new DirectionalLight3D {RotationDegrees=new Vector3(-55,-35,0),
             LightEnergy=1.1f,ShadowEnabled=true});
         _camera=new Camera3D {Near=.05f,Far=18000,Current=true};

@@ -11,6 +11,8 @@ public sealed record LabPlanetSite(CubeSphereSurfaceAddress Anchor,int Cells,dou
 public sealed class LabPlanetLedger
 {
     private readonly Dictionary<string,PlanetHeaderRecord> _headers;
+    private readonly object _gate=new();
+    private double _epoch;
     private readonly Dictionary<string,TerrainEdits> _edits=new(StringComparer.Ordinal);
     private readonly Dictionary<string,LabPlanetSite> _sites=new(StringComparer.Ordinal);
 
@@ -27,11 +29,20 @@ public sealed class LabPlanetLedger
     public TerrainEdits EditsFor(string id)
     {
         Header(id);
-        if(!_edits.TryGetValue(id,out var value))_edits.Add(id,value=new(id));
-        return value;
+        lock(_gate)
+        {
+            if(!_edits.TryGetValue(id,out var value))_edits.Add(id,value=new(id));
+            return value;
+        }
     }
-    public LabPlanetSite? Site(string id)=>_sites.GetValueOrDefault(id);
-    public void Remember(string id,LabPlanetSite site){Header(id);_sites[id]=site;}
-    public int Visited=>_edits.Count;
-    public int RetainedEdits=>_edits.Values.Sum(e=>e.Count);
+    public LabPlanetSite? Site(string id){lock(_gate)return _sites.GetValueOrDefault(id);}
+    public void Remember(string id,LabPlanetSite site){Header(id);lock(_gate)_sites[id]=site;}
+    public int Visited {get{lock(_gate)return _edits.Count;}}
+    public int RetainedEdits {get{lock(_gate)return _edits.Values.Sum(e=>e.Count);}}
+    public double Epoch {get{lock(_gate)return _epoch;}}
+    public void RememberEpoch(double epoch)
+    {
+        if(!double.IsFinite(epoch)||epoch<0)throw new ArgumentOutOfRangeException(nameof(epoch));
+        lock(_gate)_epoch=Math.Max(_epoch,epoch);
+    }
 }

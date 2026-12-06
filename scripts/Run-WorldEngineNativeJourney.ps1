@@ -8,6 +8,8 @@ $root = Split-Path $PSScriptRoot -Parent
 $project = Join-Path $root "RandomDungeonFighter.Godot.Game"
 $env:RDF_WORLD_LAB_EVIDENCE = [IO.Path]::GetFullPath($EvidenceDirectory)
 New-Item -ItemType Directory -Force -Path $env:RDF_WORLD_LAB_EVIDENCE | Out-Null
+$resultPath = Join-Path $env:RDF_WORLD_LAB_EVIDENCE "result.json"
+if (Test-Path $resultPath) { Remove-Item -LiteralPath $resultPath }
 $argsList = @("--path", $project)
 if ($Headless) { $argsList += "--headless" }
 $argsList += "res://WorldLabNativeScenario.tscn"

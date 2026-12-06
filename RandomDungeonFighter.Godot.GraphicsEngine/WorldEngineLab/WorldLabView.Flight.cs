@@ -26,7 +26,7 @@ public partial class WorldLabView
     public bool CanRemoveShip=>!Busy&&_flight?.Phase==LabFlightPhase.Landed;
     public void RemoveLandedShip(){if(CanRemoveShip){ClearShip();Publish("Landed ship removed from lab.");}}
     public string FlightPhase=>_flight?.Phase.ToString()??"None";
-    public double FlightEpoch=>_flight?.Epoch??0;
+    public double FlightEpoch=>_flight?.Epoch??_session?.Ledger.Epoch??0;
     public bool CanOverview=>!Busy&&HasWorld&&!HasCharacter&&!HasShip;
     public bool CanGenerate=>!Busy&&!FlightActive;
     public bool CanSpawnShip=>!Busy&&_character is not null&&_character.IsOnFloor()&&!HasShip;
@@ -41,7 +41,10 @@ public partial class WorldLabView
     public string FlightDiagnostics=>_flight is null?"No ship":
         $"{_flight.Phase} | {_flight.Motion.Velocity.Length():N1} m/s\nFrame {_flight.Motion.Position.FrameId}\n"+
         $"Epoch {_flight.Epoch:N0} s | leg {_flight.Progress:P0}\n"+
-        $"Visited {_session?.Ledger.Visited??0} | retained edits {_session?.Ledger.RetainedEdits??0}";
+        $"Visited {_session?.Ledger.Visited??0} | retained edits {_session?.Ledger.RetainedEdits??0}\n"+
+        $"Altitude {(FlightAltitude is double altitude?$"{altitude:N0} m":"system frame")}"; 
+    public double? FlightAltitude=>_flight is not null&&_flight.Motion.Position.FrameId==ActivePlanetId&&_session is not null
+        ?_flight.Motion.Position.ToMetres().Length()-_session.World.Planet.RadiusMeters:null;
 
     public void SpawnShip(){if(CanSpawnShip)_requestShip=true;}
     public void BoardShip()
@@ -108,7 +111,7 @@ public partial class WorldLabView
             if(!TryPad(p.X+off.X,p.Z+off.Y,out var centre))continue;
             var frame=ActorFrame();
             _flight=new(_session!.Frames,_session.World.HomeSystem.StarSystemId,frame.ToWorld(Physical(centre)),
-                _session.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
+                _session.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665,_session.Ledger.Epoch);
             _ship=LabSpaceView.CreateShip();_scene.AddChild(_ship);_ship.Position=centre;
             Publish("Ship deployed nearby. Approach and board within 5 metres.");return;
         }
@@ -276,6 +279,7 @@ public partial class WorldLabView
                     }
                     break;
             }
+            _session?.Ledger.RememberEpoch(_flight.Epoch);
             PresentShip();
         }
         catch(Exception e)
@@ -304,6 +308,7 @@ public partial class WorldLabView
         var local=planetary?WorldLabMesh.Render(ActorFrame().ToLocal(_flight.Motion.Position)):Vector3.Zero;
         bool near=planetary&&Math.Abs(local.Y)<1500;
         if(_display is not null)_display.Visible=near;
+        _labEnvironment.BackgroundColor=near?new Color("#a7c4da"):new Color("#080d18");
         if(near)
         {
             if(_space is not null)_space.Visible=false;
@@ -318,9 +323,11 @@ public partial class WorldLabView
     }
     private void ClearShip()
     {
+        if(_labEnvironment is not null)_labEnvironment.BackgroundColor=new Color("#a7c4da");
         if(_ship is not null){_scene.RemoveChild(_ship);_ship.QueueFree();_ship=null;}
         if(_space is not null){_scene.RemoveChild(_space);_space.QueueFree();_space=null;}
         _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;
+        if(_flight is not null)_session?.Ledger.RememberEpoch(_flight.Epoch);
         _flight=null;_preparedLanding=null;_landingInstalled=false;
         _requestShip=_requestDisembark=false;
     }

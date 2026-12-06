@@ -37,6 +37,9 @@ public partial class WorldLabNativeScenario : Node
         await Until(()=>_page.LoadingVisible&&_page.LoadingStage.Length>0,"generation overlay");
         await Until(()=>_lab.HasWorld&&!_lab.Busy,"initial planet");
         await Until(()=>!_page.LoadingVisible,"overlay hidden");
+        var before=_lab.ViewMode;_lab.PlanetGlobe();_lab.CancelLoading();
+        await Until(()=>!_lab.Busy&&!_page.LoadingVisible,"cancelled overview");
+        Check(_lab.ViewMode==before,"cancellation retains original surface");
         var a=_lab.ActivePlanetId;
         var b=_lab.FlightDestinations.FirstOrDefault(p=>p.Id!=a&&p.Name.Contains("Barren",StringComparison.OrdinalIgnoreCase));
         if(string.IsNullOrWhiteSpace(b.Id))b=_lab.FlightDestinations.First(p=>p.Id!=a);

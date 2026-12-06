@@ -25,7 +25,7 @@ public sealed class LabTerrainWireframe
                 vertices[j+2]=faces[i+1];vertices[j+3]=faces[i+2];
                 vertices[j+4]=faces[i+2];vertices[j+5]=faces[i];
             }
-            var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
+            var arrays=new global::Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex]=vertices;
             var lines=new ArrayMesh();lines.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines,arrays);
             var overlay=new MeshInstance3D {Mesh=lines,Transform=original.Transform,

@@ -69,9 +69,26 @@ public partial class CompactLabPage : VBoxContainer
         panel.AddChild(new HSeparator());var row=ButtonRow(panel);
         row.AddChild(new Label {Text=title,SizeFlagsHorizontal=SizeFlags.ExpandFill});
         var question=new Button {Text="?",TooltipText=help};row.AddChild(question);
-        question.Pressed+=()=>{var dialog=new AcceptDialog {Title=title,DialogText=help};AddChild(dialog);dialog.Confirmed+=dialog.QueueFree;dialog.Canceled+=dialog.QueueFree;dialog.PopupCentered();};
+        question.Pressed+=()=>ShowHelp(title,help);
         return panel;
     }
+
+    private void ShowHelp(string title,string help)
+    {
+        var dialog=new AcceptDialog {Title=title,DialogText=help};AddChild(dialog);
+        dialog.Confirmed+=dialog.QueueFree;dialog.Canceled+=dialog.QueueFree;dialog.PopupCentered();
+    }
+    private static string DiagnosticHelp(string name)=>name switch
+    {
+        "Performance"=>"Frame rate and actual frame intervals. GPU-only latency is not measured.",
+        "Memory"=>"Managed heap, process working set, Godot static memory and missing texture count are distinct measurements.",
+        "World"=>"Generated universe, galaxy, star system, planet and content versions.",
+        "Coordinates"=>"Canonical planet frame and the current local surface anchor; the render origin may move.",
+        "Surface / streaming"=>"Resident 1 km chunks, geometry, elevation, water and generated decoration counts.",
+        "Volume"=>"Edit revision, density spacing, chunk meshes, cache reuse and native seam state.",
+        "Physics"=>"Gravity, character state, flight phase, reference frame and retained edits.",
+        _=>"Current operation and recent status. Hover on the status value for the complete text."
+    };
 
     public HBoxContainer ButtonRow(Container parent)
     {
@@ -109,7 +126,9 @@ public partial class CompactLabPage : VBoxContainer
         if(!_values.TryGetValue(name,out var label))
         {
             var box=new VBoxContainer();_diagnostics.AddChild(box);_diagnostics.MoveChild(box,_diagnostics.GetChildCount()-2);
-            box.AddChild(new HSeparator());box.AddChild(new Label {Text=name.ToUpperInvariant()});
+            box.AddChild(new HSeparator());var header=ButtonRow(box);
+            header.AddChild(new Label {Text=name.ToUpperInvariant(),SizeFlagsHorizontal=SizeFlags.ExpandFill});
+            var help=new Button {Text="?",TooltipText=DiagnosticHelp(name)};help.Pressed+=()=>ShowHelp(name,DiagnosticHelp(name));header.AddChild(help);
             label=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,MaxLinesVisible=name=="Status"?3:7};box.AddChild(label);_values.Add(name,label);
         }
         if(label.Text!=value){label.Text=value;label.TooltipText=value;}

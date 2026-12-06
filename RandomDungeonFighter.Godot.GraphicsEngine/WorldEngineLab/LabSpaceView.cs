@@ -32,8 +32,8 @@ public partial class LabSpaceView : Node3D
             mesh.Visible=visible;_labels[p.Body.PlanetId].Visible=visible;
             if(!visible)continue;
             float radius=(float)Math.Max(.08,p.Body.RadiusKm*1000/scale);
-            if(mesh.Mesh is not SphereMesh sphere){sphere=new SphereMesh();mesh.Mesh=sphere;}
-            sphere.Radius=radius;sphere.Height=2*radius;mesh.Position=pos;
+            if(mesh.Mesh is null)mesh.Mesh=new SphereMesh {Radius=.5f,Height=1};
+            mesh.Scale=Vector3.One*(radius*2);mesh.Position=pos;
             _labels[p.Body.PlanetId].Position=pos+Vector3.Up*(radius+.4f);
         }
     }
