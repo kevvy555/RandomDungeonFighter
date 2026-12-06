@@ -56,11 +56,12 @@ public partial class WorldLabView
 
     private bool CanStepSurface(Vector3 proposed)
     {
+        if(_mode=="Sparse excavation"&&_sparseVolume is not null)return CanStepSparse(proposed);
         if(!_streamEnabled||_mode!="Surface"||!_surfaceStream.Active)return true;
         var world=ActorFrame().ToWorld(Physical(proposed));
         var address=PlanetCoordinates.ToSurface(world,_session!.World.Planet.RadiusMeters);
         var saved=_session.Ledger.NearestEditedSite(ActivePlanetId,address);
-        if(saved is not null&&_session.Ledger.DistanceToSite(ActivePlanetId,address,saved)<CompatibilitySiteSeparation/2)
+        if(!_session.Ledger.UsesSparse(ActivePlanetId)&&saved is not null&&_session.Ledger.DistanceToSite(ActivePlanetId,address,saved)<CompatibilitySiteSeparation/2)
         {
             _streamWarning="Saved excavation ahead; select its site in the lab until sparse seams are integrated.";
             return false;
@@ -74,6 +75,14 @@ public partial class WorldLabView
     private void RebaseStream(CubeSphereSurfaceAddress address)
     {
         var old=ActorFrame();var next=new LocalPlanetFrame(ActivePlanetId,_session!.World.Planet.RadiusMeters,address);
+        RebaseLocalState(old,next);
+        _surfaceStream.Rebase(address);_anchor=address;_surface=_surfaceStream.Snapshot();_originRebases++;
+        if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
+        UpdateCamera();
+    }
+
+    private void RebaseLocalState(LocalPlanetFrame old,LocalPlanetFrame next)
+    {
         Vector3 Point(Vector3 p)=>WorldLabMesh.Render(next.ToLocal(old.ToWorld(Physical(p))));
         Vector3 Direction(Vector3 p)
         {
@@ -91,8 +100,5 @@ public partial class WorldLabView
             if(_characterMoveTarget is { } target){var moved=Point(new(target.X,0,target.Y));_characterMoveTarget=new(moved.X,moved.Z);}
         }
         _streamIntent=Direction(_streamIntent);
-        _surfaceStream.Rebase(address);_anchor=address;_surface=_surfaceStream.Snapshot();_originRebases++;
-        if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
-        UpdateCamera();
     }
 }

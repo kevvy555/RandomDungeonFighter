@@ -26,6 +26,9 @@ public sealed class LabPlanetLedger
     private readonly Dictionary<string,TerrainEdits> _edits=new(StringComparer.Ordinal);
     private readonly Dictionary<string,LabPlanetSite> _sites=new(StringComparer.Ordinal);
     private readonly Dictionary<string,Dictionary<CubeSphereSurfaceAddress,LabPlanetSite>> _editedSites=new(StringComparer.Ordinal);
+    private readonly HashSet<string> _sparsePlanets=new(StringComparer.Ordinal);
+    public bool UsesSparse(string id){lock(_gate)return _sparsePlanets.Contains(id);}
+    public void MarkSparse(string id){Header(id);lock(_gate)_sparsePlanets.Add(id);}
 
     public LabPlanetLedger(IEnumerable<PlanetHeaderRecord> headers,PlanetHeaderRecord initial)
     {

@@ -38,7 +38,7 @@ public partial class WorldLabView
             throw new InvalidOperationException("Saved site restore rejected: stale or incompatible native seam.");
         var root=WorldLabMesh.NativeHybrid(surface,volume,_session.World.Planet.RadiusMeters,_materials!,_materials!.Rock,_showWater);
         Replace(root);
-        _surface=surface;_volume=volume;_extent=volume.Extent;_anchor=surface.Anchor;
+        _surface=surface;_volume=volume;_sparseVolume=null;_extent=volume.Extent;_anchor=surface.Anchor;
         var site=_session.Ledger.NearestEditedSite(ActivePlanetId,_anchor)!;
         _volumeCells=site.Cells;_spacing=site.Spacing;_mode="Excavation";_focus=Vector3.Zero;_distance=(float)(volume.Extent.Size*1.7);
         RememberPlanetSite();UpdateCamera();MarkJourney("Saved site restored");

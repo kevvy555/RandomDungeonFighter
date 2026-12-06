@@ -13,8 +13,8 @@ public partial class WorldLabView
     public bool CanExportJourney=>_lastJourney is not null&&!Busy;
     public long ProcessWorkingSetBytes=>_workingSet;
     public JourneyResidency CurrentResidency=>new(_surface?.Chunks.Count??0,
-        (_volume?.Patch.VolumeChunks?.Count??0)+(_volume?.Patch.ShellChunks?.Count??0),
-        (_volume?.Grid.BaseBytes??0)+(_session?.DensityTiles.Bytes??0),_session?.MeshTiles.Bytes??0,
+        _sparseVolume?.Chunks.Count??((_volume?.Patch.VolumeChunks?.Count??0)+(_volume?.Patch.ShellChunks?.Count??0)),
+        (_volume?.Grid.BaseBytes??0)+(_session?.DensityTiles.Bytes??0),(_session?.MeshTiles.Bytes??0)+(_sparseVolume?.CacheBytes??0),
         _session?.Ledger.RetainedEdits??0);
     public void StartJourneyCapture()
     {

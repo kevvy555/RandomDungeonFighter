@@ -75,7 +75,7 @@ public partial class WorldLabView
     private void RememberPlanetSite()
     {
         if(_session is null)return;
-        _session.Ledger.Remember(ActivePlanetId,new(_anchor,_volumeCells,_spacing,_extent,_volume?.LocalEditIds));
+        _session.Ledger.Remember(ActivePlanetId,new(_anchor,_volumeCells,_spacing,_extent,_sparseVolume is not null?SparseLocalIds():_volume?.LocalEditIds));
     }
 
     private bool ShipBlocksEdit(WorldEngine.Terrain.Excavation edit)
@@ -186,13 +186,15 @@ public partial class WorldLabView
         {
             var surface=WorldLabBuilds.Surface(next,anchor,resolution,decorations,token,radius,progress:_progress);
             LabVolumeBuild? volume=null;
-            if(site?.HasEdits==true)
+            var sparse=next.Ledger.UsesSparse(next.World.Planet.PlanetId)?BodyVolumeSceneBuilder.Build(next,surface,
+                PlanetCoordinates.FromSurface(next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,surface.Anchor),next.Edits.Snapshot(),_sparseRadius,_sparseBudget,token,_progress):null;
+            if(sparse is null&&site?.HasEdits==true)
             {
                 volume=WorldLabBuilds.Volume(next,surface.Anchor,site.Cells,site.Spacing,null,site.Select(next.Edits.Snapshot()),
                     token,surface,_progress,site.Extent);
                 if(volume.Native is null)throw new InvalidOperationException("Cannot restore native excavation: "+volume.SeamFailure);
             }
-            return new(next,surface,volume,FlightPreparation:true);
+            return new(next,surface,volume,FlightPreparation:true,Sparse:sparse);
         });
     }
 
@@ -215,14 +217,15 @@ public partial class WorldLabView
         try
         {
             if(_preparedLanding is not {Surface:{ } surface} result)throw new InvalidOperationException("Destination build missing.");
-            var next=result.Session;var volume=result.Volume;
+            var next=result.Session;var volume=result.Volume;var sparse=result.Sparse;
             if(_landingMaterials is null)
             {
                 _landingMaterials=new WorldLabMaterials(next.World.Planet.PlanetType);
-                _progress.Report(volume is null?"Uploading destination chunks":"Uploading restored excavation",0,volume is null?surface.Chunks.Count:0);
+                _progress.Report(volume is null&&sparse is null?"Uploading destination chunks":"Uploading restored excavation",0,volume is null&&sparse is null?surface.Chunks.Count:0);
                 return;
             }
-            if(volume is not null)
+            if(sparse is not null)_landingRoot=WorldLabMesh.SparseBody(sparse,next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,_landingMaterials,_showWater);
+            else if(volume is not null)
                 _landingRoot=WorldLabMesh.NativeHybrid(surface,volume,next.World.Planet.RadiusMeters,_landingMaterials,_landingMaterials.Rock,_showWater);
             else
             {
@@ -236,10 +239,10 @@ public partial class WorldLabView
                 }
             }
             var root=_landingRoot!;_landingRoot=null;Replace(root);
-            _session=next;_surface=surface;_volume=volume;_materials=_landingMaterials;_anchor=surface.Anchor;
+            _session=next;_surface=surface;_volume=volume;_sparseVolume=sparse;_materials=_landingMaterials;_anchor=surface.Anchor;
             _extent=volume?.Extent;_globeCache=null;_lastBenchmark=null;
             if(next.Ledger.Site(ActivePlanetId) is { } site){_volumeCells=site.Cells;_spacing=site.Spacing;}
-            _mode=volume is null?"Surface":"Excavation";if(volume is null)AdoptSurfaceStream();_landingInstalled=true;
+            _mode=sparse is not null?"Sparse excavation":volume is null?"Surface":"Excavation";if(volume is null&&sparse is null)AdoptSurfaceStream();_landingInstalled=true;
             _landingUploadPending=false;_landingMaterials=null;_preparedLanding=null;
             Publish("Destination terrain installed. Checking landing clearance.");
         }
@@ -332,8 +335,8 @@ public partial class WorldLabView
     {
         _surfaceStream.Detach();_terrainWireframe.Clear();
         if(_display is not null){_scene.RemoveChild(_display);_display.QueueFree();_display=null;}
-        _surface=null;_volume=null;_extent=null;_globeCache=null;_mode="Space";
-        _session!.DensityTiles.Clear();_session.MeshTiles.Clear();
+        _surface=null;_volume=null;_sparseVolume=null;_extent=null;_globeCache=null;_mode="Space";
+        _session!.DensityTiles.Clear();_session.MeshTiles.Clear();_session.BodyMeshes.Clear();
     }
 
     private void PresentShip()

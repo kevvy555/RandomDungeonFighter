@@ -1,6 +1,7 @@
 using Godot;
 using MineIT.WorldGeneration.Coordinates.Geometry;
 using WorldEngine.Terrain;
+using WorldEngine.Spatial;
 using MineIT.Godot.GraphicsEngine.Rendering.Terrain;
 using MineIT.Godot.GraphicsEngine.Rendering.Water;
 using MineIT.Godot.GraphicsEngine.World.Coordinates;
@@ -74,6 +75,36 @@ public static class WorldLabMesh
                 p=>p.X>=min.X&&p.X<=min.X+size&&p.Z>=min.Z&&p.Z<=min.Z+size);
         }
         root.AddChild(SolidVolume(native.Seam,materials.Rock));
+        return root;
+    }
+
+    public static Node3D SparseBody(BodyVolumeSceneBuild build,string planetId,double radius,WorldLabMaterials materials,bool showWater)
+    {
+        var root=new Node3D();
+        var frame=new LocalPlanetFrame(planetId,radius,build.Surface.Anchor);
+        var tangent=SurfaceTangentFrame.Create(build.Surface.Anchor,radius);
+        foreach(var pair in build.Chunks)
+        {
+            var key=pair.Key;var node=new Node3D();
+            Vector3 Axis(Vector3D axis)=>new((float)Vector3D.Dot(axis,frame.East),(float)Vector3D.Dot(axis,frame.Up),(float)Vector3D.Dot(axis,frame.North));
+            node.Transform=new(new Basis(Axis(new(1,0,0)),Axis(new(0,1,0)),Axis(new(0,0,1))),Render(frame.ToLocal(key.Origin)));
+            node.AddChild(SolidVolume(pair.Value,materials.Rock));
+            foreach(var seam in build.Join.Seams[key])node.AddChild(SolidVolume(seam,materials.Rock));
+            root.AddChild(node);
+        }
+        for(int i=0;i<build.Surface.Chunks.Count;i++)
+        {
+            var chunk=build.Surface.Chunks[i];var geometry=build.Join.Outside[i];
+            if(geometry.Indices.Length>0)
+            {
+                var terrain=new MeshInstance3D {Mesh=TerrainMeshUpload.Upload(geometry),MaterialOverride=materials.Surface};
+                AddCollision(terrain);root.AddChild(terrain);
+            }
+            var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,tangent,radius,materials.Water);
+            if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
+            WorldLabDecoration.Add(root,chunk.Decoration,tangent,radius,
+                p=>build.Chunks.ContainsKey(BodyVolumeChunk.At(frame.ToWorld(new(p.X,p.Y,p.Z)))));
+        }
         return root;
     }
 

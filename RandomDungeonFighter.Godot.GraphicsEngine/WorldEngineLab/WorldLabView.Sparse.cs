@@ -1,0 +1,99 @@
+using Godot;
+using MineIT.WorldGeneration.Coordinates.Geometry;
+using WorldEngine.Generation;
+using WorldEngine.Spatial;
+using WorldEngine.Terrain;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
+
+public partial class WorldLabView
+{
+    private BodyVolumeSceneBuild? _sparseVolume;
+    private bool _sparseStreamingJob;
+    private double _sparseRadius=64;
+    private int _sparseBudget=256;
+    private double _sparseRetrySeconds;
+    public bool SparseActive=>_sparseVolume is not null;
+    public int SparseResidentChunks=>_sparseVolume?.Chunks.Count??0;
+    public void SetSparseRadius(double radius)=>_sparseRadius=Math.Clamp(radius,32,128);
+    public void SetSparseBudget(double budget)=>_sparseBudget=Math.Clamp((int)budget,64,1024);
+    private MetricPosition SparseFocus()=>ActorFrame().ToWorld(Physical(_character?.Position??_focus));
+
+    private static string SparseDiagnostics(BodyVolumeSceneBuild sparse)=>
+        $"Sparse revision {sparse.Revision} | resident {sparse.Chunks.Count}/{sparse.IndexedChunks}\n"+
+        $"Radius {sparse.Radius:F0} m | 16 m chunks | 1 m samples\n"+
+        $"Triangles {sparse.Chunks.Values.Sum(m=>m.Indices.Length/3):N0} | seams {sparse.Join.Seams.Values.Sum(s=>s.Count)}\n"+
+        $"Mesh cache {sparse.CacheBytes/1048576d:F1} MiB | reused {sparse.CacheHits}/{sparse.CacheHits+sparse.CacheMisses}";
+
+    private IReadOnlyList<Guid> SparseLocalIds()
+    {
+        if(_sparseVolume is null||_session is null)return [];
+        var index=new BodyVolumeEditIndex(ActivePlanetId,_session.Edits.Snapshot());
+        return _sparseVolume.Chunks.Keys.SelectMany(index.HaloOperations).Select(e=>e.Id).Distinct().ToArray();
+    }
+
+    private void QueueSparseBuild(TerrainEditSnapshot? candidate,MetricPosition centre,bool background)
+    {
+        if(Busy||_session is null||_surface is null)return;
+        var session=_session;var surface=_surface;var expected=session.Edits.Revision;
+        var snapshot=candidate??session.Edits.Snapshot();
+        var radius=_sparseRadius;var budget=_sparseBudget;var resolution=_surfaceResolution;
+        var decorate=_decorations;var window=_windowRadius;
+        var frame=ActorFrame();var offset=frame.ToLocal(centre);
+        bool rebase=offset.Length()>500;
+        _sparseStreamingJob=background;
+        Start(background?"Streaming sparse neighbourhood...":"Building sparse excavation...",token=>
+        {
+            var current=surface;
+            if(rebase)
+            {
+                var address=PlanetCoordinates.ToSurface(centre,session.World.Planet.RadiusMeters);
+                current=WorldLabBuilds.Surface(session,address,resolution,decorate,token,window,surface,_progress);
+                // Anchor may be underground: surface geometry is still sampled at its
+                // canonical location; only the derived render origin follows the actor.
+                current=current with {Anchor=address};
+            }
+            var build=BodyVolumeSceneBuilder.Build(session,current,centre,snapshot,radius,budget,token,_progress);
+            return new(session,current,null,Candidate:candidate,ExpectedRevision:expected,Sparse:build);
+        });
+    }
+
+    private void ApplySparse(JobResult result)
+    {
+        var build=result.Sparse!;
+        if(!ReferenceEquals(result.Session,_session)||result.ExpectedRevision!=_session!.Edits.Revision||
+            build.Revision!=(result.Candidate?.Revision??_session.Edits.Revision))
+            throw new InvalidOperationException("Sparse neighbourhood result is stale.");
+        var old=ActorFrame();var next=new LocalPlanetFrame(ActivePlanetId,_session.World.Planet.RadiusMeters,build.Surface.Anchor);
+        var root=WorldLabMesh.SparseBody(build,ActivePlanetId,_session.World.Planet.RadiusMeters,_materials!,_showWater);
+        Replace(root,result.Candidate is { } candidate?()=>_session.Edits.Publish(candidate,result.ExpectedRevision):null);
+        _session.Ledger.MarkSparse(ActivePlanetId);
+        if(_anchor!=build.Surface.Anchor){RebaseLocalState(old,next);_originRebases++;}
+        _surface=build.Surface;_anchor=build.Surface.Anchor;_sparseVolume=build;_volume=null;_extent=null;
+        _mode="Sparse excavation";_sparseStreamingJob=false;_sparseRetrySeconds=0;
+        if(_session.Edits.Count==0)_session.Ledger.ForgetEditedSites(ActivePlanetId);
+        if(result.Candidate is not null)RememberPlanetSite();
+        if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
+        UpdateCamera();MarkJourney("Sparse neighbourhood published");
+        Publish($"Sparse terrain revision {build.Revision}: {build.Chunks.Count} resident / {build.IndexedChunks} indexed chunks, {build.CacheHits} reused.");
+    }
+
+    private void TickSparseResidency()
+    {
+        if(_sparseVolume is null||_session is null||_mode!="Sparse excavation"||FlightActive||Busy||!_streamEnabled)return;
+        if(_sparseRetrySeconds>0){_sparseRetrySeconds-=GetProcessDeltaTime();return;}
+        var centre=SparseFocus();
+        if(centre.RelativeTo(_sparseVolume.Centre).Length()<Math.Min(24,_sparseVolume.Radius*.4)&&
+            Math.Abs(_sparseVolume.Radius-_sparseRadius)<.01)return;
+        _sparseRetrySeconds=2;
+        QueueSparseBuild(null,centre,true);
+    }
+
+    private bool CanStepSparse(Vector3 proposed)
+    {
+        var distance=ActorFrame().ToWorld(Physical(proposed)).RelativeTo(_sparseVolume!.Centre).Length();
+        if(distance<=Math.Max(8,_sparseVolume.Radius-16))return true;
+        _streamWarning="Sparse collision neighbourhood edge; awaiting replacement.";
+        return false;
+    }
+}

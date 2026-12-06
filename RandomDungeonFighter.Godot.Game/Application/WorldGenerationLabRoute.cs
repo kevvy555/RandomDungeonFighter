@@ -73,12 +73,13 @@ public static class WorldGenerationLabRoute
 
     private static void BuildTerrain(CompactLabPage page,WorldLabView preview)
     {
-        var terrain=page.Section("Terrain / excavation","Load a density patch, then use brushes in local metres or carve test rooms. Right drag orbits; wheel zooms; WASD/QE pans.");
+        var terrain=page.Section("Terrain / excavation","Mine or carve directly for sparse body chunks; Legacy patch retains the old bounded diagnostic. Right drag orbits; wheel zooms; WASD/QE pans.");
         var cells=page.Number(terrain,"Cells",32,8,64,8,"Density cells per axis.");
         var spacing=page.Number(terrain,"Spacing m",1,.1,4,.1,"Distance between density samples.");
         var loads=page.ButtonRow(terrain);
-        page.Action(loads,"Load patch",()=>preview.Excavation((int)cells.Value,spacing.Value),()=>preview.CanLoadPatch,"Build editable terrain at the current surface.");
+        page.Action(loads,"Legacy patch",()=>preview.Excavation((int)cells.Value,spacing.Value),()=>preview.CanLoadPatch,"Optional Cut 2 bounded patch diagnostic. Normal first-click mining uses sparse chunks.");
         page.Action(loads,"Resume",preview.ResumeExcavation,()=>preview.CanLoadPatch,"Return to the active excavation.");
+        var sparse=page.Number(terrain,"Resident m",64,32,128,16,"Sparse neighbourhood radius; edits outside remain retained.");sparse.ValueChanged+=preview.SetSparseRadius;
         var shape=new OptionButton {TooltipText="Brush shape: sphere, box or capsule.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var s in Enum.GetValues<BrushKind>())shape.AddItem(s.ToString(),(int)s);
         terrain.AddChild(shape);
@@ -91,10 +92,10 @@ public static class WorldGenerationLabRoute
         var tools=page.ButtonRow(terrain);
         page.Action(tools,"Remove",()=>Brush(EditKind.Remove),()=>preview.CanEdit,"Subtract material at brush coordinates.");
         page.Action(tools,"Add",()=>Brush(EditKind.Add),()=>preview.CanEdit,"Add material at brush coordinates.");
-        page.Action(tools,"Carve cave",preview.TestDungeon,()=>preview.CanEdit,"Carve the walkable ramp, two chambers, corridor and shaft.");
+        page.Action(tools,"Carve cave",preview.TestDungeon,()=>preview.CanCarve,"Carve the walkable ramp, two chambers, corridor and shaft.");
         var other=page.ButtonRow(terrain);
         page.Action(other,"Reset edits",preview.ResetEdits,()=>preview.CanOverview,"Clear edits in the current planet.");
-        page.Action(other,"Drop probe",preview.DropProbe,()=>preview.CanEdit,"Drop a physical radial-gravity probe.");
+        page.Action(other,"Drop probe",preview.DropProbe,()=>preview.CanDropProbe,"Drop a physical radial-gravity probe.");
     }
 
     private static void BuildCharacter(CompactLabPage page,WorldLabView preview)
@@ -145,7 +146,7 @@ public static class WorldGenerationLabRoute
         page.SetDiagnostic("World",preview.WorldSummary);
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
         page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics+"\n"+preview.StreamingDiagnostics);
-        page.SetDiagnostic("Volume",preview.VolumeDiagnostics);
+        page.SetDiagnostic("Volume",preview.VolumeDiagnostics+"\nSaved sites "+preview.RetainedSiteCount);
         page.SetDiagnostic("Physics",preview.PhysicsDiagnostics+"\n"+preview.CharacterDiagnostics+"\n"+preview.FlightDiagnostics);
         page.SetDiagnostic("Status",preview.ViewMode+"\n"+preview.StatusText);
     }

@@ -18,7 +18,7 @@ public partial class WorldLabView
     public bool CharacterGrounded=>_character?.IsOnFloor()==true;
     public long ActiveEditRevision=>_session?.Edits.Revision??0;
     public IReadOnlyList<Guid> ActiveEditIds=>_session?.Edits.Snapshot().Operations.Select(e=>e.Id).ToArray()??[];
-    public bool NativeTerrainJoined=>_volume?.Native is not null;
+    public bool NativeTerrainJoined=>_volume?.Native is not null||_sparseVolume is not null;
     public Vector3? ShipLocalPosition=>_flight is not null&&_flight.Motion.Position.FrameId==ActivePlanetId&&_surface is not null
         ?WorldLabMesh.Render(ActorFrame().ToLocal(_flight.Motion.Position)):null;
     public void MoveCharacterToward(Vector2? target)=>_characterMoveTarget=target;
@@ -33,7 +33,7 @@ public partial class WorldLabView
     public void RequestJump()=>_pendingJump=true;
     public void SpawnCharacterNear(Vector2 point){if(!CanSpawnCharacter)return;_requestedSpawn=point;SpawnCharacter();}
     public bool HasCharacter=>_character is not null;
-    public bool CanSpawnCharacter=>!Busy&&!FlightActive&&_session is not null&&(_mode is "Surface" or "Excavation")&&
+    public bool CanSpawnCharacter=>!Busy&&!FlightActive&&_session is not null&&(_mode is "Surface" or "Excavation" or "Sparse excavation")&&
         (_mode!="Excavation"||CurrentVolume&&_volume!.Native is not null);
     public string CharacterDiagnostics=>_character is null?"Character not spawned":
         $"Character {(_character.IsOnFloor()?"grounded":"airborne")} | {_character.Velocity.Length():F1} m/s\nLocal {_character.Position.X:F1}, {_character.Position.Y:F1}, {_character.Position.Z:F1} m";
@@ -123,7 +123,7 @@ public partial class WorldLabView
         var frame=ActorFrame();
         var centre=frame.ToWorld(Physical(point+Aim*(float)(_mineRadius*.25)));
         var edit=new Excavation(Guid.NewGuid(),EditKind.Remove,BrushKind.Sphere,centre,new(_mineRadius,_mineRadius,_mineRadius));
-        if(_mode=="Surface"&&_surfaceStream.Active)
+        if(_mode=="Surface"&&_surfaceStream.Active&&_volume is not null)
         {
             // Anchor the temporary compatibility patch at the actual hit, not the
             // distant diagnostic origin. Rebase preserves actor/camera/ship poses.
@@ -138,7 +138,7 @@ public partial class WorldLabView
     {
         if(_pendingSpawn&&!Busy)FinishSpawn();
         if(_pendingMine&&!Busy)ExecuteMining();
-        if(_character is null||Busy||_mode is not ("Surface" or "Excavation"))return;
+        if(_character is null||Busy&&!_sparseStreamingJob||_mode is not ("Surface" or "Excavation" or "Sparse excavation"))return;
         var move=Vector3.Zero;
         if(_characterMoveTarget is { } target)
         {
@@ -161,7 +161,7 @@ public partial class WorldLabView
         if(!CanStepSurface(_character.Position+_streamIntent*delta))move=Vector3.Zero;
         _character.Step(move,speed,_pendingJump,WorldLabMesh.Render(local),delta);
         _pendingJump=false;
-        if(_character.Position.Y<-500){RemoveCharacter();Publish("Character left resident terrain; respawn at surface.");return;}
+        if(_sparseVolume is null&&_character.Position.Y<-500){RemoveCharacter();Publish("Character left resident terrain; respawn at surface.");return;}
         UpdateActorCamera();
         if(!_streamEnabled&&_mode=="Surface"&&!HasShip&&_session.Edits.Count==0&&new Vector2(_character.Position.X,_character.Position.Z).Length()>500)
         {
