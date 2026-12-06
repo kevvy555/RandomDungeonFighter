@@ -8,6 +8,8 @@ using MineIT.WorldGeneration.Planet.Definition;
 using MineIT.WorldGeneration.Terrain.Sampling;
 using WorldEngine.Terrain;
 using WorldEngine.Spatial;
+using MineIT.WorldGeneration.Planet.Types;
+using MineIT.WorldGeneration.Coordinates.CubeSphere;
 
 namespace WorldEngine.Generation;
 
@@ -24,15 +26,18 @@ public sealed class WorldLaboratorySession
     public PlanetCreateTuning Tuning { get; }
     public ISubstanceSystem Substances { get; }
     public DensityTileCache DensityTiles { get; }=new();
+    public LabPlanetLedger Ledger {get;}
+    public IReadOnlyList<PlanetHeaderRecord> Destinations=>Ledger.Headers;
 
     private WorldLaboratorySession(int seed,ProceduralWorldCreateResult world,GenerationContentCatalog catalog,
-        PlanetCreateTuning tuning,ISubstanceSystem substances)
+        PlanetCreateTuning tuning,ISubstanceSystem substances,LabPlanetLedger? ledger=null,ReferenceFrameRegistry? frames=null)
     {
         Seed=seed; World=world;GenerationCatalog=catalog;Tuning=tuning;Substances=substances;
         Surface=PlanetSurfaceFactory.CreateSampler(world.Planet);
-        Edits=new(world.Planet.PlanetId);
+        Ledger=ledger??new LabPlanetLedger(world.HomeSystem.Planets,world.ActivePlanetHeader);
+        Edits=Ledger.EditsFor(world.Planet.PlanetId);
         Density=new(world.Planet,Surface);
-        Frames=PlanetaryFrameFactory.Create(world.HomeSystem,world.ActivePlanetHeader,world.Planet.PlanetId);
+        Frames=frames??PlanetaryFrameFactory.Create(world.HomeSystem,world.ActivePlanetHeader,world.Planet.PlanetId);
     }
 
     public static WorldLaboratorySession Create(int seed,string generationRoot,double? radiusOverride=null,bool showcase=true,string? tuningRoot=null)
@@ -50,6 +55,22 @@ public sealed class WorldLaboratorySession
         var world=showcase ? PlanetTypeShowcaseWorldFactory.Create(seed,load.Catalog,tuning,
             landingRadiusMetersOverride:radiusOverride) : CreateGenerated(seed,load.Catalog,radiusOverride,tuning);
         return new(seed,world,load.Catalog,tuning,substances);
+    }
+
+    public WorldLaboratorySession Visit(string planetId)
+    {
+        var header=Ledger.Header(planetId);
+        if(planetId==World.Planet.PlanetId)return this;
+        var metres=header.RadiusKm*1000;
+        var context=PlanetTypeShowcaseIds.IsShowcaseSystem(World.HomeSystem)&&
+            PlanetTypeShowcaseIds.TryResolvePlanetType(planetId,out var type)
+            ?PlanetTypeShowcasePresets.BuildCreateContext(header,World.HomeSystem,World.HomeGalaxy,
+                World.Universe,GenerationCatalog,Tuning,type,metres,header.DisplayName)
+            :PlanetCreateContextBuilder.BuildFromExistingWorld(header,World.HomeSystem,World.HomeGalaxy,
+                World.Universe,GenerationCatalog,Tuning,metres);
+        var world=new ProceduralWorldCreateResult(World.Universe,World.HomeGalaxy,World.HomeSystem,header,
+            PlanetCreatePipeline.Create(context));
+        return new(Seed,world,GenerationCatalog,Tuning,Substances,Ledger,Frames);
     }
 
     private static ProceduralWorldCreateResult CreateGenerated(int seed,GenerationContentCatalog catalog,double? radius,PlanetCreateTuning tuning)
