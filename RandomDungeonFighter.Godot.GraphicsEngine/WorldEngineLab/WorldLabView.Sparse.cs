@@ -21,6 +21,7 @@ public partial class WorldLabView
     public int OriginRebaseCount=>_originRebases;
     public MetricPosition? CharacterWorldPosition=>_character is null?null:ActorFrame().ToWorld(Physical(_character.Position));
     public bool SparseActive=>_sparseVolume is not null;
+    public bool CanCancelSparse=>Busy&&_sparseStreamingJob;
     public int SparseResidentChunks=>_sparseVolume?.Chunks.Count??0;
     public void SetSparseRadius(double radius)=>_sparseRadius=Math.Clamp(radius,32,128);
     public void SetSparseBudget(double budget)=>_sparseBudget=Math.Clamp((int)budget,64,1024);
@@ -88,6 +89,10 @@ public partial class WorldLabView
         if(_incrementalSparseUpload)
             dirty=build.Chunks.Where(p=>!ReferenceEquals(previous!.Chunks[p.Key].Vertices,p.Value.Vertices))
                 .Select(p=>WorldLabMesh.SparseVolumeName(p.Key)).ToHashSet();
+        if(dirty is not null&&dirty.Any(name=>_display!.GetNodeOrNull<Node3D>(new NodePath(name)) is null))
+        {
+            dirty=null;_incrementalSparseUpload=false;
+        }
         _sparseUploadTotal=dirty?.Count??build.Chunks.Count+build.Surface.Chunks.Count;
         _pendingSparseParts=WorldLabMesh.SparseParts(build,ActivePlanetId,_session.World.Planet.RadiusMeters,_materials!,_showWater,
             dirty is null?null:dirty.Contains).GetEnumerator();
@@ -124,6 +129,12 @@ public partial class WorldLabView
         var build=result.Sparse!;
         if(!ReferenceEquals(result.Session,_session)||result.ExpectedRevision!=_session!.Edits.Revision)
         {root.Free();throw new InvalidOperationException("Sparse upload became stale.");}
+        if(result.Candidate is { } pending&&HasCharacter)
+        {
+            var oldIds=_session.Edits.Snapshot().Operations.Select(e=>e.Id).ToHashSet();
+            if(pending.Operations.Any(e=>!oldIds.Contains(e.Id)&&ActorBlocksAddition(e)))
+            {root.Free();throw new InvalidOperationException("Character moved into proposed added material; edit cancelled.");}
+        }
         var old=ActorFrame();var next=new LocalPlanetFrame(ActivePlanetId,_session.World.Planet.RadiusMeters,build.Surface.Anchor);
         Action? commit=result.Candidate is { } candidate?()=>_session.Edits.Publish(candidate,result.ExpectedRevision):null;
         if(_incrementalSparseUpload)ReplaceDirtySparseParts(root,commit);
