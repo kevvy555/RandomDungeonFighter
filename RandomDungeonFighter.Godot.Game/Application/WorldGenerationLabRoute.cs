@@ -59,6 +59,10 @@ public static class WorldGenerationLabRoute
         page.Action(runs,"Rebuild x5",preview.Benchmark,()=>preview.CanBenchmark,"Benchmark the current surface or density view.");
         page.Action(runs,"Route 2 km",preview.BenchmarkTravel,()=>preview.CanTravelBenchmark,"Measure five surface stations.");
         page.Action(bench,"Export JSON",preview.ExportBenchmark,()=>preview.CanExportBenchmark,"Write the last measured report to the user directory.");
+        var journey=page.ButtonRow(bench);
+        page.Action(journey,"Record trip",preview.StartJourneyCapture,()=>!preview.JourneyRecording,"Record actual frame intervals and memory across the journey.");
+        page.Action(journey,"Stop",preview.FinishJourneyCapture,()=>preview.JourneyRecording,"Finish the current journey capture.");
+        page.Action(journey,"Export trip",preview.ExportJourney,()=>preview.CanExportJourney,"Export the recorded journey JSON.");
     }
 
     private static void BuildTerrain(CompactLabPage page,WorldLabView preview)
@@ -131,7 +135,7 @@ public static class WorldGenerationLabRoute
         var progress=preview.LoadingProgress;
         page.UpdateLoading(preview.Busy,progress.Stage,progress.Completed,progress.Total,preview.CancelLoading);
         page.SetDiagnostic("Performance",$"FPS {Engine.GetFramesPerSecond():F0}\nFrame interval {page.FrameMilliseconds:F2} ms\nGPU time N/A");
-        page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing textures {preview.MissingTextures}");
+        page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nProcess {preview.ProcessWorkingSetBytes/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing textures {preview.MissingTextures}");
         page.SetDiagnostic("World",preview.WorldSummary);
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
         page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics);

@@ -423,6 +423,7 @@ public partial class WorldLabView : SubViewportContainer
 
     public override void _Process(double delta)
     {
+        ObserveJourney(delta);
         if(_benchmarkRemaining>0)_benchmark?.ObserveFrame(delta,GC.GetTotalMemory(false));
         if(_job is {IsCompleted:true} completed)
         {
@@ -479,7 +480,7 @@ public partial class WorldLabView : SubViewportContainer
             if(result.Candidate is not null)_session.Edits.Publish(result.Candidate,result.ExpectedRevision);
             Replace(next);
             _extent=volume.Extent;_volume=volume;_mode="Excavation";
-            RememberPlanetSite();_focus=Vector3.Zero;
+            RememberPlanetSite();MarkJourney("Excavation revision published");_focus=Vector3.Zero;
             if(_distance>_volumeCells*_spacing*3)_distance=(float)(_volumeCells*_spacing*1.7);
             UpdateCamera();
             Publish($"Hybrid lab patch | {volume.Patch.Volume.Indices.Length/3:N0} volume triangles | {volume.Patch.HeightShell.Indices.Length/3:N0} shell triangles | revision {volume.Patch.Volume.Revision}\n"+
@@ -510,7 +511,7 @@ public partial class WorldLabView : SubViewportContainer
             _surface=surface;_anchor=surface.Anchor;_volume=null;_extent=null;_mode="Surface";_focus=Vector3.Zero;
             _distance=_pendingDistance;
             RestoreRebasedCamera();
-            Replace(root);RestoreCharacterFrame();UpdateCamera();
+            Replace(root);RestoreCharacterFrame();UpdateCamera();MarkJourney("Surface published");
             var stats=surface.Diagnostics;
             Publish($"{surface.Chunks.Count} surface chunks ({surface.ReusedChunks} CPU reused) | {surface.Chunks.Sum(c=>c.Mesh.Indices.Length/3):N0} terrain triangles\n"+
                 $"Elevation {stats.MinHeight:F1} to {stats.MaxHeight:F1} m (relief {stats.MaxHeight-stats.MinHeight:F1} m) | wet samples {stats.WetPercent:F0}% | max water depth {stats.MaxWaterDepth:F1} m\n"+

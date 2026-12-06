@@ -59,7 +59,7 @@ public partial class WorldLabView
     {
         if(!CanLaunch)return;
         RememberPlanetSite();
-        _flight!.Launch();GrabFocus();Publish("Ascending under radial gravity. WASD steers; altitude and time are physical.");
+        _flight!.Launch();MarkJourney("Takeoff");GrabFocus();Publish("Ascending under radial gravity. WASD steers; altitude and time are physical.");
     }
     public void AbortCruise()
     {
@@ -164,7 +164,7 @@ public partial class WorldLabView
         // Limit the physical trajectory speed scale; compress the presentation time, not the coordinates.
         var duration=Math.Max(300,distance/1_000_000);
         _flight.BeginCruise(approach,duration);_cruiseRate=duration/15;
-        _preparedLanding=result;_landingInstalled=false;
+        _preparedLanding=result;_landingInstalled=false;MarkJourney("Cruise started");
         Publish($"Cruise to {planet.DisplayName}; initial range {distance/1000:N0} km. Accelerated simulation clock.");
     }
 
@@ -250,7 +250,7 @@ public partial class WorldLabView
                     var altitude=_flight.Motion.Position.ToMetres().Length()-_session!.World.Planet.RadiusMeters;
                     var steer=altitude>100?frame.East*Axis(Key.D,Key.A)+frame.North*Axis(Key.S,Key.W):default;
                     _flight.Ascend(delta*8,_session.World.Planet.RadiusMeters+_anchor.ElevationMeters+SpaceHeight,steer);
-                    if(_flight.Phase==LabFlightPhase.Space){ReleaseSurfaceForFlight();Publish("In space. Choose destination and engage cruise.");}
+                    if(_flight.Phase==LabFlightPhase.Space){ReleaseSurfaceForFlight();MarkJourney("System frame entered");Publish("In space. Choose destination and engage cruise.");}
                     break;
                 case LabFlightPhase.Space:
                     var direction=Physical(new Vector3(Axis(Key.D,Key.A),Axis(Key.E,Key.Q),Axis(Key.S,Key.W)));
@@ -272,7 +272,7 @@ public partial class WorldLabView
                     if(_flight.Phase==LabFlightPhase.Boarded)
                     {
                         _flight.SetSurfaceGravity(_session!.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665);
-                        _landingInstalled=false;RememberPlanetSite();Publish("Landed. Disembark to explore or excavate.");
+                        _landingInstalled=false;RememberPlanetSite();MarkJourney("Landed");Publish("Landed. Disembark to explore or excavate.");
                     }
                     break;
             }

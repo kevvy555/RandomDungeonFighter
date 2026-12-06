@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://WorldLabNativeScenario.cs" id="1_scenario"]
+
+[node name="WorldLabNativeScenario" type="Node"]
+script = ExtResource("1_scenario")
