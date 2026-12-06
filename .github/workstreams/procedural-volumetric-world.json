@@ -3,7 +3,7 @@
   "branch": "feature/procedural-volumetric-world",
   "base": "Development",
   "baselineSha": "c659d7fe849fd45eddf5125839a936dcc4330d6d",
-  "status": "cut3-implementation-in-progress",
+  "status": "cut3-code-delivered-pending-local-validation",
   "stories": [
     {
       "id": "W01",
@@ -372,5 +372,26 @@
       "issue": 335
     }
   ],
-  "cut3ImplementationCompletePendingValidation": []
+  "cut3ImplementationCompletePendingValidation": [
+    "C3.01",
+    "C3.02",
+    "C3.06",
+    "C3.10",
+    "C3.14",
+    "C3.16"
+  ],
+  "cut3ImplementationCheckpointSha": "023fa18ff91f01b7677e8668ea089e732bca4c91",
+  "cut3Status": "First implementation across all sixteen story areas, with partial acceptance scope explicitly recorded. No Cut 3 build, test, CI or runtime execution.",
+  "cut3PartialStories": {
+    "C3.03": "Sparse chunk CPU cache, neighbourhood selection, staged uploads; full independently resident native chunk replacement and incremental index updates remain.",
+    "C3.04": "Height/volume union clipping, halo normals and exterior seam triangulation; all seam orientations, degeneracies, cross-face and mixed-LOD correctness unverified; exact far LOD stitching remains.",
+    "C3.05": "Automatic first-click sparse mining and streamed neighbourhood; bounded resident budget with safe motion guard. Long traversal and arbitrary depth remain unverified.",
+    "C3.07": "Velocity predicted surface windows and adaptive cube-face far partition; full flight-speed-driven local surface streaming, screen-error tuning, seamless near/far blend remain.",
+    "C3.08": "Canonical actor and local surface rebasing, sparse root rebasing; complete flight camera basis continuity and origin tests remain.",
+    "C3.09": "Source-sampled curved tile hierarchy, parent coverage, visual skirts and far shell; no exact near/far shared-edge geometry or full star-system multi-body LOD.",
+    "C3.11": "Background CPU preparation, staged destination upload during cruise, nonmodal approach hold; hard near/far representation switch and guided flight remain; no proof of uninterrupted travel.",
+    "C3.12": "Count budgets, CPU mesh cache and staged native part upload; end-to-end time/memory limits, per-system profiling, backpressure and adaptive flight speed remain.",
+    "C3.13": "Source shaders, procedural sampler and sky profile reused; dynamic fog and existing texture presence diagnostics; original binary assets and full source rendering parity remain.",
+    "C3.15": "Managed regressions and optional native Cut 3 journey scenario authored; not run; extended multiple distant sites, explicit rebase journey and cancellation stress cases still require coverage."
+  }
 }
