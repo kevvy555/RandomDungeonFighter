@@ -49,7 +49,8 @@ public partial class WorldLabView
         var decorate=_decorations;var window=_windowRadius;
         var frame=ActorFrame();var offset=frame.ToLocal(centre);
         bool rebase=offset.Length()>500;
-        _sparseStreamingJob=background;
+        // Keep the existing colliders authoritative during character mining.
+        _sparseStreamingJob=background||candidate is not null&&HasCharacter;
         Start(background?"Streaming sparse neighbourhood...":"Building sparse excavation...",token=>
         {
             var current=surface;
@@ -119,7 +120,7 @@ public partial class WorldLabView
         if(result.Candidate is not null)RememberPlanetSite();
         if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
         UpdateCamera();MarkJourney("Sparse neighbourhood published");
-        Publish($"Sparse terrain revision {build.Revision}: {build.Chunks.Count} resident / {build.IndexedChunks} indexed chunks, {build.CacheHits} reused.");
+        Publish($"Sparse terrain revision {build.Revision}: {build.Chunks.Count} resident / {build.IndexedChunks} indexed chunks, {build.CacheHits} reused | {build.Milliseconds:F0} ms CPU.");
         RecordBenchmark(build.Milliseconds,build.Chunks.Count,build.CacheHits,build.CacheBytes);
     }
 
