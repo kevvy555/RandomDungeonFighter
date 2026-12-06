@@ -16,7 +16,7 @@ public partial class WorldLabNativeScenario : Node
     private WorldLabView _lab=null!;
     private CompactLabPage _page=null!;
     private string _output="";
-    private bool _cut3,_monitorFlight;
+    private bool _cut3,_monitorFlight,_monitorMining;
     private readonly List<string> _checkpoints=[];
     public override async void _Ready()
     {
@@ -78,8 +78,12 @@ public partial class WorldLabNativeScenario : Node
     {
         _lab.SpawnCharacterNear(new(0,18));await Until(()=>_lab.HasCharacter&&_lab.CharacterGrounded,"spawn on unedited terrain");
         var p=_lab.CharacterPosition!.Value;var revision=_lab.ActiveEditRevision;
+        var miningClock=Stopwatch.StartNew();_monitorMining=true;
         _lab.AimCharacterAt(p+new Vector3(0,-1,-2));_lab.SetMiningRadius(1);_lab.MineAhead();
         await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>revision&&_lab.SparseActive,"first click publishes sparse edit");
+        _monitorMining=false;miningClock.Stop();
+        _lab.MarkJourney($"First click wall time {miningClock.Elapsed.TotalMilliseconds:F0} ms");
+        Capture("first-click");
         _lab.TestDungeon();await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>revision+1,"sparse cave");
         await MoveTo(new(0,-12),"walk sparse cave");
         Check(_lab.CharacterPosition is {Y:<-2},"sparse collider supports underground actor");
@@ -130,7 +134,9 @@ public partial class WorldLabNativeScenario : Node
         Check(_lab.FlightEpoch>epoch,"ascent advances simulation");
         _lab.TravelTo(destination);
         await Until(()=>_lab.FlightPhase=="Cruise","cruise started");
+        Capture("cruise");
         await Until(()=>_lab.FlightPhase=="Approach"||_lab.FlightPhase=="Descent","destination approach");
+        Capture("approach");
         await Until(()=>_lab.CanDisembark&&_lab.ActivePlanetId==destination,"landed destination");
         Check(_lab.FlightEpoch>epoch,"cruise and landing advance simulation");
         _monitorFlight=false;
@@ -153,6 +159,7 @@ public partial class WorldLabNativeScenario : Node
         while(!predicate())
         {
             if(_monitorFlight&&(_page.LoadingVisible||_lab.ModalLoading))throw new InvalidOperationException("Modal loading during flight: "+label);
+            if(_monitorMining&&(_page.LoadingVisible||_lab.ModalLoading))throw new InvalidOperationException("Modal loading during character mining: "+label);
             if(_lab.StatusText.StartsWith("Lab error:",StringComparison.Ordinal))
                 throw new InvalidOperationException(label+": "+_lab.StatusText);
             if(clock.Elapsed>limit)throw new TimeoutException(label+": "+_lab.StatusText+" | "+_lab.FlightDiagnostics);
