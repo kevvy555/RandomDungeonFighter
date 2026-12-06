@@ -72,7 +72,8 @@ public static class WorldLabMesh
                 frame,radius,materials.Water);
             if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
             WorldLabDecoration.Add(root,chunk.Decoration,frame,radius,
-                p=>p.X>=min.X&&p.X<=min.X+size&&p.Z>=min.Z&&p.Z<=min.Z+size);
+                p=>p.X>=min.X&&p.X<=min.X+size&&p.Z>=min.Z&&p.Z<=min.Z+size,
+                new LabSurfaceProjection(geometry,Transform3D.Identity).Project);
         }
         root.AddChild(SolidVolume(native.Seam,materials.Rock));
         return root;
@@ -129,7 +130,8 @@ public static class WorldLabMesh
             var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,tangent,radius,materials.Water);
             if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
             WorldLabDecoration.Add(root,chunk.Decoration,tangent,radius,
-                p=>build.Chunks.ContainsKey(BodyVolumeChunk.At(frame.ToWorld(new(p.X,p.Y,p.Z)))));
+                p=>build.Chunks.ContainsKey(BodyVolumeChunk.At(frame.ToWorld(new(p.X,p.Y,p.Z)))),
+                new LabSurfaceProjection(geometry,Transform3D.Identity).Project);
             yield return root;
         }
     }
@@ -164,7 +166,7 @@ public static class WorldLabMesh
         AddCollision(terrain);root.AddChild(terrain);
         var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,frame,radius,materials.Water);
         if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
-        WorldLabDecoration.Add(root,chunk.Decoration,frame,radius);
+        WorldLabDecoration.Add(root,chunk.Decoration,frame,radius,project:new LabSurfaceProjection(chunk.Mesh,terrain.Transform).Project);
         return root;
     }
 }
