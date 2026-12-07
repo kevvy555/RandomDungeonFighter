@@ -84,7 +84,7 @@ public sealed class GeologyColumn
             double bottom=Math.Min(top,horizon);
             if(bottom==top)continue;
             var rock=Rock(seed,p,radius,context,i);
-            layers.Add(new(seed.Identity("horizon:"+rock,i),names[i],rock.ToString(),GeologicalMaterialKind.HostRock,top,bottom));
+            layers.Add(new(seed.Identity("horizon",i),names[i],rock.ToString(),GeologicalMaterialKind.HostRock,top,bottom));
             top=bottom;
         }
         if(top>-radius)layers.Add(new(seed.Identity("mantle-context",0),"Deep interior context",HostLithology.Peridotite.ToString(),
