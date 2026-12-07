@@ -78,13 +78,20 @@ public partial class WorldLabNativeScenario : Node
     {
         _lab.SpawnCharacterNear(new(0,18));await Until(()=>_lab.HasCharacter&&_lab.CharacterGrounded,"spawn on unedited terrain");
         var p=_lab.CharacterPosition!.Value;var revision=_lab.ActiveEditRevision;
+        _lab.InspectGeology(25);
+        var geology=_lab.GeologyReport;
+        Check(geology.Contains("geology v1")&&geology.Contains("Original column"),"original geological column query");
         var miningClock=Stopwatch.StartNew();_monitorMining=true;
         _lab.AimCharacterAt(p+new Vector3(0,-1,-2));_lab.SetMiningRadius(1);_lab.MineAhead();
         await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>revision&&_lab.SparseActive,"first click publishes sparse edit");
         _monitorMining=false;miningClock.Stop();
         _lab.MarkJourney($"First click wall time {miningClock.Elapsed.TotalMilliseconds:F0} ms");
+        Check(_lab.LastSparseNativeReused>0,"first click retained original native surface nodes");
+        Check(_lab.LastSparseNativeStaged>0,"first click published affected native parts");
+        _lab.MarkJourney($"Sparse native staged {_lab.LastSparseNativeStaged}, reused {_lab.LastSparseNativeReused}, wall {_lab.LastSparseWallMilliseconds:F0} ms");
         Capture("first-click");
         _lab.TestDungeon();await Until(()=>!_lab.Busy&&_lab.ActiveEditRevision>revision+1,"sparse cave");
+        Check(_lab.LastSparseNativeReused>0,"expanded excavation retained unchanged native parts");
         await MoveTo(new(0,-12),"walk sparse cave");
         Check(_lab.CharacterPosition is {Y:<-2},"sparse collider supports underground actor");
         // Extend from the actual chamber with overlapping brushes and walk through.
