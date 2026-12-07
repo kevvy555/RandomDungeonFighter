@@ -80,7 +80,7 @@ public partial class WorldLabView
         RebaseLocalState(old,next);
         _surfaceStream.Rebase(address);_anchor=address;_surface=_surfaceStream.Snapshot();_originRebases++;
         if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
-        UpdateCamera();
+        if(ManualFlight)PresentShip();else UpdateCamera();
     }
 
     private void RebaseLocalState(LocalPlanetFrame old,LocalPlanetFrame next)
