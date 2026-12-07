@@ -15,7 +15,9 @@ internal static class SpatialResourceNoise
             var hash = planetSeed;
             hash = (hash * 397) ^ cellX;
             hash = (hash * 397) ^ cellZ;
-            hash = (hash * 397) ^ channel.GetHashCode(StringComparison.Ordinal);
+            // Runtime string hashing is process-randomized; the existing stable
+            // seed derivation preserves repeatability in the RDF imported copy.
+            hash = MineIT.WorldGeneration.Seeds.SeedDerivation.DeriveSubSeed(hash, channel);
             return (uint)hash / (double)uint.MaxValue;
         }
     }
