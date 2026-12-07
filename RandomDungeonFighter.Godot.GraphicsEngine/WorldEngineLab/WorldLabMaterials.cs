@@ -15,7 +15,8 @@ public sealed class WorldLabMaterials
     private readonly Dictionary<SurfaceWaterMaterialKey,Material> _water = new();
     public int MissingTextures { get; private set; }
     public ShaderMaterial Geology {get;}=LabGeologyAppearance.CreateMaterial();
-    public void SetGeologicalColours(bool enabled)=>Geology.SetShaderParameter("geological_colours",enabled);
+    public bool GeologicalColours {get;private set;}
+    public void SetGeologicalColours(bool enabled){GeologicalColours=enabled;Geology.SetShaderParameter("geological_colours",enabled);}
     public Material Surface { get; }
     public Material Rock { get; } = new StandardMaterial3D { AlbedoColor=new Color("#746c60"), Roughness=.95f,
         CullMode=BaseMaterial3D.CullModeEnum.Disabled };
