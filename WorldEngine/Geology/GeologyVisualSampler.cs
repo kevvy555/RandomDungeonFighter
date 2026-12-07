@@ -6,22 +6,13 @@ namespace WorldEngine.Geology;
 
 /// <summary>Derived visual/estimate sampling. Quantized radial column directions
 /// share expensive pristine queries; exact Column/Sample remain authoritative.
-/// A cache lives only for one CPU build.</summary>
+/// The pristine sampler owns a bounded derived cache.</summary>
 public sealed class GeologyVisualSampler(PlanetGeologySampler geology,double radius,double spacing=8)
 {
-    private readonly Dictionary<(long,long,long),GeologyColumn> _columns=new();
     public GeologicalSample Sample(MetricPosition position)
     {
-        var p=position.ToMetres();var projected=p.Normalize()*radius;
-        var key=((long)Math.Round(projected.X/spacing),(long)Math.Round(projected.Y/spacing),(long)Math.Round(projected.Z/spacing));
-        if(!_columns.TryGetValue(key,out var column))
-        {
-            var anchor=MetricPosition.FromMetres(position.FrameId!,new(key.Item1*spacing,key.Item2*spacing,key.Item3*spacing));
-            column=geology.Column(anchor);
-            if(_columns.Count>=4096)_columns.Clear();
-            _columns.Add(key,column);
-        }
-        return column.SampleAtDepth(Math.Min(column.MaximumDepthMetres,column.OriginalSurfaceElevation-(p.Length()-radius)));
+        var column=geology.VisualColumn(position,spacing);
+        return column.SampleAtDepth(Math.Min(column.MaximumDepthMetres,column.OriginalSurfaceElevation-(position.ToMetres().Length()-radius)));
     }
 
     public string[] Faces(BodyVolumeChunk key,DensityMesh mesh,CancellationToken token)
