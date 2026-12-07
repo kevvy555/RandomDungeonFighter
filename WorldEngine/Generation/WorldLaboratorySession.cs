@@ -7,6 +7,7 @@ using MineIT.WorldGeneration.Planet.Create;
 using MineIT.WorldGeneration.Planet.Definition;
 using MineIT.WorldGeneration.Terrain.Sampling;
 using WorldEngine.Terrain;
+using WorldEngine.Geology;
 using WorldEngine.Spatial;
 using MineIT.WorldGeneration.Planet.Types;
 using MineIT.WorldGeneration.Coordinates.CubeSphere;
@@ -20,6 +21,7 @@ public sealed class WorldLaboratorySession
     public IPlanetSurfaceSampler Surface { get; }
     public TerrainEdits Edits { get; }
     public PlanetDensityField Density { get; }
+    public PlanetGeologySampler Geology { get; }
     public int Seed { get; }
     public ReferenceFrameRegistry Frames { get; }
     public GenerationContentCatalog GenerationCatalog { get; }
@@ -39,6 +41,7 @@ public sealed class WorldLaboratorySession
         Ledger=ledger??new LabPlanetLedger(world.HomeSystem.Planets,world.ActivePlanetHeader);
         Edits=Ledger.EditsFor(world.Planet.PlanetId);
         Density=new(world.Planet,Surface);
+        Geology=new(world.Planet,Surface);
         Frames=frames??PlanetaryFrameFactory.Create(world.HomeSystem,world.ActivePlanetHeader,world.Planet.PlanetId);
     }
 
