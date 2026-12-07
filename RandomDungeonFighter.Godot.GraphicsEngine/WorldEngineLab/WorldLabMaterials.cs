@@ -13,7 +13,9 @@ public sealed class WorldLabMaterials
 {
     private readonly Dictionary<string,Texture2D> _textures = new(StringComparer.Ordinal);
     private readonly Dictionary<SurfaceWaterMaterialKey,Material> _water = new();
-    public int MissingTextures { get; private set; }
+    private readonly List<string> _missing=new();
+    public int MissingTextures=>_missing.Count;
+    public IReadOnlyList<string> MissingTextureNames=>_missing;
     public ShaderMaterial Geology {get;}=LabGeologyAppearance.CreateMaterial();
     public bool GeologicalColours {get;private set;}
     public void SetGeologicalColours(bool enabled){GeologicalColours=enabled;Geology.SetShaderParameter("geological_colours",enabled);}
@@ -85,7 +87,7 @@ public sealed class WorldLabMaterials
         }
         if(texture is null)
         {
-            MissingTextures++;
+            _missing.Add(name);
             texture=LabGeologyAppearance.GroundTexture(new Color(fallback));
         }
         _textures.Add(sourceUrl,texture);
