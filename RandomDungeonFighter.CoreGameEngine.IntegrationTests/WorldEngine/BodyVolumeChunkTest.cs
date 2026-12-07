@@ -48,6 +48,23 @@ public sealed class BodyVolumeChunkTest
     }
 
     [Test]
+    public void DensityWarmupUsesCanonicalSamplesAndReportsObservedInterpolationError()
+    {
+        var cache=new BodyVolumeMeshCache();
+        double Field(MetricPosition p)=>p.ToMetres().Y+.25*p.ToMetres().X;
+        var centre=MetricPosition.FromMetres("p",new(-15.5,3.5,2.5));
+        var warm=cache.WarmBase(centre,Field,CancellationToken.None);
+        Assert.That(warm.Samples,Is.EqualTo(343));
+        Assert.That(cache.BaseSampleCount,Is.EqualTo(343));
+        Assert.That(warm.ComparedSamples,Is.EqualTo(8));
+        Assert.That(warm.MaxObservedErrorMetres,Is.EqualTo(0).Within(1e-9));
+        int calls=0;
+        double Count(MetricPosition p){calls++;return Field(p);}
+        _=cache.SampleBase(centre,Count);
+        Assert.That(calls,Is.Zero);
+    }
+
+    [Test]
     public void AdjacentMeshesShareBoundaryPositionsAndNormals()
     {
         var a=new BodyVolumeChunk("p",0,0,0);
