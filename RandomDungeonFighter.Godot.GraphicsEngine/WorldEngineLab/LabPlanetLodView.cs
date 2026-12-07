@@ -29,6 +29,7 @@ public partial class LabPlanetLodView : Node3D
         if(!ReferenceEquals(_session,session))
         {
             _queue.CancelAll();foreach(var tile in _tiles.Values)tile.QueueFree();_tiles.Clear();_plan=null;_session=session;_maskedSurface=null;_maskedCount=0;
+            _material?.SetShaderParameter("local_count",0);
         }
         var radius=session.World.Planet.RadiusMeters;
         var distance=Math.Max(radius*.99,observer.Length());
