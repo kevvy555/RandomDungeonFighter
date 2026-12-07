@@ -2,6 +2,8 @@ using WorldEngine.Spatial;
 
 namespace WorldEngine.Terrain;
 
+public sealed record BaseDensityWarmup(int Samples,double Milliseconds,int ComparedSamples,double MaxObservedErrorMetres);
+
 /// <summary>Budgeted derived meshes. A chunk is reusable only if its ordered halo operation
 /// records are identical. The original sampler is immutable for this session.</summary>
 public sealed class BodyVolumeMeshCache(long budgetBytes=64*1024*1024)
@@ -46,6 +48,34 @@ public sealed class BodyVolumeMeshCache(long budgetBytes=64*1024*1024)
             result+=value*weight;
         }
         return result;
+    }
+    /// <summary>Explicit bounded warmup for the existing 4 m source lattice.
+    /// Runs on the same serialized build worker as normal volume sampling.
+    /// The eight off-lattice comparisons measure error, not a mathematical bound.</summary>
+    public BaseDensityWarmup WarmBase(MetricPosition centre,Func<MetricPosition,double> field,CancellationToken token)
+    {
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        var origin=BodyVolumeChunk.At(centre).Origin;
+        var offset=centre.RelativeTo(origin);
+        var anchor=origin.Translate(new(Math.Floor(offset.X/BaseSpacing)*BaseSpacing,
+            Math.Floor(offset.Y/BaseSpacing)*BaseSpacing,Math.Floor(offset.Z/BaseSpacing)*BaseSpacing));
+        int count=0;
+        for(int z=-3;z<=3;z++)for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++)
+        {
+            token.ThrowIfCancellationRequested();
+            _=SampleBase(anchor.Translate(new(x*BaseSpacing,y*BaseSpacing,z*BaseSpacing)),field);
+            count++;
+        }
+        double error=0;int compared=0;
+        foreach(int z in new[]{-2,2})foreach(int y in new[]{-2,2})foreach(int x in new[]{-2,2})
+        {
+            token.ThrowIfCancellationRequested();
+            var p=anchor.Translate(new(x,y,z));
+            var exact=field(p);
+            if(!double.IsFinite(exact))throw new InvalidOperationException("Non-finite original density.");
+            error=Math.Max(error,Math.Abs(exact-SampleBase(p,field)));compared++;
+        }
+        return new(count,watch.Elapsed.TotalMilliseconds,compared,error);
     }
     public DensityMesh Get(BodyVolumeChunk key,BodyVolumeEditIndex index,Func<MetricPosition,double> field,CancellationToken token)
     {
