@@ -31,6 +31,17 @@ public partial class WorldLabView
     public void SetSparseRadius(double radius)=>_sparseRadius=Math.Clamp(radius,32,128);
     public void SetSparseBudget(double budget)=>_sparseBudget=Math.Clamp((int)budget,64,1024);
     private MetricPosition SparseFocus()=>ActorFrame().ToWorld(Physical(_character?.Position??_focus));
+    public bool CanWarmDensity=>!Busy&&!FlightActive&&_session is not null&&_surface is not null&&
+        _mode is "Surface" or "Sparse excavation";
+    public void WarmDensity()
+    {
+        if(!CanWarmDensity)return;
+        var session=_session!;
+        var centre=ActorFrame().ToWorld(Physical(_character is null?_focus:_character.Position+Aim*3));
+        _sparseStreamingJob=true;
+        Start("Warming original density near focus...",token=>new(session,null,null,
+            Warmup:session.BodyMeshes.WarmBase(centre,session.Density.BaseDensity,token)));
+    }
 
     private static string SparseDiagnostics(BodyVolumeSceneBuild sparse)=>
         $"Sparse revision {sparse.Revision} | resident {sparse.Chunks.Count}/{sparse.IndexedChunks}\n"+
