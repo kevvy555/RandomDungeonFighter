@@ -425,6 +425,7 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Start(string message,Func<CancellationToken,JobResult> work)
     {
+        _sparseStarted=System.Diagnostics.Stopwatch.GetTimestamp();
         _surfaceStream.Suspend();
         _jobCancellation=CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var token=_jobCancellation.Token;
