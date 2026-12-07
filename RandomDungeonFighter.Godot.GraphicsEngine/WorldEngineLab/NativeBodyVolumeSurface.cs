@@ -6,8 +6,15 @@ using WorldEngine.Terrain;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 
+public sealed record BodySurfaceClip(SurfaceChunkMeshFactory.TerrainGeometry Outside,
+    IReadOnlyList<BodyVolumeChunk> Owners,
+    IReadOnlyDictionary<(BodyVolumeChunk Key,BodyChunkFace Face),List<BoundaryEdge>> Contours,
+    TerrainSurfaceVertex[] OriginalBody);
+
 public sealed record BodySurfaceJoin(IReadOnlyList<SurfaceChunkMeshFactory.TerrainGeometry> Outside,
-    IReadOnlyDictionary<BodyVolumeChunk,IReadOnlyList<DensityMesh>> Seams);
+    IReadOnlyDictionary<BodyVolumeChunk,IReadOnlyList<DensityMesh>> Seams,
+    IReadOnlyList<BodySurfaceClip> Clips,DensityMesh Original,
+    IReadOnlyDictionary<BodyVolumeChunk,DensityMesh> Volumes);
 
 /// <summary>CPU-only clipping of original height triangles against the union of resident
 /// body-fixed volume cubes. Exterior face transitions fill only the difference between
@@ -24,30 +31,56 @@ public static class NativeBodyVolumeSurface
 
     public static BodySurfaceJoin Build(LabSurfaceBuild surface,LocalPlanetFrame frame,double radius,
         IReadOnlyDictionary<BodyVolumeChunk,DensityMesh> volumes,BodyVolumeEditIndex edits,
-        Func<MetricPosition,double> field,CancellationToken token)
+        Func<MetricPosition,double> field,CancellationToken token,BodySurfaceJoin? previous=null)
     {
         var bodyOrigin=BodyVolumeChunk.At(frame.Anchor).Origin;
         var boxes=volumes.Keys.Select(key=>new Box(key,WorldLabMesh.Render(key.Origin.RelativeTo(bodyOrigin)),
             BodyChunkFace.All.Where(face=>!volumes.ContainsKey(face.Neighbour(key))).ToArray())).ToArray();
         var contours=boxes.SelectMany(b=>b.Exterior.Select(f=>(b.Key,Face:f))).ToDictionary(x=>x,_=>new List<BoundaryEdge>());
-        var originalVertices=new List<Vector3D>();var originalIndices=new List<int>();
-        var outside=new List<SurfaceChunkMeshFactory.TerrainGeometry>();
-        foreach(var chunk in surface.Chunks)
+        var clips=new List<BodySurfaceClip>();
+        for(int i=0;i<surface.Chunks.Count;i++)
         {
             token.ThrowIfCancellationRequested();
+            var chunk=surface.Chunks[i];
+            var prior=previous?.Clips[i];
             var source=new LocalPlanetFrame(frame.Anchor.FrameId!,radius,chunk.Centre);
-            var body=chunk.Mesh.Vertices.Select(v=>ToBody(v,source,bodyOrigin)).ToArray();
-            int offset=originalVertices.Count;
-            originalVertices.AddRange(body.Select(v=>Physical(v.Position)));
-            originalIndices.AddRange(chunk.Mesh.Indices.Select(i=>i+offset));
-            outside.Add(ClipChunk(body,chunk.Mesh.Indices,boxes,contours,frame,bodyOrigin,token));
+            var body=prior?.OriginalBody??chunk.Mesh.Vertices.Select(v=>ToBody(v,source,bodyOrigin)).ToArray();
+            // Conservative per-height-chunk broad phase. A body below the entire
+            // height mesh cannot own any of that mesh's triangles.
+            var nearby=boxes.Where(b=>Overlaps(body,b.Min)).ToArray();
+            var owners=nearby.Select(b=>b.Key).OrderBy(k=>k.X).ThenBy(k=>k.Y).ThenBy(k=>k.Z).ToArray();
+            BodySurfaceClip clip;
+            if(prior is not null&&prior.Owners.SequenceEqual(owners))clip=prior;
+            else
+            {
+                // Store contours for every face, not just currently exterior
+                // faces, so an adjacent cube can retire without re-clipping.
+                var local=nearby.SelectMany(b=>BodyChunkFace.All.Select(f=>(b.Key,Face:f)))
+                    .ToDictionary(x=>x,_=>new List<BoundaryEdge>());
+                var geometry=ClipChunk(body,chunk.Mesh.Indices,nearby,local,frame,bodyOrigin,token);
+                clip=new(geometry,owners,local,body);
+            }
+            clips.Add(clip);
+            foreach(var entry in clip.Contours)
+                if(contours.TryGetValue(entry.Key,out var edges))edges.AddRange(entry.Value);
         }
-        var original=new DensityMesh(originalVertices.ToArray(),[],originalIndices.ToArray(),edits.Revision);
+        var original=previous?.Original??BuildOriginal(surface,clips,edits.Revision);
         var seams=new Dictionary<BodyVolumeChunk,IReadOnlyList<DensityMesh>>();
         foreach(var box in boxes)
         {
             token.ThrowIfCancellationRequested();
-            var volume=volumes[box.Key];var list=new List<DensityMesh>();
+            var volume=volumes[box.Key];
+            if(previous is not null&&previous.Volumes.TryGetValue(box.Key,out var oldVolume)&&
+                ReferenceEquals(oldVolume.Vertices,volume.Vertices)&&
+                BodyChunkFace.All.All(face=>volumes.ContainsKey(face.Neighbour(box.Key))==
+                    previous.Volumes.ContainsKey(face.Neighbour(box.Key)))&&
+                previous.Seams.TryGetValue(box.Key,out var oldSeams))
+            {
+                // Original mesh and render frame are unchanged; same cube and
+                // neighbour occupancy imply identical original face contours.
+                seams.Add(box.Key,oldSeams);continue;
+            }
+            var list=new List<DensityMesh>();
             foreach(var face in box.Exterior)
             {
                 token.ThrowIfCancellationRequested();
@@ -64,7 +97,19 @@ public static class NativeBodyVolumeSurface
             }
             seams.Add(box.Key,list);
         }
-        return new(outside,seams);
+        return new(clips.Select(c=>c.Outside).ToArray(),seams,clips,original,volumes);
+    }
+
+    private static DensityMesh BuildOriginal(LabSurfaceBuild surface,IReadOnlyList<BodySurfaceClip> clips,long revision)
+    {
+        var vertices=new List<Vector3D>();var indices=new List<int>();
+        for(int i=0;i<clips.Count;i++)
+        {
+            int offset=vertices.Count;
+            vertices.AddRange(clips[i].OriginalBody.Select(v=>Physical(v.Position)));
+            indices.AddRange(surface.Chunks[i].Mesh.Indices.Select(n=>n+offset));
+        }
+        return new(vertices.ToArray(),[],indices.ToArray(),revision);
     }
 
     private static SurfaceChunkMeshFactory.TerrainGeometry ClipChunk(TerrainSurfaceVertex[] body,int[] indices,Box[] boxes,
@@ -84,7 +129,7 @@ public static class NativeBodyVolumeSurface
                 var inner=triangle;
                 foreach(var plane in planes){inner=Clip(inner,plane,true);if(inner.Count<3)break;}
                 if(inner.Count>=3)
-                    foreach(var face in box.Exterior)
+                    foreach(var face in BodyChunkFace.All)
                         for(int k=0;k<inner.Count;k++)
                             Edge(face,Physical(inner[k].Position-box.Min),Physical(inner[(k+1)%inner.Count].Position-box.Min),contours[(box.Key,face)]);
                 var remaining=new List<List<TerrainSurfaceVertex>>();
@@ -99,14 +144,14 @@ public static class NativeBodyVolumeSurface
                     }
                 }
                 pieces=remaining;
-                if(pieces.Count==0)break;
+                // Keep collecting original contours even if earlier owners consumed the triangle.
             }
             foreach(var piece in pieces)Triangulate(piece,vertices,result);
         }
         return new(vertices.Select(v=>ToLocal(v,frame,origin)).ToArray(),result.ToArray());
     }
 
-    private static bool Overlaps(List<TerrainSurfaceVertex> vertices,Vector3 min)
+    private static bool Overlaps(IEnumerable<TerrainSurfaceVertex> vertices,Vector3 min)
     {
         var max=min+Vector3.One*BodyVolumeChunk.Metres;
         return !vertices.All(v=>v.Position.X<min.X)&&!vertices.All(v=>v.Position.X>max.X)&&
