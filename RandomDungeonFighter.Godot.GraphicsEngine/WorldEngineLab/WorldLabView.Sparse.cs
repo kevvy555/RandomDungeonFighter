@@ -16,6 +16,7 @@ public partial class WorldLabView
     private int _sparseAttached,_sparseUploadTotal;
     private bool _incrementalSparseUpload;
     private string[] _sparseRetire=[];
+    private Dictionary<string,Node3D>? _promotionNodes;
     private long _sparseStarted;
     private double _sparseAttachMs,_sparseWallMs;
     private int _sparseNativeReused;
@@ -89,7 +90,7 @@ public partial class WorldLabView
         var previous=_sparseVolume;
         _incrementalSparseUpload=previous is not null&&_display is not null&&
             ReferenceEquals(previous.Surface,build.Surface);
-        HashSet<string>? dirty=null;_sparseRetire=[];
+        HashSet<string>? dirty=null;_sparseRetire=[];_promotionNodes=null;
         if(_incrementalSparseUpload)
         {
             var before=SparsePartNames(previous!).ToHashSet();
@@ -105,6 +106,24 @@ public partial class WorldLabView
                 for(int i=0;i<build.Join.Clips.Count;i++)
                     if(!ReferenceEquals(previous!.Join.Clips[i],build.Join.Clips[i]))dirty.Add($"Surface_{i}");
                 var delta=TerrainPartDelta<string>.Create(before,after,dirty.Contains);
+                dirty=delta.Stage.ToHashSet();_sparseRetire=delta.Retire.ToArray();
+            }
+        }
+        if(!_incrementalSparseUpload&&previous is null&&_mode=="Surface"&&_surfaceStream.Active&&
+            _display is not null&&ReferenceEquals(_surface,build.Surface))
+        {
+            var originals=new Dictionary<string,Node3D>();
+            for(int i=0;i<build.Surface.Chunks.Count;i++)
+            {
+                var node=_surfaceStream.ResidentNode(build.Surface.Chunks[i].Data.Coordinate);
+                if(node is not null&&node.GetParent()==_display)originals.Add($"Surface_{i}",node);
+            }
+            if(originals.Count==build.Surface.Chunks.Count)
+            {
+                _promotionNodes=originals;_incrementalSparseUpload=true;
+                var affected=build.Join.Clips.Select((clip,i)=>(clip,i))
+                    .Where(x=>x.clip.Owners.Count>0).Select(x=>$"Surface_{x.i}").ToHashSet();
+                var delta=TerrainPartDelta<string>.Create(originals.Keys,SparsePartNames(build),affected.Contains);
                 dirty=delta.Stage.ToHashSet();_sparseRetire=delta.Retire.ToArray();
             }
         }
@@ -143,7 +162,7 @@ public partial class WorldLabView
     private void CancelSparseUpload()
     {
         _pendingSparseParts?.Dispose();_pendingSparseParts=null;
-        _pendingSparseRoot?.Free();_pendingSparseRoot=null;_pendingSparse=null;_sparseStreamingJob=false;_incrementalSparseUpload=false;_sparseRetire=[];
+        _pendingSparseRoot?.Free();_pendingSparseRoot=null;_pendingSparse=null;_sparseStreamingJob=false;_incrementalSparseUpload=false;_sparseRetire=[];_promotionNodes=null;
     }
     private void CommitSparse(JobResult result,Node3D root)
     {
@@ -160,7 +179,8 @@ public partial class WorldLabView
         Action? commit=result.Candidate is { } candidate?()=>_session.Edits.Publish(candidate,result.ExpectedRevision):null;
         if(_incrementalSparseUpload)ReplaceDirtySparseParts(root,commit);
         else Replace(root,commit);
-        _incrementalSparseUpload=false;
+        if(_promotionNodes is not null)_surfaceStream.Detach();
+        _incrementalSparseUpload=false;_promotionNodes=null;
         _session.Ledger.MarkSparse(ActivePlanetId);
         if(result.Relocate){_focus=Vector3.Zero;_distance=800;_streamIntent=Vector3.Zero;}
         else if(_anchor!=build.Surface.Anchor){RebaseLocalState(old,next);_originRebases++;}
@@ -179,13 +199,19 @@ public partial class WorldLabView
     {
         var display=_display!;
         var incoming=staged.GetChildren().OfType<Node3D>().ToArray();
-        var outgoing=_sparseRetire.Select(name=>display.GetNodeOrNull<Node3D>(new NodePath(name))
-            ??throw new InvalidOperationException("Missing resident sparse mesh.")).ToArray();
+        var outgoing=_sparseRetire.Select(name=>_promotionNodes is not null?_promotionNodes[name]:
+            display.GetNodeOrNull<Node3D>(new NodePath(name))??throw new InvalidOperationException("Missing resident sparse mesh.")).ToArray();
         _terrainWireframe.Clear();
         var installed=new List<Node3D>();
+        var renamed=new List<(Node3D Node,StringName Name)>();
         try
         {
             foreach(var node in outgoing)display.RemoveChild(node);
+            if(_promotionNodes is not null)
+                foreach(var entry in _promotionNodes.Where(p=>p.Value.GetParent()==display))
+                {
+                    renamed.Add((entry.Value,entry.Value.Name));entry.Value.Name=entry.Key;
+                }
             foreach(var node in incoming)
             {
                 staged.RemoveChild(node);display.AddChild(node);installed.Add(node);
@@ -200,6 +226,7 @@ public partial class WorldLabView
         {
             _terrainWireframe.Clear();
             foreach(var node in installed){display.RemoveChild(node);node.QueueFree();}
+            foreach(var item in renamed)item.Node.Name=item.Name;
             foreach(var node in outgoing)if(node.GetParent() is null)display.AddChild(node);
             staged.Free();
             if(_wireframe)_terrainWireframe.Apply(display,true);
