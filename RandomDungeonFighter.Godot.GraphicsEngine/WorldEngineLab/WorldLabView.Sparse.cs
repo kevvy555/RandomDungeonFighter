@@ -43,7 +43,7 @@ public partial class WorldLabView
     private void QueueSparseBuild(TerrainEditSnapshot? candidate,MetricPosition centre,bool background)
     {
         if(Busy||_session is null||_surface is null)return;
-        var session=_session;var surface=_surface;var expected=session.Edits.Revision;
+        var session=_session;var surface=_surface;var expected=session.Edits.Revision;var previous=_sparseVolume;
         var committed=session.Edits.Snapshot();var snapshot=candidate??committed;
         var oldIds=committed.Operations.Select(e=>e.Id).ToHashSet();
         var added=snapshot.Operations.Where(e=>!oldIds.Contains(e.Id)).ToArray();
@@ -64,7 +64,7 @@ public partial class WorldLabView
                 // canonical location; only the derived render origin follows the actor.
                 current=current with {Anchor=address};
             }
-            var build=BodyVolumeSceneBuilder.Build(session,current,centre,snapshot,radius,budget,token,_progress);
+            var build=BodyVolumeSceneBuilder.Build(session,current,centre,snapshot,radius,budget,token,_progress,previous);
             if(added.SelectMany(BodyVolumeChunk.Affected).Any(key=>!build.Chunks.ContainsKey(key)))
                 throw new InvalidOperationException("Edit exceeds resident neighbourhood; move nearer or increase resident radius.");
             return new(session,current,null,Candidate:candidate,ExpectedRevision:expected,Sparse:build);
