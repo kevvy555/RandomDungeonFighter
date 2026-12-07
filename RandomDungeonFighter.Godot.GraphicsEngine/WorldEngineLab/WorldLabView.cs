@@ -80,6 +80,7 @@ public partial class WorldLabView : SubViewportContainer
     public string PhysicsDiagnostics=>_session is null?"No active world.":
         $"Gravity {_session.World.Planet.ArchetypeAttributes.Physics.GravityG*9.80665:F2} m/s2\n{(_probe is null?"No gravity probe":_probeStatus)}";
     public int MissingTextures=>_materials?.MissingTextures??0;
+    public string MissingTextureNames=>_materials is null?"":string.Join(", ",_materials.MissingTextureNames);
     public void SetWireframe(bool enabled)
     {
         _wireframe=enabled;_terrainWireframe.Apply(_display,enabled);
