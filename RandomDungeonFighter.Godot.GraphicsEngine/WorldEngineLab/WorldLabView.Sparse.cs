@@ -51,7 +51,7 @@ public partial class WorldLabView
         $"Radius {sparse.Radius:F0} m | 16 m chunks | 1 m samples\n"+
         $"Triangles {sparse.Chunks.Values.Sum(m=>m.Indices.Length/3):N0} | seams {sparse.Join.Seams.Values.Sum(s=>s.Count)}\n"+
         $"Mesh cache {sparse.CacheBytes/1048576d:F1} MiB | reused {sparse.CacheHits}/{sparse.CacheHits+sparse.CacheMisses}\n"+
-        $"CPU volume {sparse.VolumeMilliseconds:F0} ms | join {sparse.JoinMilliseconds:F0} ms | reused height {sparse.ReusedHeightChunks} | seams {sparse.ReusedSeams}";
+        $"CPU volume {sparse.VolumeMilliseconds:F0} ms | join {sparse.JoinMilliseconds:F0} ms | geology {sparse.GeologyMilliseconds:F0} ms | reused height {sparse.ReusedHeightChunks} | seams {sparse.ReusedSeams}";
 
     private IReadOnlyList<Guid> SparseLocalIds()
     {
