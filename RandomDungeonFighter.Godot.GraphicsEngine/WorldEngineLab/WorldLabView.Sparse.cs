@@ -200,7 +200,7 @@ public partial class WorldLabView
         {
             // Failed validation or lookup before attachment must not leak the
             // staged native meshes. Replace owns its normal rollback path.
-            if(GodotObject.IsInstanceValid(root)&&root.GetParent() is null)root.Free();
+            if(GodotObject.IsInstanceValid(root)&&root.GetParent() is null&&!root.IsQueuedForDeletion())root.Free();
             throw;
         }
         if(_promotionNodes is not null)_surfaceStream.Detach();
