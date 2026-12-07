@@ -55,7 +55,7 @@ public partial class WorldLabView
         else if(!Busy&&_fogElapsed+delta>=.5)
             _undergroundView=_session.Density.BaseDensity(ActorFrame().ToWorld(Physical(_camera.Position)))<-.25;
         _farPlanet.Visible=!_undergroundView;
-        if(!_undergroundView)_farPlanet.Tick(session,observer,axes,localView?_camera.Position:Vector3.Zero,delta,!Busy,localView);
+        if(!_undergroundView)_farPlanet.Tick(session,observer,axes,localView?_camera.Position:Vector3.Zero,delta,!Busy,localView,localView?_surface:null);
         _fogElapsed+=delta;
         if(_fogElapsed>=.5)
         {
