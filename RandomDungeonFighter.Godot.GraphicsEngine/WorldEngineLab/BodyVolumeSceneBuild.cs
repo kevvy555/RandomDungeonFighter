@@ -9,7 +9,10 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 public sealed record BodyVolumeSceneBuild(MetricPosition Centre,double Radius,LabSurfaceBuild Surface,
     IReadOnlyDictionary<BodyVolumeChunk,DensityMesh> Chunks,BodySurfaceJoin Join,long Revision,
     int IndexedChunks,int CacheHits,int CacheMisses,long CacheBytes,double Milliseconds,
-    double VolumeMilliseconds,double JoinMilliseconds,int ReusedHeightChunks,int ReusedSeams,IReadOnlyDictionary<DensityMesh,string[]> GeologicalFaces);
+    double VolumeMilliseconds,double JoinMilliseconds,int ReusedHeightChunks,int ReusedSeams)
+{
+    public IReadOnlyDictionary<DensityMesh,string[]> GeologicalFaces {get;init;}=new Dictionary<DensityMesh,string[]>();
+}
 
 public static class BodyVolumeSceneBuilder
 {
@@ -45,10 +48,10 @@ public static class BodyVolumeSceneBuilder
             foreach(var seam in join.Seams[pair.Key])
                 faces[seam]=previous is not null&&previous.GeologicalFaces.TryGetValue(seam,out var cached)?cached:visual.Faces(pair.Key,seam,token);
         }
-        return new(centre,radius,surface,chunks,join,snapshot.Revision,index.IndexedChunks,
+        return new BodyVolumeSceneBuild(centre,radius,surface,chunks,join,snapshot.Revision,index.IndexedChunks,
             session.BodyMeshes.Hits,session.BodyMeshes.Misses,session.BodyMeshes.Bytes,watch.Elapsed.TotalMilliseconds,
             volumeMs,watch.Elapsed.TotalMilliseconds-volumeMs,
             prior is null?0:join.Clips.Where((c,i)=>ReferenceEquals(c,prior.Clips[i])).Count(),
-            prior is null?0:join.Seams.Count(p=>prior.Seams.TryGetValue(p.Key,out var old)&&ReferenceEquals(old,p.Value)),faces);
+            prior is null?0:join.Seams.Count(p=>prior.Seams.TryGetValue(p.Key,out var old)&&ReferenceEquals(old,p.Value))) {GeologicalFaces=faces};
     }
 }
