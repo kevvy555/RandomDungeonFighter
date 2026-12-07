@@ -15,6 +15,10 @@ public partial class WorldLabView
     private IEnumerator<Node3D>? _pendingSparseParts;
     private int _sparseAttached,_sparseUploadTotal;
     private bool _incrementalSparseUpload;
+    private string[] _sparseRetire=[];
+    private long _sparseStarted;
+    private double _sparseAttachMs,_sparseWallMs;
+    private int _sparseNativeReused;
     private double _sparseRadius=64;
     private int _sparseBudget=256;
     private double _sparseRetrySeconds;
@@ -31,7 +35,8 @@ public partial class WorldLabView
         $"Sparse revision {sparse.Revision} | resident {sparse.Chunks.Count}/{sparse.IndexedChunks}\n"+
         $"Radius {sparse.Radius:F0} m | 16 m chunks | 1 m samples\n"+
         $"Triangles {sparse.Chunks.Values.Sum(m=>m.Indices.Length/3):N0} | seams {sparse.Join.Seams.Values.Sum(s=>s.Count)}\n"+
-        $"Mesh cache {sparse.CacheBytes/1048576d:F1} MiB | reused {sparse.CacheHits}/{sparse.CacheHits+sparse.CacheMisses}";
+        $"Mesh cache {sparse.CacheBytes/1048576d:F1} MiB | reused {sparse.CacheHits}/{sparse.CacheHits+sparse.CacheMisses}\n"+
+        $"CPU volume {sparse.VolumeMilliseconds:F0} ms | join {sparse.JoinMilliseconds:F0} ms | reused height {sparse.ReusedHeightChunks} | seams {sparse.ReusedSeams}";
 
     private IReadOnlyList<Guid> SparseLocalIds()
     {
@@ -53,6 +58,7 @@ public partial class WorldLabView
         bool rebase=offset.Length()>500;
         // Keep the existing colliders authoritative during character mining.
         _sparseStreamingJob=background||candidate is not null&&HasCharacter;
+        _sparseStarted=System.Diagnostics.Stopwatch.GetTimestamp();_sparseAttachMs=0;
         Start(background?"Streaming sparse neighbourhood...":"Building sparse excavation...",token=>
         {
             var current=surface;
@@ -78,26 +84,38 @@ public partial class WorldLabView
             build.Revision!=(result.Candidate?.Revision??_session.Edits.Revision))
             throw new InvalidOperationException("Sparse neighbourhood result is stale.");
         _pendingSparse=result;_pendingSparseRoot=new Node3D();_sparseAttached=0;
-        // Surface clipping depends on the resident cube union, not edit revision.
-        // When ownership and render frame are unchanged, retain the existing
-        // native height chunks and any volume mesh with the same halo signature.
+        // The render frame and source surface are the identity of native
+        // height parts. Compare actual cached geometry, not just edit revision.
         var previous=_sparseVolume;
         _incrementalSparseUpload=previous is not null&&_display is not null&&
-            ReferenceEquals(previous.Surface,build.Surface)&&previous.Chunks.Count==build.Chunks.Count&&
-            previous.Chunks.Keys.All(build.Chunks.ContainsKey);
-        HashSet<string>? dirty=null;
+            ReferenceEquals(previous.Surface,build.Surface);
+        HashSet<string>? dirty=null;_sparseRetire=[];
         if(_incrementalSparseUpload)
-            dirty=build.Chunks.Where(p=>!ReferenceEquals(previous!.Chunks[p.Key].Vertices,p.Value.Vertices))
-                .Select(p=>WorldLabMesh.SparseVolumeName(p.Key)).ToHashSet();
-        if(dirty is not null&&dirty.Any(name=>_display!.GetNodeOrNull<Node3D>(new NodePath(name)) is null))
         {
-            dirty=null;_incrementalSparseUpload=false;
+            var before=SparsePartNames(previous!).ToHashSet();
+            var after=SparsePartNames(build).ToHashSet();
+            if(before.Any(name=>_display!.GetNodeOrNull<Node3D>(new NodePath(name)) is null))
+                _incrementalSparseUpload=false;
+            else
+            {
+                dirty=build.Chunks.Where(p=>!previous!.Chunks.TryGetValue(p.Key,out var old)||
+                    !ReferenceEquals(old.Vertices,p.Value.Vertices)||
+                    !ReferenceEquals(previous.Join.Seams[p.Key],build.Join.Seams[p.Key]))
+                    .Select(p=>WorldLabMesh.SparseVolumeName(p.Key)).ToHashSet();
+                for(int i=0;i<build.Join.Clips.Count;i++)
+                    if(!ReferenceEquals(previous!.Join.Clips[i],build.Join.Clips[i]))dirty.Add($"Surface_{i}");
+                _sparseRetire=before.Except(after).Concat(dirty.Where(before.Contains)).Distinct().ToArray();
+            }
         }
         _sparseUploadTotal=dirty?.Count??build.Chunks.Count+build.Surface.Chunks.Count;
+        _sparseNativeReused=build.Chunks.Count+build.Surface.Chunks.Count-_sparseUploadTotal;
         _pendingSparseParts=WorldLabMesh.SparseParts(build,ActivePlanetId,_session.World.Planet.RadiusMeters,_materials!,_showWater,
             dirty is null?null:dirty.Contains).GetEnumerator();
         _progress.Report("Staging sparse meshes",0,_sparseUploadTotal);
     }
+
+    private static IEnumerable<string> SparsePartNames(BodyVolumeSceneBuild build)=>
+        build.Chunks.Keys.Select(WorldLabMesh.SparseVolumeName).Concat(Enumerable.Range(0,build.Surface.Chunks.Count).Select(i=>$"Surface_{i}"));
 
     private void AdvanceSparseUpload()
     {
@@ -106,9 +124,11 @@ public partial class WorldLabView
         {
             for(int i=0;i<_streamAttaches;i++)
             {
+                var stamp=System.Diagnostics.Stopwatch.GetTimestamp();
                 if(_pendingSparseParts!.MoveNext())
                 {
                     _pendingSparseRoot!.AddChild(_pendingSparseParts.Current);
+                    _sparseAttachMs+=System.Diagnostics.Stopwatch.GetElapsedTime(stamp).TotalMilliseconds;
                     _progress.Report("Staging sparse meshes",++_sparseAttached,_sparseUploadTotal);
                     continue;
                 }
@@ -122,7 +142,7 @@ public partial class WorldLabView
     private void CancelSparseUpload()
     {
         _pendingSparseParts?.Dispose();_pendingSparseParts=null;
-        _pendingSparseRoot?.Free();_pendingSparseRoot=null;_pendingSparse=null;_sparseStreamingJob=false;_incrementalSparseUpload=false;
+        _pendingSparseRoot?.Free();_pendingSparseRoot=null;_pendingSparse=null;_sparseStreamingJob=false;_incrementalSparseUpload=false;_sparseRetire=[];
     }
     private void CommitSparse(JobResult result,Node3D root)
     {
@@ -149,7 +169,8 @@ public partial class WorldLabView
         if(result.Candidate is not null)RememberPlanetSite();
         if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
         UpdateCamera();MarkJourney("Sparse neighbourhood published");
-        Publish($"Sparse terrain revision {build.Revision}: {build.Chunks.Count} resident / {build.IndexedChunks} indexed chunks, {build.CacheHits} reused | {build.Milliseconds:F0} ms CPU.");
+        _sparseWallMs=_sparseStarted==0?0:System.Diagnostics.Stopwatch.GetElapsedTime(_sparseStarted).TotalMilliseconds;
+        Publish($"Sparse revision {build.Revision}: {build.Chunks.Count}/{build.IndexedChunks} resident; CPU {build.Milliseconds:F0} ms; native staged {_sparseUploadTotal}, reused {_sparseNativeReused}; attach {_sparseAttachMs:F1} ms; wall {_sparseWallMs:F0} ms.");
         RecordBenchmark(build.Milliseconds,build.Chunks.Count,build.CacheHits,build.CacheBytes);
     }
 
@@ -157,7 +178,7 @@ public partial class WorldLabView
     {
         var display=_display!;
         var incoming=staged.GetChildren().OfType<Node3D>().ToArray();
-        var outgoing=incoming.Select(n=>display.GetNodeOrNull<Node3D>(new NodePath(n.Name.ToString()))
+        var outgoing=_sparseRetire.Select(name=>display.GetNodeOrNull<Node3D>(new NodePath(name))
             ??throw new InvalidOperationException("Missing resident sparse mesh.")).ToArray();
         _terrainWireframe.Clear();
         var installed=new List<Node3D>();
