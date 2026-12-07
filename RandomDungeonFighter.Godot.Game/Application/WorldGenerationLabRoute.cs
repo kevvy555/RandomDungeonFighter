@@ -132,7 +132,10 @@ public static class WorldGenerationLabRoute
         var row=page.ButtonRow(section);
         page.Action(row,"Deploy",preview.SpawnShip,()=>preview.CanSpawnShip,"Create a primitive ship on a clear nearby pad.");
         page.Action(row,"Board",preview.BoardShip,()=>preview.CanBoard,"Board within five metres.");
-        page.Action(row,"Launch",preview.LaunchShip,()=>preview.CanLaunch,"Ascend into the solar-system frame.");
+        page.Action(row,"Launch",preview.LaunchShip,()=>preview.CanLaunch||preview.ManualFlight&&!preview.Busy,"Ascend into the solar-system frame.");
+        page.Action(section,"Manual takeoff",preview.ManualTakeoff,()=>preview.CanManualTakeoff,"WASD moves relative to orbit camera; E rises, Q descends. Click viewport to focus.");
+        page.Action(section,"Land here",preview.RequestManualLand,()=>preview.CanManualLand,"Descend onto a checked dry level pad beneath the ship.");
+        var speed=page.Number(section,"Flight m/s",100,10,500,10,"Manual atmospheric speed; holds for missing terrain.");speed.ValueChanged+=preview.SetManualSpeed;
         page.Action(row,"Exit",preview.DisembarkShip,()=>preview.CanDisembark,"Disembark onto clear ground.");
         page.Action(row,"Remove",preview.RemoveLandedShip,()=>preview.CanRemoveShip,"Remove the landed laboratory ship; retained edits are not affected.");
         var destination=new OptionButton {TooltipText="Select a generated rocky planet in the same system.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
