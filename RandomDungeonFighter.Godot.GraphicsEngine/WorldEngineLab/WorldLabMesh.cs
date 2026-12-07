@@ -108,16 +108,22 @@ public static class WorldLabMesh
             var node=new Node3D {Name=name};
             Vector3 Axis(Vector3D axis)=>new((float)Vector3D.Dot(axis,frame.East),(float)Vector3D.Dot(axis,frame.Up),(float)Vector3D.Dot(axis,frame.North));
             node.Transform=new(new Basis(Axis(new(1,0,0)),Axis(new(0,1,0)),Axis(new(0,0,1))),Render(frame.ToLocal(key.Origin)));
-            if(sourceVertices.Length==0)
+            foreach(var mesh in new[]{pair.Value}.Concat(build.Join.Seams[key]))
             {
-                node.AddChild(SolidVolume(pair.Value,materials.Rock));
-                foreach(var seam in build.Join.Seams[key])node.AddChild(SolidVolume(seam,materials.Rock));
-            }
-            else
-            {
+                var labels=build.GeologicalFaces[mesh];
+                if(sourceVertices.Length==0)
+                {
+                    var fallback=labels.Select(n=>n=="surface"?"weathered_rock":n).ToArray();
+                    var geology=LabGeologyAppearance.MeshFor(mesh,fallback,materials.Geology);
+                    AddCollision(geology);node.AddChild(geology);
+                    continue;
+                }
                 var template=sourceVertices.MinBy(v=>v.Position.DistanceSquaredTo(node.Position));
-                node.AddChild(SparseTerrainMesh(pair.Value,node.Transform,template,materials.Surface));
-                foreach(var seam in build.Join.Seams[key])node.AddChild(SparseTerrainMesh(seam,node.Transform,template,materials.Surface));
+                var top=mesh.Indices.Where((_,i)=>labels[i/3]=="surface").ToArray();
+                if(top.Length>0)node.AddChild(SparseTerrainMesh(mesh with {Indices=top},node.Transform,template,materials.Surface));
+                var exposed=LabGeologyAppearance.MeshFor(mesh,labels,materials.Geology);
+                if(exposed.Mesh!.GetSurfaceCount()>0){AddCollision(exposed);node.AddChild(exposed);}
+                else exposed.Free();
             }
             yield return node;
         }
