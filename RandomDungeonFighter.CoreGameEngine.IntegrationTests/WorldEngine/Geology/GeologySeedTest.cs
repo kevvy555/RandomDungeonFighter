@@ -11,6 +11,8 @@ public sealed class GeologySeedTest
         var a=new GeologySeed(1729,"planet-a",1);
         var b=new GeologySeed(1729,"planet-a",1);
         var p=new Vector3D(-16.25,1024.5,33);
+        // Versioned golden fixture for stable signed coordinate encoding.
+        Assert.That(a.Hash("fold",-1,2,3),Is.EqualTo(0x892c0436234d8ce0UL));
         var before=a.Noise("fold",p,100);
         _=b.Noise("unrelated",new(900,80,-12),100);
         Assert.That(b.Noise("fold",p,100),Is.EqualTo(before));
