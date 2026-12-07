@@ -1,4 +1,5 @@
 using WorldEngine.Diagnostics;
+using WorldEngine.Geology;
 using WorldEngine.Generation;
 using WorldEngine.Spatial;
 using WorldEngine.Terrain;
@@ -8,7 +9,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 public sealed record BodyVolumeSceneBuild(MetricPosition Centre,double Radius,LabSurfaceBuild Surface,
     IReadOnlyDictionary<BodyVolumeChunk,DensityMesh> Chunks,BodySurfaceJoin Join,long Revision,
     int IndexedChunks,int CacheHits,int CacheMisses,long CacheBytes,double Milliseconds,
-    double VolumeMilliseconds,double JoinMilliseconds,int ReusedHeightChunks,int ReusedSeams);
+    double VolumeMilliseconds,double JoinMilliseconds,int ReusedHeightChunks,int ReusedSeams,IReadOnlyDictionary<DensityMesh,string[]> GeologicalFaces);
 
 public static class BodyVolumeSceneBuilder
 {
@@ -32,10 +33,22 @@ public static class BodyVolumeSceneBuilder
         var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor);
         progress?.Report("Joining sparse volume and height terrain");
         var join=NativeBodyVolumeSurface.Build(surface,frame,session.World.Planet.RadiusMeters,chunks,index,BaseDensity,token,prior);
+        var visual=new GeologyVisualSampler(session.Geology,session.World.Planet.RadiusMeters);
+        var faces=new Dictionary<DensityMesh,string[]>();
+        progress?.Report("Classifying exposed geology");
+        foreach(var pair in chunks)
+        {
+            var old=previous?.Chunks.GetValueOrDefault(pair.Key);
+            if(old is not null&&ReferenceEquals(old.Vertices,pair.Value.Vertices)&&previous!.GeologicalFaces.TryGetValue(old,out var labels))
+                faces[pair.Value]=labels;
+            else faces[pair.Value]=visual.Faces(pair.Key,pair.Value,token);
+            foreach(var seam in join.Seams[pair.Key])
+                faces[seam]=previous is not null&&previous.GeologicalFaces.TryGetValue(seam,out var cached)?cached:visual.Faces(pair.Key,seam,token);
+        }
         return new(centre,radius,surface,chunks,join,snapshot.Revision,index.IndexedChunks,
             session.BodyMeshes.Hits,session.BodyMeshes.Misses,session.BodyMeshes.Bytes,watch.Elapsed.TotalMilliseconds,
             volumeMs,watch.Elapsed.TotalMilliseconds-volumeMs,
             prior is null?0:join.Clips.Where((c,i)=>ReferenceEquals(c,prior.Clips[i])).Count(),
-            prior is null?0:join.Seams.Count(p=>prior.Seams.TryGetValue(p.Key,out var old)&&ReferenceEquals(old,p.Value)));
+            prior is null?0:join.Seams.Count(p=>prior.Seams.TryGetValue(p.Key,out var old)&&ReferenceEquals(old,p.Value)),faces);
     }
 }
