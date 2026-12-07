@@ -11,7 +11,11 @@ public partial class WorldLabView
     private float _lookYaw,_lookPitch;
     private double _mineRadius=1.5,_mineDepth=1;
     public void SetMiningDepth(double depth)=>_mineDepth=Math.Clamp(depth,1,100);
-    public string MiningGeology=>_miningGeology;
+    private WorldEngine.Generation.WorldLaboratorySession? _miningGeologySession;
+    public string MiningGeology=>ReferenceEquals(_session,_miningGeologySession)?_miningGeology:"Aim at ground and inspect target or mine.";
+    private bool _inspectTarget;
+    public bool CanInspectMiningTarget=>!Busy&&HasCharacter&&!FlightActive;
+    public void InspectMiningTarget(){if(CanInspectMiningTarget)_inspectTarget=true;}
     private string _miningGeology="Aim at ground and mine to inspect material.";
     private MetricPosition? _actorRebase;
     private Vector3D _actorVelocityWorld;
@@ -49,7 +53,7 @@ public partial class WorldLabView
     }
     public void RemoveCharacter()
     {
-        _pendingSpawn=false;_pendingJump=false;_actorRebase=null;_characterMoveTarget=null;_pendingMine=false;
+        _pendingSpawn=false;_pendingJump=false;_actorRebase=null;_characterMoveTarget=null;_pendingMine=false;_inspectTarget=false;
         if(_character is not null){_scene.RemoveChild(_character);_character.QueueFree();_character=null;}
         if(_camera is not null)UpdateCamera();
     }
@@ -153,14 +157,32 @@ public partial class WorldLabView
     }
     private bool _pendingMine;
     public void MineAhead()=>_pendingMine=true;
+    private bool TryMiningHit(out Vector3 point)
+    {
+        point=default;if(_character is null)return false;
+        var eye=_character.Position+Vector3.Up*.65f;
+        var hit=_scene.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye,eye+Aim*6,1));
+        if(hit.Count==0)return false;
+        point=hit["position"].AsVector3();return true;
+    }
+    private void ReadMiningTarget()
+    {
+        _inspectTarget=false;if(!CanInspectMiningTarget||_session is null)return;
+        _miningGeologySession=_session;
+        if(!TryMiningHit(out var point)){_miningGeology="No terrain within mining reach.";Publish(_miningGeology);return;}
+        try
+        {
+            var material=_session.Geology.Sample(ActorFrame().ToWorld(Physical(point+Aim*.1f)));
+            _miningGeology=$"Target original material: {material.Material??"unclassified"} | original depth {material.OriginalDepthMetres:F1} m";
+            Publish(_miningGeology);
+        }
+        catch(Exception error){_miningGeology="Target query failed: "+error.Message;Publish(_miningGeology);}
+    }
     private void ExecuteMining()
     {
         _pendingMine=false;if(Busy||_character is null)return;
         if(!CanEdit&&_mode!="Surface"){Publish("Mining requires a resident terrain collider.");return;}
-        var eye=_character.Position+Vector3.Up*.65f;
-        var hit=_scene.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(eye,eye+Aim*6,1));
-        if(hit.Count==0){Publish("No terrain within mining reach.");return;}
-        var point=hit["position"].AsVector3();
+        if(!TryMiningHit(out var point)){Publish("No terrain within mining reach.");return;}
         var frame=ActorFrame();
         var target=frame.ToWorld(Physical(point));
         var direction=frame.East*Aim.X+frame.Up*Aim.Y+frame.North*Aim.Z;
@@ -184,6 +206,7 @@ public partial class WorldLabView
     private void StepCharacter(float delta)
     {
         if(_pendingSpawn&&!Busy)FinishSpawn();
+        if(_inspectTarget&&!Busy)ReadMiningTarget();
         if(_pendingMine&&!Busy)ExecuteMining();
         if(_character is null||Busy&&!_sparseStreamingJob||_mode is not ("Surface" or "Excavation" or "Sparse excavation"))return;
         var move=Vector3.Zero;
