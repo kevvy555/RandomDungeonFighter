@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
 public partial class WorldLabView : SubViewportContainer
 {
-    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false,CubeSphereSurfaceAddress? FlightSite=null,BodyVolumeSceneBuild? Sparse=null,bool Relocate=false,BaseDensityWarmup? Warmup=null);
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false,CubeSphereSurfaceAddress? FlightSite=null,BodyVolumeSceneBuild? Sparse=null,bool Relocate=false,BaseDensityWarmup? Warmup=null,string? MiningReport=null);
     private readonly CancellationTokenSource _lifetime=new();
     private CancellationTokenSource? _jobCancellation;
     private readonly LabLoadProgress _progress=new();
