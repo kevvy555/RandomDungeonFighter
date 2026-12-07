@@ -31,11 +31,12 @@ public partial class WorldLabView
     private void TickSurfaceStream()
     {
         _surfaceStream.Reap();
-        if(!_streamEnabled||Busy||_benchmarkRemaining>0||_mode!="Surface"||!_surfaceStream.Active||_session is null||FlightActive)return;
+        if(!_streamEnabled||Busy||_benchmarkRemaining>0||_mode!="Surface"||!_surfaceStream.Active||_session is null||FlightActive&&!ManualFlight)return;
         if(!HasFocus()&&_character is null)_streamIntent=Vector3.Zero;
-        var frame=ActorFrame();var local=_character?.Position??_focus;
+        var frame=ActorFrame();var local=ManualFlight&&ShipLocalPosition is { } ship?ship:_character?.Position??_focus;
         var position=frame.ToWorld(Physical(local));
-        var velocity=frame.East*_streamIntent.X+frame.Up*_streamIntent.Y+frame.North*_streamIntent.Z;
+        var velocity=ManualFlight?_flight!.Motion.Velocity:frame.East*_streamIntent.X+frame.Up*_streamIntent.Y+frame.North*_streamIntent.Z;
+        if(ManualFlight){var direction=new Vector3(-MathF.Sin(_shipYaw),0,-MathF.Cos(_shipYaw))*Axis(Key.W,Key.S)+new Vector3(MathF.Cos(_shipYaw),0,-MathF.Sin(_shipYaw))*Axis(Key.D,Key.A);velocity=(frame.East*direction.X+frame.North*direction.Z)*_manualSpeed;}
         bool changed=false;
         try
         {
