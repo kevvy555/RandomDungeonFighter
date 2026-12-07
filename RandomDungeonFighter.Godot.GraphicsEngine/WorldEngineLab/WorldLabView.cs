@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
 public partial class WorldLabView : SubViewportContainer
 {
-    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false,CubeSphereSurfaceAddress? FlightSite=null,BodyVolumeSceneBuild? Sparse=null,bool Relocate=false,BaseDensityWarmup? Warmup=null,string? MiningReport=null);
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false,CubeSphereSurfaceAddress? FlightSite=null,BodyVolumeSceneBuild? Sparse=null,bool Relocate=false,BaseDensityWarmup? Warmup=null,string? MiningReport=null,WorldEngine.Geology.GeologySection? GeologySection=null);
     private readonly CancellationTokenSource _lifetime=new();
     private CancellationTokenSource? _jobCancellation;
     private readonly LabLoadProgress _progress=new();
@@ -466,6 +466,7 @@ public partial class WorldLabView : SubViewportContainer
         if(_pendingSurfaceChunks is not null) UploadNextChunk();
         if(HasFocus()&&(!Busy||_sparseStreamingJob)&&!HasCharacter&&!HasShip) Move((float)Math.Min(delta,.1));
         TickSurfaceStream();TickSparseResidency();TickPlanetPresentation(delta);
+        if(_materials is not null&&_materials.GeologicalColours!=_geologicalColours)_materials.SetGeologicalColours(_geologicalColours);
         _statusElapsed+=delta;
         if(_statusElapsed>=.5)
         {
@@ -476,6 +477,11 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Apply(JobResult result)
     {
+        if(result.GeologySection is { } section)
+        {
+            if(!ReferenceEquals(result.Session,_session))throw new InvalidOperationException("Stale geology section.");
+            GeologySectionReady?.Invoke(section);Publish("Original geological section ready; no terrain changes.");return;
+        }
         if(result.Warmup is { } warm)
         {
             _sparseStreamingJob=false;
