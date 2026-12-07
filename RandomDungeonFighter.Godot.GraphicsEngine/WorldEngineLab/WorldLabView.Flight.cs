@@ -96,9 +96,9 @@ public partial class WorldLabView
     public void DisembarkShip(){if(CanDisembark)_requestDisembark=true;}
     public void LaunchShip()
     {
-        if(!CanLaunch)return;
+        if(!CanLaunch&&!ManualFlight||Busy)return;
         RememberPlanetSite();
-        _flight!.Launch();MarkJourney("Takeoff");GrabFocus();Publish("Ascending under radial gravity. WASD steers; altitude and time are physical.");
+        if(ManualFlight)_flight!.LeaveAtmosphere();else _flight!.Launch();MarkJourney("Takeoff");GrabFocus();Publish("Ascending under radial gravity. WASD steers; altitude and time are physical.");
     }
     public void AbortCruise()
     {
@@ -348,6 +348,8 @@ public partial class WorldLabView
         {
             switch(_flight.Phase)
             {
+                case LabFlightPhase.Atmospheric:
+                    StepAtmospheric(delta);break;
                 case LabFlightPhase.Ascent:
                     var frame=ActorFrame();
                     var altitude=_flight.Motion.Position.ToMetres().Length()-_session!.World.Planet.RadiusMeters;
