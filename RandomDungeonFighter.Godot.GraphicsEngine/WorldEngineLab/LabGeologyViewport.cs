@@ -22,8 +22,8 @@ public partial class LabGeologyViewport : SubViewportContainer
         var viewport=new SubViewport {OwnWorld3D=true,Size=new Vector2I(900,500),
             RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
         AddChild(viewport);_scene=new Node3D();viewport.AddChild(_scene);
-        _scene.AddChild(new WorldEnvironment {Environment=new Godot.Environment
-        {BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color("#202932")}});
+        _scene.AddChild(new WorldEnvironment {Environment=new global::Godot.Environment
+        {BackgroundMode=global::Godot.Environment.BGMode.Color,BackgroundColor=new Color("#202932")}});
         _camera=new Camera3D {Current=true,Near=.01f,Far=100};_scene.AddChild(_camera);
         UpdateCamera();Rebuild();
     }
@@ -127,7 +127,7 @@ public partial class LabGeologyViewport : SubViewportContainer
             var mesh=new ArrayMesh();
             if(_vertices.Count>0)
             {
-                var arrays=new Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
+                var arrays=new global::Godot.Collections.Array();arrays.Resize((int)Mesh.ArrayType.Max);
                 arrays[(int)Mesh.ArrayType.Vertex]=_vertices.ToArray();arrays[(int)Mesh.ArrayType.Color]=_colours.ToArray();
                 mesh.AddSurfaceFromArrays(wire?Mesh.PrimitiveType.Lines:Mesh.PrimitiveType.Triangles,arrays);
             }
