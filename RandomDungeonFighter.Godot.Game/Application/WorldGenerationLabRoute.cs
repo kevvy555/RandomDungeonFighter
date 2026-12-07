@@ -154,6 +154,7 @@ public static class WorldGenerationLabRoute
         var radius=page.Number(section,"Mine radius",1.5,.5,4,.1,"Size of the spherical mining brush.");
         radius.ValueChanged+=preview.SetMiningRadius;
         var power=page.Number(section,"Dig depth m",1,1,100,1,"Distance into ground along aim; brush radius controls width. Large edits may take longer.");power.ValueChanged+=preview.SetMiningDepth;
+        page.Action(section,"Inspect target",preview.InspectMiningTarget,()=>preview.CanInspectMiningTarget,"Read original geology at the aimed collider without mining.");
         var material=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,Text=preview.MiningGeology};section.AddChild(material);
         preview.StatusChanged+=_=>material.Text=preview.MiningGeology;
     }
