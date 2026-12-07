@@ -3,7 +3,7 @@ using WorldEngine.Spatial;
 
 namespace WorldEngine.Motion;
 
-public enum LabFlightPhase { Landed, Boarded, Ascent, Space, Cruise, Approach, Descent }
+public enum LabFlightPhase { Landed, Boarded, Ascent, Space, Cruise, Approach, Descent, Atmospheric }
 
 /// <summary>SI position and velocity remain authoritative; render scaling is separate.
 /// Guided legs are cubic trajectories with endpoint velocity continuity, not instantaneous teleportation.
@@ -47,6 +47,20 @@ public sealed class LabFlight
     }
     public void Disembark(){Require(LabFlightPhase.Boarded);Phase=LabFlightPhase.Landed;}
     public void Launch(){Require(LabFlightPhase.Boarded);Phase=LabFlightPhase.Ascent;}
+    public void BeginAtmospheric(){Require(LabFlightPhase.Boarded);Phase=LabFlightPhase.Atmospheric;}
+    public void MoveAtmospheric(MetricPosition position,double dt)
+    {
+        Require(LabFlightPhase.Atmospheric);CheckDelta(dt);
+        if(position.FrameId!=PlanetId)throw new ArgumentException("Wrong atmospheric frame.");
+        Motion=new(position,position.RelativeTo(Motion.Position)/dt);Epoch+=dt;
+    }
+    public void BeginLocalDescent(MetricPosition pad,double duration)
+    {
+        Require(LabFlightPhase.Atmospheric);
+        if(pad.FrameId!=PlanetId)throw new ArgumentException("Wrong pad frame.");
+        Motion=new(Motion.Position,default);StartLeg(new(pad,default),duration,LabFlightPhase.Descent);
+    }
+    public void LeaveAtmosphere(){Require(LabFlightPhase.Atmospheric);Phase=LabFlightPhase.Ascent;}
 
     public void Ascend(double dt,double escapeRadius,Vector3D steering=default)
     {
