@@ -93,6 +93,7 @@ public static class WorldGenerationLabRoute
         page.Action(loads,"Resume",preview.ResumeExcavation,()=>preview.CanLoadPatch,"Return to the active excavation.");
         var sparse=page.Number(terrain,"Resident m",64,32,128,16,"Sparse neighbourhood radius; edits outside remain retained.");sparse.ValueChanged+=preview.SetSparseRadius;
         var sparseBudget=page.Number(terrain,"Chunk budget",256,64,1024,64,"Maximum resident sparse body chunks; never limits the edit ledger.");sparseBudget.ValueChanged+=preview.SetSparseBudget;
+        page.Action(terrain,"Prewarm density",preview.WarmDensity,()=>preview.CanWarmDensity,"Warm 343 original lattice samples near the character aim or camera focus; compare eight exact samples without editing terrain.");
         var shape=new OptionButton {TooltipText="Brush shape: sphere, box or capsule.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var s in Enum.GetValues<BrushKind>())shape.AddItem(s.ToString(),(int)s);
         terrain.AddChild(shape);
