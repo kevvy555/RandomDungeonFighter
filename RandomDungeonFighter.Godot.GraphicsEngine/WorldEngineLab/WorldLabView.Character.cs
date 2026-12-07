@@ -9,7 +9,10 @@ public partial class WorldLabView
     private LabCharacter? _character;
     private bool _firstPerson=true,_headlamp=true,_pendingSpawn,_pendingJump;
     private float _lookYaw,_lookPitch;
-    private double _mineRadius=1.5;
+    private double _mineRadius=1.5,_mineDepth=1;
+    public void SetMiningDepth(double depth)=>_mineDepth=Math.Clamp(depth,1,100);
+    public string MiningGeology=>_miningGeology;
+    private string _miningGeology="Aim at ground and mine to inspect material.";
     private MetricPosition? _actorRebase;
     private Vector3D _actorVelocityWorld;
     private Vector2? _characterMoveTarget;
@@ -159,16 +162,22 @@ public partial class WorldLabView
         if(hit.Count==0){Publish("No terrain within mining reach.");return;}
         var point=hit["position"].AsVector3();
         var frame=ActorFrame();
-        var centre=frame.ToWorld(Physical(point+Aim*(float)(_mineRadius*.25)));
-        var edit=new Excavation(Guid.NewGuid(),EditKind.Remove,BrushKind.Sphere,centre,new(_mineRadius,_mineRadius,_mineRadius));
-        if(_mode=="Surface"&&_surfaceStream.Active&&_volume is not null)
+        var target=frame.ToWorld(Physical(point));
+        var direction=frame.East*Aim.X+frame.Up*Aim.Y+frame.North*Aim.Z;
+        if(_volume is not null&&_sparseVolume is null)
+        {Publish("Deep mining uses sparse terrain. Reset legacy edits and return to ordinary surface first.");return;}
+        try
         {
-            // Anchor the temporary compatibility patch at the actual hit, not the
-            // distant diagnostic origin. Rebase preserves actor/camera/ship poses.
-            var address=PlanetCoordinates.ToSurface(frame.ToWorld(Physical(point)),_session!.World.Planet.RadiusMeters);
-            RebaseStream(address);
+            var edit=MiningBrush.Create(Guid.NewGuid(),target,direction,_mineDepth,_mineRadius);
+            if(ShipBlocksEdit(edit))throw new InvalidOperationException("Edit overlaps the landed ship pad.");
+            var candidate=_session!.Edits.Propose([edit]);
+            // A 100 m brush must fit the entire affected neighbourhood rather
+            // than committing a truncated edit. Radius expands only for this job.
+            var required=Math.Max(_sparseRadius,_mineDepth+24);
+            QueueSparseBuild(candidate,SparseFocus(),false,required,edit,target.Translate(direction*.1));
         }
-        ProposeEdits([edit]);
+        catch(Exception error) when(error is ArgumentException or InvalidOperationException)
+        {Publish("Edit rejected: "+error.Message);}
     }
     private bool ActorBlocksAddition(Excavation edit)=>_character is not null&&edit.Kind==EditKind.Add&&
         edit.Distance(ActorFrame().ToWorld(Physical(_character.Position)))<LabCharacter.Height/2+.1;
