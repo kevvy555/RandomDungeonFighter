@@ -60,6 +60,7 @@ public static class WorldGenerationLabRoute
         BuildTerrain(page,preview);
         BuildCharacter(page,preview);
         BuildShip(page,preview);
+        BuildGeology(page,preview);
         var bench=page.Section("Benchmarks","Run repeatable CPU rebuilds or a 2 km surface route; export actual measured frame intervals and memory.", "Benchmarks");
         var runs=page.ButtonRow(bench);
         page.Action(runs,"Rebuild x5",preview.Benchmark,()=>preview.CanBenchmark,"Benchmark the current surface or density view.");
@@ -69,6 +70,17 @@ public static class WorldGenerationLabRoute
         page.Action(journey,"Record trip",preview.StartJourneyCapture,()=>!preview.JourneyRecording,"Record actual frame intervals and memory across the journey.");
         page.Action(journey,"Stop",preview.FinishJourneyCapture,()=>preview.JourneyRecording,"Finish the current journey capture.");
         page.Action(journey,"Export trip",preview.ExportJourney,()=>preview.CanExportJourney,"Export the recorded journey JSON.");
+    }
+
+    private static void BuildGeology(CompactLabPage page,WorldLabView preview)
+    {
+        var section=page.Section("Original geology","Inspect the original column beneath the character or camera focus. Player edits never move its horizons. This first batch does not generate ore bodies.", "Geology");
+        var depth=page.Number(section,"Depth m",25,0,500000,1,"Depth below original ground, clamped to the planet centre.",false);
+        var report=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,Text=preview.GeologyReport};
+        page.Action(section,"Inspect column",()=>{preview.InspectGeology(depth.Value);report.Text=preview.GeologyReport;},
+            ()=>preview.CanInspectGeology,"Sample original cover, host lithology and deformation at the current focus.");
+        section.AddChild(report);
+        preview.StatusChanged+=_=>report.Text=preview.GeologyReport;
     }
 
     private static void BuildTerrain(CompactLabPage page,WorldLabView preview)
