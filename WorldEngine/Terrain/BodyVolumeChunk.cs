@@ -45,7 +45,10 @@ public readonly record struct BodyVolumeChunk(string PlanetId,long X,long Y,long
             {
                 for(long x=lo.X;;x++)
                 {
-                    yield return new(lo.PlanetId,x,y,z);
+                    var key=new BodyVolumeChunk(lo.PlanetId,x,y,z);
+                    // Conservative circumsphere including the two metre narrow band.
+                    // Avoid indexing a whole diagonal shaft's enclosing box.
+                    if(edit.Distance(key.Sample(8,8,8))<=Math.Sqrt(3)*8+2)yield return key;
                     if(x==hi.X)break;
                 }
                 if(y==hi.Y)break;
