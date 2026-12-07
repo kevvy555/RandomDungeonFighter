@@ -29,10 +29,14 @@ public sealed class GeologySection
     public double BottomElevation=>Math.Max(-Radius,DatumElevation-Depth);
     public static GeologySection Build(PlanetGeologySampler sampler,MetricPosition origin,double radius,
         double width,double depth,CancellationToken token,Action<int,int>? progress=null)
+        =>Build(sampler.Column,origin,radius,width,depth,token,progress);
+    public static GeologySection Build(Func<MetricPosition,GeologyColumn> sample,MetricPosition origin,double radius,
+        double width,double depth,CancellationToken token,Action<int,int>? progress=null)
     {
         if(!double.IsFinite(width)||!double.IsFinite(depth)||width<10||width>5000||depth<1||depth>5000)
             throw new ArgumentOutOfRangeException(nameof(width));
-        var centre=sampler.Column(origin);
+        token.ThrowIfCancellationRequested();
+        var centre=sample(origin);
         var address=PlanetCoordinates.ToSurface(origin,radius) with {ElevationMeters=0};
         var frame=new LocalPlanetFrame(origin.FrameId!,radius,address);
         var columns=new GeologyColumn[Resolution,Resolution];
@@ -40,7 +44,7 @@ public sealed class GeologySection
         {
             token.ThrowIfCancellationRequested();
             var local=new Vector3D((x+.5)*width/Resolution-width*.5,0,(z+.5)*width/Resolution-width*.5);
-            columns[x,z]=sampler.Column(frame.ToWorld(local));
+            columns[x,z]=sample(frame.ToWorld(local));
             progress?.Invoke(z*Resolution+x+1,Resolution*Resolution);
         }
         return new(width,depth,radius,origin,centre,columns);
