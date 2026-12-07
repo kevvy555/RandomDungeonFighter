@@ -11,7 +11,19 @@ public partial class WorldLabView
 {
     private WorldLaboratorySession? _geologyReportSession;
     private string _geologyReport="";
-    public bool CanInspectGeology=>!Busy&&!FlightActive&&_session is not null&&_surface is not null&&
+    private bool _geologicalColours;
+    public event Action<GeologySection>? GeologySectionReady;
+    public void SetGeologicalColours(bool enabled){_geologicalColours=enabled;_materials?.SetGeologicalColours(enabled);}
+    private MetricPosition GeologyFocus()=>ManualFlight&&_flight is not null?_flight.Motion.Position:ActorFrame().ToWorld(Physical(_character?.Position??_focus));
+    public void ShowGeologySection(double width,double depth)
+    {
+        if(!CanInspectGeology)return;
+        var session=_session!;var focus=GeologyFocus();
+        Start("Sampling original geological section...",token=>new(session,null,null,GeologySection:GeologySection.Build(
+            session.Geology,focus,session.World.Planet.RadiusMeters,width,depth,token,
+            (done,total)=>_progress.Report("Sampling geological columns",done,total))));
+    }
+    public bool CanInspectGeology=>!Busy&&(!FlightActive||ManualFlight)&&_session is not null&&_surface is not null&&
         _mode is "Surface" or "Excavation" or "Sparse excavation";
     public string GeologyReport=>ReferenceEquals(_session,_geologyReportSession)&&_geologyReport.Length>0?
         _geologyReport:"Generate a surface, then inspect the current character or camera focus.";
@@ -22,7 +34,7 @@ public partial class WorldLabView
         try
         {
             var watch=Stopwatch.StartNew();
-            var position=ActorFrame().ToWorld(Physical(_character?.Position??_focus));
+            var position=GeologyFocus();
             var column=session.Geology.Column(position);
             var depth=Math.Clamp(originalDepth,0,column.MaximumDepthMetres);
             var sample=column.SampleAtDepth(depth);
