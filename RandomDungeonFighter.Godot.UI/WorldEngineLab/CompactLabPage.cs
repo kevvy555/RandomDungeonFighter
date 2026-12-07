@@ -57,7 +57,7 @@ public partial class CompactLabPage : VBoxContainer
     {
         _controlTabs=new TabContainer {CustomMinimumSize=new Vector2(365,0),SizeFlagsVertical=SizeFlags.ExpandFill,ClipTabs=true};
         columns.AddChild(_controlTabs);
-        foreach(var category in new[]{"World","Graphics","Terrain","Character","Ship","Benchmarks"})
+        foreach(var category in new[]{"World","Graphics","Terrain","Character","Ship","Geology","Benchmarks"})
         {
             var scroll=new ScrollContainer {Name=category,HorizontalScrollMode=ScrollContainer.ScrollMode.Auto,
                 VerticalScrollMode=ScrollContainer.ScrollMode.Auto,SizeFlagsVertical=SizeFlags.ExpandFill};
