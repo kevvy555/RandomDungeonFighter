@@ -47,7 +47,8 @@ public static class NativeBodyVolumeSurface
             var body=prior?.OriginalBody??chunk.Mesh.Vertices.Select(v=>ToBody(v,source,bodyOrigin)).ToArray();
             // Conservative per-height-chunk broad phase. A body below the entire
             // height mesh cannot own any of that mesh's triangles.
-            var nearby=boxes.Where(b=>Overlaps(body,b.Min)).ToArray();
+            var bounds=Bounds.Of(body);
+            var nearby=boxes.Where(b=>bounds.Intersects(b.Min)).ToArray();
             var owners=nearby.Select(b=>b.Key).OrderBy(k=>k.X).ThenBy(k=>k.Y).ThenBy(k=>k.Z).ToArray();
             BodySurfaceClip clip;
             if(prior is not null&&prior.Owners.SequenceEqual(owners))clip=prior;
@@ -116,15 +117,17 @@ public static class NativeBodyVolumeSurface
         Dictionary<(BodyVolumeChunk Key,BodyChunkFace Face),List<BoundaryEdge>> contours,
         LocalPlanetFrame frame,MetricPosition origin,CancellationToken token)
     {
+        if(boxes.Length==0)return new(body.Select(v=>ToLocal(v,frame,origin)).ToArray(),indices);
         var vertices=new List<TerrainSurfaceVertex>();var result=new List<int>();
         for(int i=0;i<indices.Length;i+=3)
         {
             if(i%300==0)token.ThrowIfCancellationRequested();
             List<TerrainSurfaceVertex> triangle=[body[indices[i]],body[indices[i+1]],body[indices[i+2]]];
             var pieces=new List<List<TerrainSurfaceVertex>>{triangle};
+            var triangleBounds=Bounds.Of(triangle);
             foreach(var box in boxes)
             {
-                if(!Overlaps(triangle,box.Min))continue;
+                if(!triangleBounds.Intersects(box.Min))continue;
                 var planes=Planes(box.Min);
                 var inner=triangle;
                 foreach(var plane in planes){inner=Clip(inner,plane,true);if(inner.Count<3)break;}
@@ -135,7 +138,7 @@ public static class NativeBodyVolumeSurface
                 var remaining=new List<List<TerrainSurfaceVertex>>();
                 foreach(var piece in pieces)
                 {
-                    if(!Overlaps(piece,box.Min)){remaining.Add(piece);continue;}
+                    if(!Bounds.Of(piece).Intersects(box.Min)){remaining.Add(piece);continue;}
                     var cut=piece;
                     foreach(var plane in planes)
                     {
@@ -151,12 +154,26 @@ public static class NativeBodyVolumeSurface
         return new(vertices.Select(v=>ToLocal(v,frame,origin)).ToArray(),result.ToArray());
     }
 
-    private static bool Overlaps(IEnumerable<TerrainSurfaceVertex> vertices,Vector3 min)
+    private readonly record struct Bounds(Vector3 Min,Vector3 Max,bool Valid)
     {
-        var max=min+Vector3.One*BodyVolumeChunk.Metres;
-        return !vertices.All(v=>v.Position.X<min.X)&&!vertices.All(v=>v.Position.X>max.X)&&
-            !vertices.All(v=>v.Position.Y<min.Y)&&!vertices.All(v=>v.Position.Y>max.Y)&&
-            !vertices.All(v=>v.Position.Z<min.Z)&&!vertices.All(v=>v.Position.Z>max.Z);
+        public static Bounds Of(IEnumerable<TerrainSurfaceVertex> vertices)
+        {
+            var min=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+            var max=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+            bool any=false;
+            foreach(var v in vertices)
+            {
+                var p=v.Position;any=true;
+                min=new(Math.Min(min.X,p.X),Math.Min(min.Y,p.Y),Math.Min(min.Z,p.Z));
+                max=new(Math.Max(max.X,p.X),Math.Max(max.Y,p.Y),Math.Max(max.Z,p.Z));
+            }
+            return new(min,max,any);
+        }
+        public bool Intersects(Vector3 min)
+        {
+            var max=min+Vector3.One*BodyVolumeChunk.Metres;
+            return Valid&&Max.X>=min.X&&Min.X<=max.X&&Max.Y>=min.Y&&Min.Y<=max.Y&&Max.Z>=min.Z&&Min.Z<=max.Z;
+        }
     }
 
     private static Plane[] Planes(Vector3 min)
