@@ -10,6 +10,8 @@ public partial class WorldLabView
     private double _manualSpeed=100;
     private double _manualRetry;
     private bool _manualLanding;
+    private WorldEngine.Terrain.BodyVolumeEditIndex? _manualIndex;
+    private WorldEngine.Generation.WorldLaboratorySession? _manualIndexSession;
     public bool ManualFlight=>_flight?.Phase==LabFlightPhase.Atmospheric;
     public bool CanManualTakeoff=>CanLaunch&&_mode is "Surface" or "Sparse excavation";
     public bool CanManualLand=>ManualFlight&&!Busy&&_surface is not null;
@@ -44,31 +46,47 @@ public partial class WorldLabView
         var proposed=local+horizontal*(float)(_manualSpeed*delta);
         proposed.Y+=Axis(Key.E,Key.Q)*(float)(Math.Min(100,_manualSpeed)*delta);
         var world=frame.ToWorld(Physical(proposed));
-        // Sparse terrain uses existing transactional neighbourhood rebuilding.
-        // Surface streaming has its own predictive queue; hold over missing ground.
-        if(_sparseVolume is not null)
-        {
-            _manualRetry=Math.Max(0,_manualRetry-delta);
-            var groundFocus=frame.ToWorld(new(proposed.X,0,proposed.Z));
-            var centre=_sparseVolume.Centre;
-            if(groundFocus.RelativeTo(centre).Length()>Math.Max(24,_sparseVolume.Radius-20))
-            {
-                if(_manualRetry<=0){_manualRetry=1;QueueSparseBuild(null,groundFocus,true);}
-                _streamWarning="Manual flight waiting for sparse terrain ahead.";return;
-            }
-        }
-        else if(!_surfaceStream.Active||!_surfaceStream.Ready(world))
+        if(_sparseVolume is null&&(!_surfaceStream.Active||!_surfaceStream.Ready(world)))
         {
             _streamWarning="Manual flight waiting for surface terrain ahead.";return;
         }
-        // Physical terrain ray is deliberately checked before moving, not after.
-        // Use an unrestricted normal for flight clearance (steep hills are valid).
+        // Flight is a lab hover controller, not an aerodynamic simulation.
+        // Step over the existing collider only; hold if an approaching cliff
+        // cannot be cleared within the vertical speed limit.
         var hit=_scene.GetWorld3D().DirectSpaceState.IntersectRay(
             PhysicsRayQueryParameters3D.Create(new(proposed.X,Math.Max(3000,proposed.Y+100),proposed.Z),
                 new(proposed.X,-3000,proposed.Z),1));
-        if(hit.Count==0){_streamWarning="Manual flight waiting for ground collision.";return;}
+        _manualRetry=Math.Max(0,_manualRetry-delta);
+        if(hit.Count==0)
+        {
+            if(_sparseVolume is not null&&_manualRetry<=0)
+            {_manualRetry=1;QueueSparseBuild(null,frame.ToWorld(new(proposed.X,0,proposed.Z)),true,128);}
+            _streamWarning="Manual flight waiting for ground collision.";return;
+        }
         var ground=hit["position"].AsVector3();
-        proposed.Y=Math.Clamp(proposed.Y,ground.Y+ShipClearance,ground.Y+1500);
+        if(_sparseVolume is not null)
+        {
+            var groundFocus=frame.ToWorld(Physical(ground));
+            if(!ReferenceEquals(_manualIndexSession,_session)||_manualIndex?.Revision!=_session.Edits.Revision)
+            {
+                _manualIndex=new(ActivePlanetId,_session.Edits.Snapshot());_manualIndexSession=_session;
+            }
+            // Away from edited ground, retain the existing kilometre-scale
+            // height tiles and only rebase after 500 m, not every 24 m.
+            var nearby=WorldEngine.Terrain.BodyVolumeResidency.Select(_manualIndex!,groundFocus,32,_sparseBudget);
+            bool needsRebase=frame.ToLocal(groundFocus).Length()>500;
+            if(needsRebase||nearby.Any(k=>!_sparseVolume.Chunks.ContainsKey(k)))
+            {
+                if(_manualRetry<=0){_manualRetry=1;QueueSparseBuild(null,groundFocus,true,128);}
+                _streamWarning="Manual flight waiting for sparse terrain ahead.";return;
+            }
+        }
+        float clearance=ground.Y+3;
+        if(proposed.Y<clearance&&clearance-local.Y>Math.Min(100,_manualSpeed)*delta+3)
+        {
+            _streamWarning="Terrain rises ahead; press E to climb before advancing.";return;
+        }
+        proposed.Y=Math.Clamp(proposed.Y,clearance,ground.Y+1500);
         _flight.MoveAtmospheric(frame.ToWorld(Physical(proposed)),delta);
         _streamWarning="";
     }
