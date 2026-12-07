@@ -104,7 +104,8 @@ public partial class WorldLabView
                     .Select(p=>WorldLabMesh.SparseVolumeName(p.Key)).ToHashSet();
                 for(int i=0;i<build.Join.Clips.Count;i++)
                     if(!ReferenceEquals(previous!.Join.Clips[i],build.Join.Clips[i]))dirty.Add($"Surface_{i}");
-                _sparseRetire=before.Except(after).Concat(dirty.Where(before.Contains)).Distinct().ToArray();
+                var delta=TerrainPartDelta<string>.Create(before,after,dirty.Contains);
+                dirty=delta.Stage.ToHashSet();_sparseRetire=delta.Retire.ToArray();
             }
         }
         _sparseUploadTotal=dirty?.Count??build.Chunks.Count+build.Surface.Chunks.Count;
