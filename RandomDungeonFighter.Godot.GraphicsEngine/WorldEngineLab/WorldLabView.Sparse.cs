@@ -222,9 +222,9 @@ public partial class WorldLabView
         _mode="Sparse excavation";_sparseStreamingJob=false;_sparseRetrySeconds=0;
         if(_session.Edits.Count==0)_session.Ledger.ForgetEditedSites(ActivePlanetId);
         if(result.Candidate is not null)RememberPlanetSite();
-        if(result.MiningReport is { } report)_miningGeology=report;
+        if(result.MiningReport is { } report){_miningGeology=report;_miningGeologySession=_session;}
         if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
-        UpdateCamera();MarkJourney("Sparse neighbourhood published");
+        if(ManualFlight)PresentShip();else UpdateCamera();MarkJourney("Sparse neighbourhood published");
         _sparseWallMs=_sparseStarted==0?0:System.Diagnostics.Stopwatch.GetElapsedTime(_sparseStarted).TotalMilliseconds;
         Publish($"Sparse revision {build.Revision}: {build.Chunks.Count}/{build.IndexedChunks} resident; CPU {build.Milliseconds:F0} ms; native staged {_sparseUploadTotal}, reused {_sparseNativeReused}; attach {_sparseAttachMs:F1} ms; wall {_sparseWallMs:F0} ms.");
         RecordBenchmark(build.Milliseconds,build.Chunks.Count,build.CacheHits,build.CacheBytes);
