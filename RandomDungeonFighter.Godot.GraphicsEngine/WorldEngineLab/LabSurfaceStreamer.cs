@@ -51,6 +51,8 @@ public sealed class LabSurfaceStreamer : IDisposable
     public void Reap()=>_queue.Reap();
     public void Dispose(){Detach();_queue.Dispose();}
 
+    public Node3D? ResidentNode(CubeSphereChunkCoordinate key)=>_resident.TryGetValue(key,out var value)?value.Node:null;
+
     public bool Ready(MetricPosition position)=>_addressing is not null&&_resident.ContainsKey(
         _addressing.ToChunkCoordinate(PlanetCoordinates.ToSurface(position,_addressing.PlanetRadiusMeters)));
 
