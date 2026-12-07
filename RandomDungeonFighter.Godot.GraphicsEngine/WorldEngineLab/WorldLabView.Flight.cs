@@ -460,6 +460,6 @@ public partial class WorldLabView
         _landingRoot?.Free();_landingRoot=null;_landingMaterials=null;_landingUploadPending=false;_flightPrefetch=false;
         if(_flight is not null)_session?.Ledger.RememberEpoch(_flight.Epoch);
         _flight=null;_preparedLanding=null;_landingInstalled=false;_visualDestination=null;_landingUploadReady=false;
-        _requestShip=_requestDisembark=false;_shipOrbit=false;
+        _requestShip=_requestDisembark=false;_shipOrbit=false;_manualLanding=false;_manualRetry=0;_manualIndex=null;_manualIndexSession=null;
     }
 }
