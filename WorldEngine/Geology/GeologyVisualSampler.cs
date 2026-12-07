@@ -35,6 +35,10 @@ public sealed class GeologyVisualSampler(PlanetGeologySampler geology,double rad
 
     public IReadOnlyDictionary<string,double> EstimateRemoved(Excavation brush,TerrainEditSnapshot before,
         Func<MetricPosition,double> baseDensity,CancellationToken token)
+        =>EstimateRemovedVolume(brush,before,baseDensity,Sample,token);
+
+    public static IReadOnlyDictionary<string,double> EstimateRemovedVolume(Excavation brush,TerrainEditSnapshot before,
+        Func<MetricPosition,double> baseDensity,Func<MetricPosition,GeologicalSample> sample,CancellationToken token)
     {
         var result=new Dictionary<string,double>(StringComparer.Ordinal);
         double r=brush.Dimensions.X;
@@ -47,7 +51,7 @@ public sealed class GeologyVisualSampler(PlanetGeologySampler geology,double rad
             token.ThrowIfCancellationRequested();
             var p=brush.Centre.Translate(axes.X*(-r+(x+.5)*dx)+axes.Y*(-h+(y+.5)*dy)+axes.Z*(-r+(z+.5)*dx));
             if(brush.Distance(p)>=0||before.Apply(p,baseDensity(p))>=0)continue;
-            var material=Sample(p).Material??"unclassified";
+            var material=sample(p).Material??"unclassified";
             result[material]=result.GetValueOrDefault(material)+dx*dx*dy;
         }
         return result;
