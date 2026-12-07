@@ -79,6 +79,35 @@ public static class WorldGenerationLabRoute
         var report=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,Text=preview.GeologyReport};
         page.Action(section,"Inspect column",()=>{preview.InspectGeology(depth.Value);report.Text=preview.GeologyReport;},
             ()=>preview.CanInspectGeology,"Sample original cover, host lithology and deformation at the current focus.");
+        var width=page.Number(section,"Section width m",500,10,5000,10,"Horizontal width of the sampled original geology.");
+        var sectionDepth=page.Number(section,"Section depth m",250,1,5000,1,"Vertical extent beneath centre original ground.");
+        page.Toggle(section,"Geological colours",false,"Use high-contrast solid lithology colours on exposed sparse terrain; off uses procedural rock detail.",preview.SetGeologicalColours);
+        var window=new Window {Title="Original geological section",Visible=false,Transient=true,Exclusive=true,MinSize=new Vector2I(620,450)};
+        page.AddChild(window);window.CloseRequested+=()=>window.Hide();
+        var layout=new VBoxContainer();window.AddChild(layout);layout.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var toolbar=new HBoxContainer();layout.AddChild(toolbar);
+        var modes=new OptionButton();
+        foreach(var mode in new[]{"3D cutaway","Vertical X section","Vertical Z section","Horizontal section","X-ray horizons"})modes.AddItem(mode);
+        toolbar.AddChild(modes);
+        var model=new LabGeologyViewport {CustomMinimumSize=new Vector2(400,250),SizeFlagsVertical=Control.SizeFlags.ExpandFill};
+        var slice=new HSlider {MinValue=0,MaxValue=100,Step=1,Value=50,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill,TooltipText="Position of cut plane or depth as percentage of section."};
+        toolbar.AddChild(slice);
+        var wire=new CheckBox {Text="Wireframe"};toolbar.AddChild(wire);
+        var close=new Button {Text="Close"};toolbar.AddChild(close);close.Pressed+=()=>window.Hide();
+        var info=new Label {Text="Right or left drag to rotate; wheel zooms. Original geology, sampled at 16 x 16 columns."};layout.AddChild(info);
+        layout.AddChild(model);
+        var legend=new RichTextLabel {BbcodeEnabled=true,FitContent=true,CustomMinimumSize=new Vector2(0,44)};layout.AddChild(legend);
+        void RefreshLegend()=>legend.Text=model.Legend;
+        modes.ItemSelected+=i=>{model.SetMode((int)i);RefreshLegend();};
+        slice.ValueChanged+=v=>{model.SetSlice(v);RefreshLegend();};
+        wire.Toggled+=v=>{model.SetWire(v);RefreshLegend();};
+        preview.GeologySectionReady+=data=>
+        {
+            window.PopupCentered(new Vector2I(1000,700));model.Display(data);RefreshLegend();
+            info.Text=$"{data.Width:F0} m wide | {data.Depth:F0} m deep | {data.Step:F1} m sample spacing | {data.Address.FaceId} | drag orbit, wheel zoom";
+        };
+        page.Action(section,"Open 3D geology",()=>preview.ShowGeologySection(width.Value,sectionDepth.Value),
+            ()=>preview.CanInspectGeology,"Open a separate rotatable original geological section with slice and X-ray controls.");
         section.AddChild(report);
         preview.StatusChanged+=_=>report.Text=preview.GeologyReport;
     }
