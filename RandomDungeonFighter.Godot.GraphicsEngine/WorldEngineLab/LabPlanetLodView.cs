@@ -20,12 +20,15 @@ public partial class LabPlanetLodView : Node3D
     private MeshInstance3D? _fallback;
     private ShaderMaterial? _material;
     private double _refresh;
-    public string Diagnostics=>$"Far globe tiles {_tiles.Count} | pending {_queue.PendingCount} | failed {_queue.Failed}";
-    public void Tick(WorldLaboratorySession session,Vector3D observer,Basis axes,Vector3 camera,double delta,bool allowBuild,bool localView=false)
+    private const int MaxLocalOwners=128;
+    private LabSurfaceBuild? _maskedSurface;
+    private int _maskedCount;
+    public string Diagnostics=>$"Far globe tiles {_tiles.Count} | pending {_queue.PendingCount} | failed {_queue.Failed} | local owners {_maskedCount}";
+    public void Tick(WorldLaboratorySession session,Vector3D observer,Basis axes,Vector3 camera,double delta,bool allowBuild,bool localView=false,LabSurfaceBuild? localSurface=null)
     {
         if(!ReferenceEquals(_session,session))
         {
-            _queue.CancelAll();foreach(var tile in _tiles.Values)tile.QueueFree();_tiles.Clear();_plan=null;_session=session;
+            _queue.CancelAll();foreach(var tile in _tiles.Values)tile.QueueFree();_tiles.Clear();_plan=null;_session=session;_maskedSurface=null;_maskedCount=0;
         }
         var radius=session.World.Planet.RadiusMeters;
         var distance=Math.Max(radius*.99,observer.Length());
@@ -35,22 +38,44 @@ public partial class LabPlanetLodView : Node3D
             shader_type spatial;
             render_mode unshaded,cull_back,fog_disabled;
             uniform bool local_view=false;
-            uniform vec3 observer_dir;
-            uniform float near_cutoff=0.0;
+            uniform int local_count=0;
+            // (minU, minV, side, cube face) for actual resident native tiles.
+            uniform vec4 local_rects[128];
             varying vec3 body_dir;
+            bool locally_owned(vec3 p) {
+                vec3 a=abs(p);
+                vec2 uv;
+                float face;
+                if(a.x>=a.y && a.x>=a.z) {
+                    face=p.x>=0.0?0.0:1.0;
+                    uv=vec2(p.x>=0.0?-p.z:p.z,p.y)/a.x;
+                } else if(a.y>=a.x && a.y>=a.z) {
+                    face=p.y>=0.0?2.0:3.0;
+                    uv=vec2(p.x,p.y>=0.0?-p.z:p.z)/a.y;
+                } else {
+                    face=p.z>=0.0?4.0:5.0;
+                    uv=vec2(p.z>=0.0?p.x:-p.x,p.y)/a.z;
+                }
+                for(int i=0;i<128;i++) {
+                    if(i>=local_count) break;
+                    vec4 r=local_rects[i];
+                    if(face==r.w && all(greaterThanEqual(uv,r.xy)) &&
+                        all(lessThanEqual(uv,r.xy+vec2(r.z)))) return true;
+                }
+                return false;
+            }
             void vertex() {
                 body_dir=normalize(VERTEX);
                 POSITION=PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX,1.0);
                 POSITION.z=mix(CLIP_SPACE_FAR,1.0,0.00001)*POSITION.w;
             }
             void fragment() {
-                if(local_view && distance(normalize(body_dir),observer_dir)<near_cutoff) discard;
+                if(local_view && locally_owned(body_dir)) discard;
                 ALBEDO=COLOR.rgb;
             }
             """}};
         _material.SetShaderParameter("local_view",localView);
-        _material.SetShaderParameter("observer_dir",WorldLabMesh.Render(observer.Normalize()));
-        _material.SetShaderParameter("near_cutoff",(float)Math.Min(.25,2000d/radius));
+        UpdateLocalMask(localView?localSurface:null,radius);
         if(_fallback is null)
         {
             _fallback=new MeshInstance3D {Mesh=new SphereMesh {Radius=.999f,Height=1.998f},
@@ -70,6 +95,24 @@ public partial class LabPlanetLodView : Node3D
         _fallback.Visible=!ready;
         if(ready)foreach(var root in PlanetLodTile.Roots)Show(root,plan);
     }
+    private void UpdateLocalMask(LabSurfaceBuild? surface,double radius)
+    {
+        if(ReferenceEquals(surface,_maskedSurface))return;
+        _maskedSurface=surface;
+        var rectangles=new Vector4[MaxLocalOwners];
+        var keys=surface?.Chunks.Select(c=>c.Data.Coordinate).Distinct().ToArray()??[];
+        var addressing=new CubeSphereChunkAddressing(radius,1000);
+        _maskedCount=Math.Min(keys.Length,MaxLocalOwners);
+        for(int i=0;i<_maskedCount;i++)
+        {
+            var (minU,maxU,minV,_)=addressing.GetChunkUvBounds(keys[i]);
+            rectangles[i]=new((float)minU,(float)minV,(float)(maxU-minU),(float)keys[i].FaceId);
+        }
+        if(keys.Length>MaxLocalOwners)GD.PushWarning("Far shell local footprint exceeds mask capacity.");
+        _material!.SetShaderParameter("local_count",_maskedCount);
+        _material.SetShaderParameter("local_rects",rectangles);
+    }
+
     private void Show(PlanetLodTile tile,PlanetLodPlan plan)
     {
         var children=tile.Children().ToArray();
