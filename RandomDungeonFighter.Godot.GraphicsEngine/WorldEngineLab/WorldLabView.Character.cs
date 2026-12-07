@@ -186,12 +186,13 @@ public partial class WorldLabView
         var frame=ActorFrame();
         var target=frame.ToWorld(Physical(point));
         var direction=frame.East*Aim.X+frame.Up*Aim.Y+frame.North*Aim.Z;
-        if(_volume is not null&&_sparseVolume is null)
-        {Publish("Deep mining uses sparse terrain. Reset legacy edits and return to ordinary surface first.");return;}
         try
         {
             var edit=MiningBrush.Create(Guid.NewGuid(),target,direction,_mineDepth,_mineRadius);
             if(ShipBlocksEdit(edit))throw new InvalidOperationException("Edit overlaps the landed ship pad.");
+            // Preserve bounded legacy mining and its existing acceptance path.
+            // The ordinary sparse workflow supports deep edits and geological reports.
+            if(_volume is not null&&_sparseVolume is null){ProposeEdits([edit]);return;}
             var candidate=_session!.Edits.Propose([edit]);
             // A 100 m brush must fit the entire affected neighbourhood rather
             // than committing a truncated edit. Radius expands only for this job.
