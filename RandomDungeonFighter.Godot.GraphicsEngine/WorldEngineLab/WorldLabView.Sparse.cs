@@ -60,14 +60,14 @@ public partial class WorldLabView
         return _sparseVolume.Chunks.Keys.SelectMany(index.HaloOperations).Select(e=>e.Id).Distinct().ToArray();
     }
 
-    private void QueueSparseBuild(TerrainEditSnapshot? candidate,MetricPosition centre,bool background)
+    private void QueueSparseBuild(TerrainEditSnapshot? candidate,MetricPosition centre,bool background,double? requiredRadius=null,Excavation? mining=null,MetricPosition? target=null)
     {
         if(Busy||_session is null||_surface is null)return;
         var session=_session;var surface=_surface;var expected=session.Edits.Revision;var previous=_sparseVolume;
         var committed=session.Edits.Snapshot();var snapshot=candidate??committed;
         var oldIds=committed.Operations.Select(e=>e.Id).ToHashSet();
         var added=snapshot.Operations.Where(e=>!oldIds.Contains(e.Id)).ToArray();
-        var radius=_sparseRadius;var budget=_sparseBudget;var resolution=_surfaceResolution;
+        var radius=Math.Clamp(requiredRadius??_sparseRadius,32,128);var budget=_sparseBudget;var resolution=_surfaceResolution;
         var decorate=_decorations;var window=_windowRadius;
         var frame=ActorFrame();var offset=frame.ToLocal(centre);
         bool rebase=offset.Length()>500;
@@ -88,7 +88,17 @@ public partial class WorldLabView
             var build=BodyVolumeSceneBuilder.Build(session,current,centre,snapshot,radius,budget,token,_progress,previous);
             if(added.SelectMany(BodyVolumeChunk.Affected).Any(key=>!build.Chunks.ContainsKey(key)))
                 throw new InvalidOperationException("Edit exceeds resident neighbourhood; move nearer or increase resident radius.");
-            return new(session,current,null,Candidate:candidate,ExpectedRevision:expected,Sparse:build);
+            string? report=null;
+            if(mining is not null&&target is { } hit)
+            {
+                var sampler=new WorldEngine.Geology.GeologyVisualSampler(session.Geology,session.World.Planet.RadiusMeters);
+                var material=session.Geology.Sample(hit);
+                var removed=sampler.EstimateRemoved(mining,committed,p=>session.BodyMeshes.SampleBase(p,session.Density.BaseDensity),token);
+                report="Target original material: "+(material.Material??"unclassified")+
+                    $" | depth {material.OriginalDepthMetres:F1} m\nEstimated newly removed volume (m3): "+
+                    (removed.Count==0?"none":string.Join(", ",removed.OrderByDescending(p=>p.Value).Select(p=>$"{p.Key} {p.Value:F1}")));
+            }
+            return new(session,current,null,Candidate:candidate,ExpectedRevision:expected,Sparse:build,MiningReport:report);
         });
     }
 
@@ -212,6 +222,7 @@ public partial class WorldLabView
         _mode="Sparse excavation";_sparseStreamingJob=false;_sparseRetrySeconds=0;
         if(_session.Edits.Count==0)_session.Ledger.ForgetEditedSites(ActivePlanetId);
         if(result.Candidate is not null)RememberPlanetSite();
+        if(result.MiningReport is { } report)_miningGeology=report;
         if(_ship is not null&&ShipLocalPosition is { } ship)_ship.Position=ship;
         UpdateCamera();MarkJourney("Sparse neighbourhood published");
         _sparseWallMs=_sparseStarted==0?0:System.Diagnostics.Stopwatch.GetElapsedTime(_sparseStarted).TotalMilliseconds;
