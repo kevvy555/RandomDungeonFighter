@@ -124,6 +124,9 @@ public static class WorldGenerationLabRoute
         page.Action(section,"Cancel terrain job",preview.CancelLoading,()=>preview.CanCancelSparse,"Cancel the background excavation or residency job; keep the previous terrain.");
         var radius=page.Number(section,"Mine radius",1.5,.5,4,.1,"Size of the spherical mining brush.");
         radius.ValueChanged+=preview.SetMiningRadius;
+        var power=page.Number(section,"Dig depth m",1,1,100,1,"Distance into ground along aim; brush radius controls width. Large edits may take longer.");power.ValueChanged+=preview.SetMiningDepth;
+        var material=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart,Text=preview.MiningGeology};section.AddChild(material);
+        preview.StatusChanged+=_=>material.Text=preview.MiningGeology;
     }
 
     private static void BuildShip(CompactLabPage page,WorldLabView preview)
@@ -161,7 +164,7 @@ public static class WorldGenerationLabRoute
         var progress=preview.LoadingProgress;
         page.UpdateLoading(preview.ModalLoading,progress.Stage,progress.Completed,progress.Total,preview.CancelLoading);
         page.SetDiagnostic("Performance",$"FPS {Engine.GetFramesPerSecond():F0}\nFrame interval {page.FrameMilliseconds:F2} ms\nGPU time N/A");
-        page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nProcess {preview.ProcessWorkingSetBytes/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing textures {preview.MissingTextures}");
+        page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nProcess {preview.ProcessWorkingSetBytes/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing source textures {preview.MissingTextures} (procedural fallback)");
         page.SetDiagnostic("World",preview.WorldSummary);
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
         page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics+"\n"+preview.StreamingDiagnostics+"\n"+preview.FarDiagnostics);
