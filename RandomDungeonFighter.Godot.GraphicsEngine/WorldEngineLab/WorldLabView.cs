@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.WorldEngineLab;
 /// <summary>Isolated lab viewport. Single cancellable CPU job, engine-thread resource creation.</summary>
 public partial class WorldLabView : SubViewportContainer
 {
-    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false,CubeSphereSurfaceAddress? FlightSite=null,BodyVolumeSceneBuild? Sparse=null,bool Relocate=false);
+    private sealed record JobResult(WorldLaboratorySession Session,LabSurfaceBuild? Surface,LabVolumeBuild? Volume,LabGlobeBuild? Globe=null,TerrainEditSnapshot? Candidate=null,long ExpectedRevision=0,bool FlightPreparation=false,CubeSphereSurfaceAddress? FlightSite=null,BodyVolumeSceneBuild? Sparse=null,bool Relocate=false,BaseDensityWarmup? Warmup=null);
     private readonly CancellationTokenSource _lifetime=new();
     private CancellationTokenSource? _jobCancellation;
     private readonly LabLoadProgress _progress=new();
@@ -475,6 +475,13 @@ public partial class WorldLabView : SubViewportContainer
 
     private void Apply(JobResult result)
     {
+        if(result.Warmup is { } warm)
+        {
+            _sparseStreamingJob=false;
+            if(!ReferenceEquals(_session,result.Session))throw new InvalidOperationException("Stale density warmup.");
+            Publish($"Density warmup: {warm.Samples} lattice samples | {warm.Milliseconds:F0} ms | {warm.ComparedSamples} comparisons | max observed error {warm.MaxObservedErrorMetres:F3} m (not a bound).");
+            return;
+        }
         if(result.FlightPreparation){AcceptFlightPreparation(result);return;}
         if(result.Sparse is not null){ApplySparse(result);return;}
         // Keep the existing session and its display paired until a new surface upload succeeds.
