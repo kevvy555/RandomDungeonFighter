@@ -95,7 +95,12 @@ public static class WorldLabMesh
         // The clipped height geometry already carries the source biome weights,
         // masks and UVs in the active render frame. Use those attributes for the
         // replacement mesh instead of an unrelated flat rock material.
-        var sourceVertices=build.Join.Outside.SelectMany(g=>g.Vertices).ToArray();
+        var origin=BodyVolumeChunk.At(frame.Anchor).Origin;
+        var sourceVertices=build.Join.Clips.SelectMany(c=>c.OriginalBody).Select(v=>
+        {
+            v.Position=Render(frame.ToLocal(origin.Translate(new(v.Position.X,v.Position.Y,v.Position.Z))));
+            return v;
+        }).ToArray();
         foreach(var pair in build.Chunks)
         {
             var key=pair.Key;var name=SparseVolumeName(key);
@@ -130,7 +135,7 @@ public static class WorldLabMesh
             var water=SurfaceWaterMeshFactory.CreateWaterEntity(chunk.Data.Coordinate,chunk.Water,chunk.Centre,tangent,radius,materials.Water);
             if(water is not null){water.AddToGroup("world-lab-water");water.Visible=showWater;root.AddChild(water);}
             WorldLabDecoration.Add(root,chunk.Decoration,tangent,radius,
-                p=>build.Chunks.ContainsKey(BodyVolumeChunk.At(frame.ToWorld(new(p.X,p.Y,p.Z)))),
+                p=>build.Join.Clips[i].Owners.Contains(BodyVolumeChunk.At(frame.ToWorld(new(p.X,p.Y,p.Z)))),
                 new LabSurfaceProjection(geometry,Transform3D.Identity).Project);
             yield return root;
         }
