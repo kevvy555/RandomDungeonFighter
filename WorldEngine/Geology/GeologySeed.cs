@@ -28,7 +28,14 @@ public readonly record struct GeologySeed(int PlanetSeed,string PlanetId,int Pla
         ArgumentException.ThrowIfNullOrWhiteSpace(domain);
         var h=Number(Number(Number(Basis,Version),PlanetGenerationVersion),PlanetSeed);
         h=String(String(h,PlanetId),domain);
-        return Number(Number(Number(h,x),y),z);
+        h=Number(Number(Number(h,x),y),z);
+        // Avalanche adjacent coordinates before extracting a noise value.
+        unchecked
+        {
+            h=(h^(h>>30))*0xbf58476d1ce4e5b9UL;
+            h=(h^(h>>27))*0x94d049bb133111ebUL;
+            return h^(h>>31);
+        }
     }
     public string Identity(string domain,long index)=>"geo-v"+Version+"-"+Hash(domain,index).ToString("x16",CultureInfo.InvariantCulture);
     public double Unit(string domain,long x=0,long y=0,long z=0)=>(Hash(domain,x,y,z)>>11)*(1d/9007199254740992d);
