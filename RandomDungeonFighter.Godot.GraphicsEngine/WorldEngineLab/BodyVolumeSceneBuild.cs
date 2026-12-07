@@ -11,6 +11,7 @@ public sealed record BodyVolumeSceneBuild(MetricPosition Centre,double Radius,La
     int IndexedChunks,int CacheHits,int CacheMisses,long CacheBytes,double Milliseconds,
     double VolumeMilliseconds,double JoinMilliseconds,int ReusedHeightChunks,int ReusedSeams)
 {
+    public double GeologyMilliseconds {get;init;}
     public IReadOnlyDictionary<DensityMesh,string[]> GeologicalFaces {get;init;}=new Dictionary<DensityMesh,string[]>();
 }
 
@@ -36,6 +37,7 @@ public static class BodyVolumeSceneBuilder
         var frame=new LocalPlanetFrame(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor);
         progress?.Report("Joining sparse volume and height terrain");
         var join=NativeBodyVolumeSurface.Build(surface,frame,session.World.Planet.RadiusMeters,chunks,index,BaseDensity,token,prior);
+        var joinMs=watch.Elapsed.TotalMilliseconds-volumeMs;
         var visual=new GeologyVisualSampler(session.Geology,session.World.Planet.RadiusMeters);
         var faces=new Dictionary<DensityMesh,string[]>();
         progress?.Report("Classifying exposed geology");
@@ -50,8 +52,8 @@ public static class BodyVolumeSceneBuilder
         }
         return new BodyVolumeSceneBuild(centre,radius,surface,chunks,join,snapshot.Revision,index.IndexedChunks,
             session.BodyMeshes.Hits,session.BodyMeshes.Misses,session.BodyMeshes.Bytes,watch.Elapsed.TotalMilliseconds,
-            volumeMs,watch.Elapsed.TotalMilliseconds-volumeMs,
+            volumeMs,joinMs,
             prior is null?0:join.Clips.Where((c,i)=>ReferenceEquals(c,prior.Clips[i])).Count(),
-            prior is null?0:join.Seams.Count(p=>prior.Seams.TryGetValue(p.Key,out var old)&&ReferenceEquals(old,p.Value))) {GeologicalFaces=faces};
+            prior is null?0:join.Seams.Count(p=>prior.Seams.TryGetValue(p.Key,out var old)&&ReferenceEquals(old,p.Value))) {GeologicalFaces=faces,GeologyMilliseconds=watch.Elapsed.TotalMilliseconds-volumeMs-joinMs};
     }
 }
