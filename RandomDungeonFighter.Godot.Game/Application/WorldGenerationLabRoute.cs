@@ -193,7 +193,7 @@ public static class WorldGenerationLabRoute
         var progress=preview.LoadingProgress;
         page.UpdateLoading(preview.ModalLoading,progress.Stage,progress.Completed,progress.Total,preview.CancelLoading);
         page.SetDiagnostic("Performance",$"FPS {Engine.GetFramesPerSecond():F0}\nFrame interval {page.FrameMilliseconds:F2} ms\nGPU time N/A");
-        page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nProcess {preview.ProcessWorkingSetBytes/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing source textures {preview.MissingTextures} (procedural fallback)");
+        page.SetDiagnostic("Memory",$"Managed {GC.GetTotalMemory(false)/1048576d:F1} MiB\nProcess {preview.ProcessWorkingSetBytes/1048576d:F1} MiB\nStatic {OS.GetStaticMemoryUsage()/1048576d:F1} MiB\nMissing source textures {preview.MissingTextures} (procedural fallback)\n{preview.MissingTextureNames}");
         page.SetDiagnostic("World",preview.WorldSummary);
         page.SetDiagnostic("Coordinates",preview.CoordinateDiagnostics);
         page.SetDiagnostic("Surface / streaming",preview.TerrainDiagnostics+"\n"+preview.StreamingDiagnostics+"\n"+preview.FarDiagnostics);
