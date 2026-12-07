@@ -28,6 +28,9 @@ public partial class WorldLabView
     public bool SparseActive=>_sparseVolume is not null;
     public bool CanCancelSparse=>Busy&&_sparseStreamingJob;
     public int SparseResidentChunks=>_sparseVolume?.Chunks.Count??0;
+    public int LastSparseNativeReused=>_sparseNativeReused;
+    public int LastSparseNativeStaged=>_sparseUploadTotal;
+    public double LastSparseWallMilliseconds=>_sparseWallMs;
     public void SetSparseRadius(double radius)=>_sparseRadius=Math.Clamp(radius,32,128);
     public void SetSparseBudget(double budget)=>_sparseBudget=Math.Clamp((int)budget,64,1024);
     private MetricPosition SparseFocus()=>ActorFrame().ToWorld(Physical(_character?.Position??_focus));
@@ -70,7 +73,7 @@ public partial class WorldLabView
         bool rebase=offset.Length()>500;
         // Keep the existing colliders authoritative during character mining.
         _sparseStreamingJob=background||candidate is not null&&HasCharacter;
-        _sparseStarted=System.Diagnostics.Stopwatch.GetTimestamp();_sparseAttachMs=0;
+
         Start(background?"Streaming sparse neighbourhood...":"Building sparse excavation...",token=>
         {
             var current=surface;
@@ -95,7 +98,7 @@ public partial class WorldLabView
         if(!ReferenceEquals(result.Session,_session)||result.ExpectedRevision!=_session!.Edits.Revision||
             build.Revision!=(result.Candidate?.Revision??_session.Edits.Revision))
             throw new InvalidOperationException("Sparse neighbourhood result is stale.");
-        _pendingSparse=result;_pendingSparseRoot=new Node3D();_sparseAttached=0;
+        _pendingSparse=result;_pendingSparseRoot=new Node3D();_sparseAttached=0;_sparseAttachMs=0;
         // The render frame and source surface are the identity of native
         // height parts. Compare actual cached geometry, not just edit revision.
         var previous=_sparseVolume;
@@ -188,8 +191,18 @@ public partial class WorldLabView
         }
         var old=ActorFrame();var next=new LocalPlanetFrame(ActivePlanetId,_session.World.Planet.RadiusMeters,build.Surface.Anchor);
         Action? commit=result.Candidate is { } candidate?()=>_session.Edits.Publish(candidate,result.ExpectedRevision):null;
-        if(_incrementalSparseUpload)ReplaceDirtySparseParts(root,commit);
-        else Replace(root,commit);
+        try
+        {
+            if(_incrementalSparseUpload)ReplaceDirtySparseParts(root,commit);
+            else Replace(root,commit);
+        }
+        catch
+        {
+            // Failed validation or lookup before attachment must not leak the
+            // staged native meshes. Replace owns its normal rollback path.
+            if(GodotObject.IsInstanceValid(root)&&root.GetParent() is null)root.Free();
+            throw;
+        }
         if(_promotionNodes is not null)_surfaceStream.Detach();
         _incrementalSparseUpload=false;_promotionNodes=null;
         _session.Ledger.MarkSparse(ActivePlanetId);
