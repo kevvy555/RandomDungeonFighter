@@ -116,13 +116,17 @@ public static class WorldGenerationLabRoute
     {
         var terrain=page.Section("Terrain / excavation","Mine or carve directly for sparse body chunks; Legacy patch retains the old bounded diagnostic. Right drag orbits; wheel zooms; WASD/QE pans.", "Terrain");
         var cells=page.Number(terrain,"Cells",32,8,64,8,"Density cells per axis.");
-        var spacing=page.Number(terrain,"Spacing m",1,.1,4,.1,"Distance between density samples.");
+        var spacing=page.Number(terrain,"Legacy spacing m",1,.1,4,.1,"Distance between density samples in the bounded legacy patch.");
         var loads=page.ButtonRow(terrain);
         page.Action(loads,"Legacy patch",()=>preview.Excavation((int)cells.Value,spacing.Value),()=>preview.CanLoadPatch,"Optional Cut 2 bounded patch diagnostic. Normal first-click mining uses sparse chunks.");
         page.Action(loads,"Resume",preview.ResumeExcavation,()=>preview.CanLoadPatch,"Return to the active excavation.");
+        var quality=new OptionButton {TooltipText="Sparse volume sample spacing; smaller values produce finer meshes at higher CPU and memory cost.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
+        foreach(var option in new[]{"Sparse spacing: 0.5 m (fine)","Sparse spacing: 1 m","Sparse spacing: 2 m","Sparse spacing: 4 m (coarse)"})quality.AddItem(option);
+        quality.Select(0);quality.ItemSelected+=i=>preview.SetSparseSpacing(new[]{.5,1d,2d,4d}[(int)i]);terrain.AddChild(quality);
+        page.Action(terrain,"Apply sparse resolution",preview.ApplySparseSpacing,()=>preview.CanApplySparseSpacing,"Rebuild existing volume and colliders with selected spacing; retained edits are unchanged.");
         var sparse=page.Number(terrain,"Resident m",64,32,128,16,"Sparse neighbourhood radius; edits outside remain retained.");sparse.ValueChanged+=preview.SetSparseRadius;
         var sparseBudget=page.Number(terrain,"Chunk budget",256,64,1024,64,"Maximum resident sparse body chunks; never limits the edit ledger.");sparseBudget.ValueChanged+=preview.SetSparseBudget;
-        page.Action(terrain,"Prewarm density",preview.WarmDensity,()=>preview.CanWarmDensity,"Warm 343 original lattice samples near the character aim or camera focus; compare eight exact samples without editing terrain.");
+        page.Action(terrain,"Prewarm density",preview.WarmDensity,()=>preview.CanWarmDensity,"Diagnostic: warm 343 procedural source samples and compare eight exact samples. Sparse promotion uses visible height triangles.");
         var shape=new OptionButton {TooltipText="Brush shape: sphere, box or capsule.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
         foreach(var s in Enum.GetValues<BrushKind>())shape.AddItem(s.ToString(),(int)s);
         terrain.AddChild(shape);
@@ -169,6 +173,8 @@ public static class WorldGenerationLabRoute
         page.Action(section,"Manual takeoff",preview.ManualTakeoff,()=>preview.CanManualTakeoff,"WASD moves relative to orbit camera; E rises, Q descends. Click viewport to focus.");
         page.Action(section,"Land here",preview.RequestManualLand,()=>preview.CanManualLand,"Descend onto a checked dry level pad beneath the ship.");
         var speed=page.Number(section,"Flight m/s",100,10,500,10,"Manual atmospheric speed; holds for missing terrain.");speed.ValueChanged+=preview.SetManualSpeed;
+        var cruise=page.Number(section,"Cruise speed x",1,.25,4,.25,"Live guided cruise time multiplier; automatically tapers before approach.");cruise.ValueChanged+=preview.SetCruiseDial;
+        page.Toggle(section,"Hyperdrive (20x)",false,"Arm or disengage hyperdrive during cruise; automatically tapers before destination approach.",preview.SetHyperdrive);
         page.Action(row,"Exit",preview.DisembarkShip,()=>preview.CanDisembark,"Disembark onto clear ground.");
         page.Action(row,"Remove",preview.RemoveLandedShip,()=>preview.CanRemoveShip,"Remove the landed laboratory ship; retained edits are not affected.");
         var destination=new OptionButton {TooltipText="Select a generated rocky planet in the same system.",SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
