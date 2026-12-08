@@ -154,11 +154,11 @@ public partial class WorldLabView : SubViewportContainer
             {Publish("Select the saved excavation site or a distant new location; simultaneous nearby sites require the sparse seam implementation.");return;}
         }
         var requested=address;var site=restore;var snapshot=session.Edits.Snapshot();
-        var subdivisions=_surfaceResolution;var decorate=_decorations;var radiusChunks=_windowRadius;
+        var subdivisions=_surfaceResolution;var decorate=_decorations;var radiusChunks=_windowRadius;var sparseSpacing=_sparseSpacing;
         Start("Sampling surface chunks...",token=>
         {
             var surface=WorldLabBuilds.Surface(session,requested,subdivisions,decorate,token,radiusChunks,previous,_progress);
-            var sparse=sparseMode?BodyVolumeSceneBuilder.Build(session,surface,PlanetCoordinates.FromSurface(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor),snapshot,_sparseRadius,_sparseBudget,token,_progress):null;
+            var sparse=sparseMode?BodyVolumeSceneBuilder.Build(session,surface,PlanetCoordinates.FromSurface(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor),snapshot,_sparseRadius,_sparseBudget,token,_progress,spacing:sparseSpacing):null;
             var volume=site is null?null:WorldLabBuilds.Volume(session,surface.Anchor,site.Cells,site.Spacing,
                 null,site.Select(snapshot),token,surface,_progress,site.Extent);
             return new(session,surface,volume,ExpectedRevision:snapshot.Revision,Sparse:sparse);
