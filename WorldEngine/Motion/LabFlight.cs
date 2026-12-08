@@ -91,6 +91,30 @@ public sealed class LabFlight
         StartLeg(_frames.Convert(new(approach,default),_systemId,Epoch+duration),duration,LabFlightPhase.Cruise);
     }
 
+    /// <summary>Real-time acceleration for the laboratory guided transfer.
+    /// Hyperdrive and the speed dial taper to ordinary guidance before approach.
+    /// This never changes the physical trajectory or endpoint velocity.</summary>
+    public static double CruiseTimeRate(double baseRate,double dial,bool hyperdrive,double progress,bool preparing)
+    {
+        CheckDelta(baseRate);
+        if(!double.IsFinite(dial)||!double.IsFinite(progress))throw new ArgumentOutOfRangeException(nameof(dial));
+        double t=Math.Clamp((progress-.70)/.20,0,1);
+        double taper=t*t*(3-2*t);
+        double requested=Math.Clamp(dial,.25,4)*(hyperdrive?20:1);
+        double rate=baseRate*(requested+(1-requested)*taper);
+        if(progress>.90)rate*=.20;
+        if(preparing&&progress>.85)rate*=.5;
+        return rate;
+    }
+
+    /// <summary>Bound real-frame transfer steps so even low frame rates cannot
+    /// skip the slowdown band in one accelerated simulation update.</summary>
+    public void AdvanceCruise(double dt)
+    {
+        Require(LabFlightPhase.Cruise);CheckDelta(dt);
+        AdvanceGuided(Math.Min(dt,_duration*.025));
+    }
+
     public void HoldApproach(double dt)
     {
         Require(LabFlightPhase.Approach);CheckDelta(dt);
