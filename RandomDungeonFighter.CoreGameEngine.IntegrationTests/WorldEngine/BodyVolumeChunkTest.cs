@@ -65,13 +65,32 @@ public sealed class BodyVolumeChunkTest
     }
 
     [Test]
-    public void AdjacentMeshesShareBoundaryPositionsAndNormals()
+    public void MeshCacheDoesNotReuseDifferentResolutionOrOriginalSurface()
+    {
+        var cache=new BodyVolumeMeshCache();
+        var key=new BodyVolumeChunk("p",0,0,0);
+        var index=new BodyVolumeEditIndex("p",new TerrainEdits("p").Snapshot());
+        double Field(MetricPosition p)=>p.ToMetres().Y-5.25;
+        var source=new object();cache.SetBaseSource(source);
+        var coarse=cache.Get(key,index,Field,default,4);
+        var fine=cache.Get(key,index,Field,default,.5);
+        Assert.That(fine.Indices.Length,Is.GreaterThan(coarse.Indices.Length));
+        Assert.That(cache.Get(key,index,Field,default,.5).Vertices,Is.SameAs(fine.Vertices));
+        cache.SetBaseSource(new object());
+        Assert.That(cache.Get(key,index,Field,default,.5).Vertices,Is.Not.SameAs(fine.Vertices));
+    }
+
+    [TestCase(.5)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(4)]
+    public void AdjacentMeshesShareBoundaryPositionsAndNormals(double spacing)
     {
         var a=new BodyVolumeChunk("p",0,0,0);
         var index=new BodyVolumeEditIndex("p",new TerrainEdits("p").Snapshot());
-        double Field(MetricPosition p)=>p.ToMetres().Y-4.25+.1*p.ToMetres().X;
-        var left=MarchingCubes.BuildBodyChunk(a,index,Field);
-        var right=MarchingCubes.BuildBodyChunk(a.Offset(1,0,0),index,Field);
+        double Field(MetricPosition p)=>p.ToMetres().Y-4.25+.125*p.ToMetres().X;
+        var left=MarchingCubes.BuildBodyChunk(a,index,Field,spacing:spacing);
+        var right=MarchingCubes.BuildBodyChunk(a.Offset(1,0,0),index,Field,spacing:spacing);
         var l=left.Vertices.Select((v,i)=>(v,n:left.Normals[i])).Where(x=>x.v.X==16).Select(x=>(x.v.Y,x.v.Z,x.n)).Distinct();
         var rr=right.Vertices.Select((v,i)=>(v,n:right.Normals[i])).Where(x=>x.v.X==0).Select(x=>(x.v.Y,x.v.Z,x.n)).Distinct();
         Assert.That(l.Any(),Is.True);
