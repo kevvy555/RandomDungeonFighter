@@ -7,6 +7,16 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.WorldEngine;
 public sealed class LabFlightTest
 {
     [Test]
+    public void HyperdriveTapersToOrdinaryApproachAndRespectsPreparation()
+    {
+        Assert.That(LabFlight.CruiseTimeRate(100,1,true,.3,false),Is.EqualTo(2000));
+        Assert.That(LabFlight.CruiseTimeRate(100,4,true,.8,false),Is.InRange(100d,8000d));
+        Assert.That(LabFlight.CruiseTimeRate(100,4,true,.95,false),Is.EqualTo(20).Within(1e-8));
+        Assert.That(LabFlight.CruiseTimeRate(100,4,true,.95,true),Is.EqualTo(10).Within(1e-8));
+        Assert.That(LabFlight.CruiseTimeRate(100,.25,false,.2,false),Is.EqualTo(25));
+    }
+
+    [Test]
     public void ManualFlightPreservesPlanetaryFrameAndLandsBeforeDisembark()
     {
         var frames=new ReferenceFrameRegistry();
@@ -48,7 +58,9 @@ public sealed class LabFlightTest
         Assert.That(flight.Phase,Is.EqualTo(LabFlightPhase.Space));
         Assert.That(flight.Motion.Position.FrameId,Is.EqualTo("system"));
         var approach=MetricPosition.FromMetres("b",new(1100,0,0));
-        flight.BeginCruise(approach,1000);flight.AdvanceGuided(500);
+        flight.BeginCruise(approach,1000);flight.AdvanceCruise(1000);
+        Assert.That(flight.Progress,Is.EqualTo(.025).Within(1e-9));
+        flight.AdvanceGuided(475);
         Assert.That(flight.Phase,Is.EqualTo(LabFlightPhase.Cruise));
         Assert.That(flight.Progress,Is.EqualTo(.5));
         flight.AdvanceGuided(500);
