@@ -19,7 +19,10 @@ public partial class WorldLabView
     private int _landingChunk;
     private bool _landingUploadReady;
     private IEnumerator<Node3D>? _landingParts;
-    private double _cruiseRate=1;
+    private double _cruiseRate=1,_cruiseDial=1,_actualCruiseRate;
+    private bool _hyperdrive;
+    public void SetCruiseDial(double value)=>_cruiseDial=Math.Clamp(value,.25,4);
+    public void SetHyperdrive(bool enabled)=>_hyperdrive=enabled;
     private float _shipYaw=.65f,_shipPitch=.35f,_shipDistance=11;
     private bool _shipOrbit;
     private const double SpaceHeight=100_000;
@@ -45,6 +48,7 @@ public partial class WorldLabView
     public string FlightDiagnostics=>_flight is null?"No ship":
         $"{_flight.Phase} | {_flight.Motion.Velocity.Length():N1} m/s\nFrame {_flight.Motion.Position.FrameId}\n"+
         $"Epoch {_flight.Epoch:N0} s | leg {_flight.Progress:P0}\n"+
+        (_flight.Phase==LabFlightPhase.Cruise?$"Cruise dial {_cruiseDial:F2}x | hyperdrive {(_hyperdrive?(_flight.Progress<.70?"engaged":_flight.Progress<.90?"tapering":"approach") :"off")} | time {_actualCruiseRate:N1}x\n":"")+
         $"Visited {_session?.Ledger.Visited??0} | retained edits {_session?.Ledger.RetainedEdits??0}\n"+
         $"Altitude {(FlightAltitude is double altitude?$"{altitude:N0} m":"system frame")}" +
         (DestinationRangeKm is double range?$"\nDestination range {range:N0} km":""); 
@@ -227,14 +231,14 @@ public partial class WorldLabView
     private void QueueDestinationTerrain(WorldLaboratorySession next,MineIT.WorldGeneration.Coordinates.CubeSphere.CubeSphereSurfaceAddress anchor)
     {
         var site=next.Ledger.Site(next.World.Planet.PlanetId);
-        var sparseRadius=_sparseRadius;var sparseBudget=_sparseBudget;
+        var sparseRadius=_sparseRadius;var sparseBudget=_sparseBudget;var spacing=_sparseSpacing;
         var resolution=_surfaceResolution;var decorations=_decorations;var radius=_windowRadius;
         Start("Streaming destination terrain...",token=>
         {
             var surface=WorldLabBuilds.Surface(next,anchor,resolution,decorations,token,radius,progress:_progress);
             LabVolumeBuild? volume=null;
             var sparse=next.Ledger.UsesSparse(next.World.Planet.PlanetId)?BodyVolumeSceneBuilder.Build(next,surface,
-                PlanetCoordinates.FromSurface(next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,surface.Anchor),next.Edits.Snapshot(),sparseRadius,sparseBudget,token,_progress):null;
+                PlanetCoordinates.FromSurface(next.World.Planet.PlanetId,next.World.Planet.RadiusMeters,surface.Anchor),next.Edits.Snapshot(),sparseRadius,sparseBudget,token,_progress,spacing:spacing):null;
             if(sparse is null&&site?.HasEdits==true)
             {
                 volume=WorldLabBuilds.Volume(next,surface.Anchor,site.Cells,site.Spacing,null,site.Select(next.Edits.Snapshot()),
@@ -363,13 +367,10 @@ public partial class WorldLabView
                 case LabFlightPhase.Cruise:
                     // Slow the final approach if the worker has not finished,
                     // but never stop physical simulation during terrain preparation.
-                    var rate=_cruiseRate;
-                    // Stretch the final visible approach in real time instead of
-                    // consuming the whole final leg at the transfer acceleration.
-                    if(_flight.Progress>.90)rate*=.20;
-                    if((_flightPrefetch||_landingUploadPending&&!_landingUploadReady)&&_flight.Progress>.85)rate*=.5;
-                    rate=LimitApproachRate(rate);
-                    _flight.AdvanceGuided(delta*rate);
+                    var rate=LabFlight.CruiseTimeRate(_cruiseRate,_cruiseDial,_hyperdrive,_flight.Progress,
+                        _flightPrefetch||_landingUploadPending&&!_landingUploadReady);
+                    _actualCruiseRate=LimitApproachRate(rate);
+                    _flight.AdvanceCruise(delta*_actualCruiseRate);
                     if(_flight.Phase==LabFlightPhase.Approach)
                     {
                         _progress.Report("Uploading destination terrain");
