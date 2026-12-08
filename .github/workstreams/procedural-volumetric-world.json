@@ -3,7 +3,7 @@
   "branch": "feature/procedural-volumetric-world",
   "base": "Development",
   "baselineSha": "c659d7fe849fd45eddf5125839a936dcc4330d6d",
-  "status": "cut3-code-delivered-pending-local-validation",
+  "status": "cut4-exploration-refinement-code-delivered-pending-local-validation",
   "stories": [
     {
       "id": "W01",
@@ -393,5 +393,30 @@
     "C3.12": "Count budgets, CPU mesh cache and staged native part upload; end-to-end time/memory limits, per-system profiling, backpressure and adaptive flight speed remain.",
     "C3.13": "Source shaders, procedural sampler and sky profile reused; dynamic fog and existing texture presence diagnostics; original binary assets and full source rendering parity remain.",
     "C3.15": "Managed regressions and optional native Cut 3 journey scenario authored; not run; extended multiple distant sites, explicit rebase journey and cancellation stress cases still require coverage."
+  },
+  "cut4Refinement": {
+    "baseline": "a9d7afb2e77bcee08d183b360ddba72fba70f24a",
+    "codeCheckpointSha": "6fad458820e7655891a698c43180533d2c3fb017",
+    "stories": [
+      {
+        "id": "C4.05",
+        "issue": 352
+      },
+      {
+        "id": "C4.06",
+        "issue": 353
+      },
+      {
+        "id": "C4.07",
+        "issue": 354
+      }
+    ],
+    "implementationCompletePendingValidation": [
+      352,
+      353,
+      354
+    ],
+    "validationExecuted": false,
+    "planningPath": "RandomDungeonFighter.Specification/Planning And Implmentation/WorldEngine/Cut4ExplorationRefinement.md"
   }
 }
