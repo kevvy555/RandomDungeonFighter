@@ -20,7 +20,10 @@ public partial class WorldLabView
     private long _sparseStarted;
     private double _sparseAttachMs,_sparseWallMs;
     private int _sparseNativeReused;
-    private double _sparseRadius=64;
+    private double _sparseRadius=64,_sparseSpacing=.5;
+    public void SetSparseSpacing(double spacing){_=MarchingCubes.BodyChunkCells(spacing);_sparseSpacing=spacing;}
+    public bool CanApplySparseSpacing=>!Busy&&!FlightActive&&_sparseVolume is not null&&_sparseVolume.Spacing!=_sparseSpacing;
+    public void ApplySparseSpacing(){if(CanApplySparseSpacing)QueueSparseBuild(null,SparseFocus(),true);}
     private int _sparseBudget=256;
     private double _sparseRetrySeconds;
     public int OriginRebaseCount=>_originRebases;
@@ -48,7 +51,7 @@ public partial class WorldLabView
 
     private static string SparseDiagnostics(BodyVolumeSceneBuild sparse)=>
         $"Sparse revision {sparse.Revision} | resident {sparse.Chunks.Count}/{sparse.IndexedChunks}\n"+
-        $"Radius {sparse.Radius:F0} m | 16 m chunks | 1 m samples\n"+
+        $"Radius {sparse.Radius:F0} m | 16 m chunks | {sparse.Spacing:F1} m samples\n"+
         $"Triangles {sparse.Chunks.Values.Sum(m=>m.Indices.Length/3):N0} | seams {sparse.Join.Seams.Values.Sum(s=>s.Count)}\n"+
         $"Mesh cache {sparse.CacheBytes/1048576d:F1} MiB | reused {sparse.CacheHits}/{sparse.CacheHits+sparse.CacheMisses}\n"+
         $"CPU volume {sparse.VolumeMilliseconds:F0} ms | join {sparse.JoinMilliseconds:F0} ms | geology {sparse.GeologyMilliseconds:F0} ms | reused height {sparse.ReusedHeightChunks} | seams {sparse.ReusedSeams}";
@@ -68,7 +71,7 @@ public partial class WorldLabView
         var oldIds=committed.Operations.Select(e=>e.Id).ToHashSet();
         var added=snapshot.Operations.Where(e=>!oldIds.Contains(e.Id)).ToArray();
         var radius=Math.Clamp(requiredRadius??_sparseRadius,32,128);var budget=_sparseBudget;var resolution=_surfaceResolution;
-        var decorate=_decorations;var window=_windowRadius;
+        var decorate=_decorations;var window=_windowRadius;var spacing=_sparseSpacing;
         var frame=ActorFrame();var offset=frame.ToLocal(centre);
         bool rebase=offset.Length()>500;
         // Keep the existing colliders authoritative during character mining.
@@ -85,7 +88,7 @@ public partial class WorldLabView
                 // canonical location; only the derived render origin follows the actor.
                 current=current with {Anchor=address};
             }
-            var build=BodyVolumeSceneBuilder.Build(session,current,centre,snapshot,radius,budget,token,_progress,previous);
+            var build=BodyVolumeSceneBuilder.Build(session,current,centre,snapshot,radius,budget,token,_progress,previous,spacing);
             if(added.SelectMany(BodyVolumeChunk.Affected).Any(key=>!build.Chunks.ContainsKey(key)))
                 throw new InvalidOperationException("Edit exceeds resident neighbourhood; move nearer or increase resident radius.");
             string? report=null;
@@ -93,7 +96,7 @@ public partial class WorldLabView
             {
                 var sampler=new WorldEngine.Geology.GeologyVisualSampler(session.Geology,session.World.Planet.RadiusMeters);
                 var material=session.Geology.Sample(hit);
-                var removed=sampler.EstimateRemoved(mining,committed,p=>session.BodyMeshes.SampleBase(p,session.Density.BaseDensity),token);
+                var removed=sampler.EstimateRemoved(mining,committed,p=>build.OriginalSurfaceDensity!.Sample(p,session.Density.BaseDensity),token);
                 report="Target original material: "+(material.Material??"unclassified")+
                     $" | depth {material.OriginalDepthMetres:F1} m\nEstimated newly removed volume (m3): "+
                     (removed.Count==0?"none":string.Join(", ",removed.OrderByDescending(p=>p.Value).Select(p=>$"{p.Key} {p.Value:F1}")));
