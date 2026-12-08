@@ -8,11 +8,17 @@ public sealed record BaseDensityWarmup(int Samples,double Milliseconds,int Compa
 /// records are identical. The original sampler is immutable for this session.</summary>
 public sealed class BodyVolumeMeshCache(long budgetBytes=64*1024*1024)
 {
-    private sealed record Entry(BodyVolumeChunk Key,IReadOnlyList<Excavation> Operations,DensityMesh Mesh,long Bytes);
+    private sealed record Entry(BodyVolumeChunk Key,double Spacing,IReadOnlyList<Excavation> Operations,DensityMesh Mesh,long Bytes);
+    private object? _baseSource;
+    public void SetBaseSource(object source)
+    {
+        if(ReferenceEquals(_baseSource,source))return;
+        Clear();_baseSource=source;
+    }
     private readonly Dictionary<BodyVolumeChunk,LinkedListNode<Entry>> _entries=new();
     private readonly LinkedList<Entry> _lru=new();
     // Immutable original density sampled on a canonical 4 m lattice. Excavation
-    // itself is still evaluated at every 1 m polygonisation sample.
+    // itself is evaluated at every selected polygonisation sample.
     private const int BaseSpacing=4,BaseSampleLimit=65536;
     private readonly Dictionary<MetricPosition,double> _baseSamples=new();
     private readonly Queue<MetricPosition> _baseOrder=new();
@@ -22,7 +28,7 @@ public sealed class BodyVolumeMeshCache(long budgetBytes=64*1024*1024)
     public int Hits {get;private set;}
     public int Misses {get;private set;}
     public void BeginBuild(){Hits=Misses=0;}
-    public void Clear(){_entries.Clear();_lru.Clear();_baseSamples.Clear();_baseOrder.Clear();Bytes=0;BeginBuild();}
+    public void Clear(){_baseSource=null;_entries.Clear();_lru.Clear();_baseSamples.Clear();_baseOrder.Clear();Bytes=0;BeginBuild();}
     public double SampleBase(MetricPosition point,Func<MetricPosition,double> field)
     {
         var origin=BodyVolumeChunk.At(point).Origin;
@@ -77,12 +83,12 @@ public sealed class BodyVolumeMeshCache(long budgetBytes=64*1024*1024)
         }
         return new(count,watch.Elapsed.TotalMilliseconds,compared,error);
     }
-    public DensityMesh Get(BodyVolumeChunk key,BodyVolumeEditIndex index,Func<MetricPosition,double> field,CancellationToken token)
+    public DensityMesh Get(BodyVolumeChunk key,BodyVolumeEditIndex index,Func<MetricPosition,double> field,CancellationToken token,double spacing=1)
     {
         var signature=index.HaloOperations(key);
         if(_entries.TryGetValue(key,out var node))
         {
-            if(node.Value.Operations.SequenceEqual(signature))
+            if(node.Value.Spacing==spacing&&node.Value.Operations.SequenceEqual(signature))
             {
                 Hits++;_lru.Remove(node);_lru.AddFirst(node);
                 return node.Value.Mesh with {Revision=index.Revision};
@@ -90,12 +96,12 @@ public sealed class BodyVolumeMeshCache(long budgetBytes=64*1024*1024)
             Remove(node);
         }
         Misses++;
-        var mesh=MarchingCubes.BuildBodyChunk(key,index,field,token);
+        var mesh=MarchingCubes.BuildBodyChunk(key,index,field,token,spacing);
         long bytes=(mesh.Vertices.LongLength+mesh.Normals.LongLength)*24+mesh.Indices.LongLength*4+signature.Count*160L;
         if(bytes<=budgetBytes&&budgetBytes>0)
         {
             while(Bytes+bytes>budgetBytes&&_lru.Last is { } last)Remove(last);
-            _entries.Add(key,_lru.AddFirst(new Entry(key,signature,mesh,bytes)));Bytes+=bytes;
+            _entries.Add(key,_lru.AddFirst(new Entry(key,spacing,signature,mesh,bytes)));Bytes+=bytes;
         }
         return mesh;
     }
