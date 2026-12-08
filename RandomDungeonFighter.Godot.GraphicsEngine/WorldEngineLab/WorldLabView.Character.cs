@@ -74,7 +74,7 @@ public partial class WorldLabView
     {
         if(!CanFindSafeSpawn)return;
         var session=_session!;var resolution=_surfaceResolution;var decorations=_decorations;var window=_windowRadius;
-        var radius=_sparseRadius;var budget=_sparseBudget;var snapshot=session.Edits.Snapshot();
+        var radius=_sparseRadius;var budget=_sparseBudget;var spacing=_sparseSpacing;var snapshot=session.Edits.Snapshot();
         var avoid=_surface?.Anchor;
         Start("Searching for dry low-relief terrain...",token=>
         {
@@ -82,7 +82,7 @@ public partial class WorldLabView
             var surface=WorldLabBuilds.Surface(session,address,resolution,decorations,token,window,progress:_progress);
             var sparse=session.Ledger.UsesSparse(session.World.Planet.PlanetId)?BodyVolumeSceneBuilder.Build(session,surface,
                 PlanetCoordinates.FromSurface(session.World.Planet.PlanetId,session.World.Planet.RadiusMeters,surface.Anchor),
-                snapshot,radius,budget,token,_progress):null;
+                snapshot,radius,budget,token,_progress,spacing:spacing):null;
             return new(session,surface,null,ExpectedRevision:snapshot.Revision,Sparse:sparse,Relocate:true);
         });
     }
