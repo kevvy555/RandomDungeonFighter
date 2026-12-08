@@ -70,31 +70,39 @@ public static class MarchingCubes
     /// <summary>Polygonise one body-fixed chunk using a one-cell halo, in chunk-local
     /// Cartesian axes. The halo is used only for normal gradients, never extra geometry.</summary>
     public static DensityMesh BuildBodyChunk(BodyVolumeChunk chunk,BodyVolumeEditIndex edits,
-        Func<WorldEngine.Spatial.MetricPosition,double> baseDensity,CancellationToken token=default)
+        Func<WorldEngine.Spatial.MetricPosition,double> baseDensity,CancellationToken token=default,double spacing=1)
     {
         if(chunk.PlanetId!=edits.PlanetId)throw new ArgumentException("Wrong planetary frame.");
-        var lattice=new BodyChunkLattice();
-        var values=new double[19*19*19];
-        for(int z=0;z<19;z++)for(int y=0;y<19;y++)
+        var lattice=new BodyChunkLattice(spacing);
+        int side=lattice.Cells+1;
+        var values=new double[side*side*side];
+        for(int z=0;z<side;z++)for(int y=0;y<side;y++)
         {
             token.ThrowIfCancellationRequested();
-            for(int x=0;x<19;x++)
+            for(int x=0;x<side;x++)
             {
-                var point=chunk.Sample(x-1,y-1,z-1);
+                var point=chunk.Origin.Translate(lattice.Position(x,y,z));
                 var value=edits.Apply(point,baseDensity(point));
                 if(!double.IsFinite(value))throw new InvalidOperationException("Non-finite density.");
                 values[lattice.Index(x,y,z)]=value;
             }
         }
-        return BuildPartition(lattice,values,edits.Revision,null,token,(1,1,1,17,17,17));
+        int end=lattice.Cells-1;
+        return BuildPartition(lattice,values,edits.Revision,null,token,(1,1,1,end,end,end));
     }
 
-    private sealed class BodyChunkLattice : IDensityLattice
+    public static int BodyChunkCells(double spacing)
     {
-        public int Cells=>18;
-        public double Spacing=>1;
-        public int Index(int x,int y,int z)=>(z*19+y)*19+x;
-        public Vector3D Position(int x,int y,int z)=>new(x-1,y-1,z-1);
+        if(spacing is not (.5 or 1 or 2 or 4))throw new ArgumentOutOfRangeException(nameof(spacing));
+        return (int)(BodyVolumeChunk.Metres/spacing);
+    }
+
+    private sealed class BodyChunkLattice(double spacing) : IDensityLattice
+    {
+        public int Cells {get;}=BodyChunkCells(spacing)+2;
+        public double Spacing=>spacing;
+        public int Index(int x,int y,int z)=>(z*(Cells+1)+y)*(Cells+1)+x;
+        public Vector3D Position(int x,int y,int z)=>new((x-1)*spacing,(y-1)*spacing,(z-1)*spacing);
     }
 
     private static bool IsSingleSurface(DensityGrid grid,double[] values,int x,int z)
