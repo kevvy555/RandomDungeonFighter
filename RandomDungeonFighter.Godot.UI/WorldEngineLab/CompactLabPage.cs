@@ -137,7 +137,7 @@ public partial class CompactLabPage : VBoxContainer
         if(slider)
         {
             var range=new HSlider {MinValue=min,MaxValue=max,Step=step,Value=value,TooltipText=help,SizeFlagsHorizontal=SizeFlags.ExpandFill};
-            range.ValueChanged+=v=>input.SetValueNoSignal(v);input.ValueChanged+=v=>range.SetValueNoSignal(v);row.AddChild(range);
+            range.ValueChanged+=v=>input.Value=v;input.ValueChanged+=v=>range.SetValueNoSignal(v);row.AddChild(range);
         }
         row.AddChild(input);return input;
     }
